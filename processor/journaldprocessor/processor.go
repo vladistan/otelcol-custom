@@ -30,6 +30,8 @@ type journaldProcessor struct {
 	resFields []fieldMap
 	logFields []fieldMap
 	mapped    map[string]bool
+	// accept holds the fields that map only when the check passes; the other fields always map.
+	accept    map[fieldMap]func(body pcommon.Map, v pcommon.Value) bool
 	resources metric.Int64Histogram
 }
 
@@ -43,7 +45,16 @@ func newJournaldProcessor(cfg *Config, next consumer.Logs, resources metric.Int6
 	}
 	if cfg.MapExtended {
 		p.resFields = append(p.resFields, extendedResourceFields...)
-		p.logFields = extendedLogFields
+		p.logFields = append([]fieldMap{}, extendedLogFields...)
+	}
+	if cfg.ContainerIdentity {
+		p.resFields = append(p.resFields, containerResourceFields...)
+		p.accept = containerAccept()
+		for i, f := range p.logFields {
+			if f.field == fieldTransport {
+				p.logFields[i].attr = attrJournaldTransport
+			}
+		}
 	}
 	for _, f := range append(append([]fieldMap{}, p.resFields...), p.logFields...) {
 		p.mapped[f.field] = true
@@ -61,6 +72,9 @@ func (p *journaldProcessor) Capabilities() consumer.Capabilities {
 
 func (p *journaldProcessor) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
 	rls := ld.ResourceLogs()
+	if p.config.ContainerIdentity {
+		joinArrays(rls)
+	}
 	if p.config.SetResource && p.config.SplitResources {
 		originalCount := rls.Len()
 		for i := 0; i < originalCount; i++ {
@@ -94,6 +108,12 @@ func (p *journaldProcessor) processInPlace(rl plog.ResourceLogs, owned map[strin
 			}
 		}
 	}
+}
+
+// accepts reports whether a field maps; a field without a check always does.
+func (p *journaldProcessor) accepts(f fieldMap, body pcommon.Map, v pcommon.Value) bool {
+	check := p.accept[f]
+	return check == nil || check(body, v)
 }
 
 // hasValue is false for a missing attribute and for an empty string.
@@ -184,7 +204,7 @@ func (p *journaldProcessor) processRecord(lr plog.LogRecord, res pcommon.Map, ow
 			if owned[f.attr] {
 				continue
 			}
-			if v, ok := body.Get(f.field); ok {
+			if v, ok := body.Get(f.field); ok && p.accepts(f, body, v) {
 				v.CopyTo(res.PutEmpty(f.attr))
 			}
 		}
@@ -193,6 +213,9 @@ func (p *journaldProcessor) processRecord(lr plog.LogRecord, res pcommon.Map, ow
 		if v, ok := body.Get(f.field); ok {
 			v.CopyTo(lr.Attributes().PutEmpty(f.attr))
 		}
+	}
+	if p.config.ContainerIdentity {
+		p.setContainerAttrs(lr, body)
 	}
 	if p.config.MapSeverity {
 		if v, ok := body.Get(fieldPriority); ok {

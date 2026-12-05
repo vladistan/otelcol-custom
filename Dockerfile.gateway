@@ -30,6 +30,7 @@ COPY go.mod go.sum ./
 COPY cmd ./cmd
 COPY processor ./processor
 COPY exporter ./exporter
+COPY extension ./extension
 COPY receiver ./receiver
 COPY shape ./shape
 COPY stanza ./stanza

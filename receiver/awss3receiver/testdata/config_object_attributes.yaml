@@ -1,0 +1,14 @@
+aws_s3/on:
+  s3downloader:
+    s3_bucket: example-flow-logs
+  sqs:
+    queue_url: https://sqs.us-east-1.amazonaws.com/111122223333/example-queue
+    region: us-east-1
+  object_attributes: true
+aws_s3/off:
+  s3downloader:
+    s3_bucket: example-flow-logs
+  sqs:
+    queue_url: https://sqs.us-east-1.amazonaws.com/111122223333/example-queue
+    region: us-east-1
+  object_attributes: false

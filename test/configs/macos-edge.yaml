@@ -1,0 +1,167 @@
+# macOS edge sample (darwin/amd64): crash reports, the unified log and host metrics.
+# Run it as the root LaunchDaemon in docs/macos-edge.md: /Library/Logs and the
+# system log need root. Every component here builds on macOS; the Linux-only
+# receivers are not in the build.
+# Placeholder gateway host; set the real endpoint before use.
+
+extensions:
+  file_storage:
+    directory: /var/db/otelcol-edge/storage
+    create_directory: true
+    # Shrinks the queue database at start and after a backlog drains.
+    compaction:
+      on_start: true
+      on_rebound: true
+      directory: /var/db/otelcol-edge/storage
+  health_check:
+    endpoint: 127.0.0.1:13133
+receivers:
+  host_metrics:
+    collection_interval: 60s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.time:
+            attributes: [cpu, state]
+          system.cpu.utilization:
+            enabled: true
+            attributes: [cpu, state]
+      memory:
+        metrics:
+          # macOS reports this from a counter that does not match memory pressure; macmempressure replaces it on the Mac only.
+          system.memory.utilization:
+            enabled: false
+      paging:
+      load:
+      processes:
+      disk:
+      network:
+        metrics:
+          # Needs lsof; the connection table is not worth a process per scrape.
+          system.network.connections:
+            enabled: false
+  # Memory pressure level and available percent from two sysctl values; needs no root.
+  macmempressure:
+    collection_interval: 60s
+  # TCP connections by state and ephemeral port use from the kernel socket list; needs no root.
+  tcpstate:
+    collection_interval: 60s
+  # Fan speed, CPU temperature and power from the SMC through IOKit, and the thermal level; needs no root.
+  macthermal:
+    collection_interval: 15s
+  host_metrics/filesystem:
+    collection_interval: 15m
+    scrapers:
+      filesystem:
+        exclude_fs_types:
+          match_type: strict
+          fs_types: [devfs, autofs, nullfs]
+  # One record per report file. The pattern never matches, so a file stays one entry until it has
+  # been quiet for force_flush_period; a file that is still being written is not sent half way. The
+  # include list names every user folder, because the root daemon has no folder of its own. The brace
+  # glob does not descend, so the Bridge OS panic folder is listed on its own.
+  file_log/macos_diag:
+    include:
+      - /Users/*/Library/Logs/DiagnosticReports/*.{ips,diag,panic,crash}
+      - /Library/Logs/DiagnosticReports/*.{ips,diag,panic,crash}
+      - /Library/Logs/DiagnosticReports/ProxiedDevice-Bridge/*.ips
+    start_at: beginning
+    exclude_older_than: 48h
+    include_file_name: true
+    include_file_path: true
+    storage: file_storage
+    max_log_size: 4MiB
+    force_flush_period: 5s
+    multiline:
+      line_start_pattern: '\A\z-never-matches'
+    poll_interval: 10s
+  # One `log stream` child, with a `log show` backfill after a restart. It keeps faults, errors and
+  # the crash reporter, minus known noise: one exclusion per line, joined by OR.
+  macos_log_stream:
+    max_log_age: 1h
+    storage: file_storage
+    predicate: |-
+      (messageType == 'fault' OR messageType == 'error' OR subsystem == 'com.apple.CrashReporter' OR process == 'ReportCrash')
+      AND NOT (
+      eventMessage CONTAINS 'Sandbox: logd_helper'
+      OR subsystem BEGINSWITH 'com.apple.Biome'
+      OR (process == 'imagent' AND (subsystem == 'com.apple.coredata' OR subsystem BEGINSWITH 'com.apple.contacts'))
+      OR eventMessage CONTAINS 'FileIDTreeGetAndLockVolumeEntryFromIndex'
+      OR (process == 'syspolicyd' AND eventMessage BEGINSWITH 'failed to call driver')
+      OR (process == 'runningboardd' AND eventMessage BEGINSWITH 'memorystatus_control error')
+      OR (process == 'runningboardd' AND eventMessage CONTAINS 'Google Drive')
+      OR eventMessage CONTAINS '/Volumes/.timemachine'
+      OR eventMessage CONTAINS 'uncommitted CATransaction'
+      OR eventMessage CONTAINS 'markAllLayersVolatile'
+      OR (process == 'syspolicyd' AND eventMessage CONTAINS 'Receive failed')
+      OR (process == 'SetappAgent' AND eventMessage CONTAINS 'remove_input_handler')
+      )
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  resource_detection:
+    detectors: [system]
+    system:
+      hostname_sources: [os]
+      resource_attributes:
+        host.name:
+          enabled: true
+        os.type:
+          enabled: true
+  resource/host:
+    attributes:
+      - key: deployment.environment
+        value: production
+        action: insert
+      - key: service.name
+        value: otelcol-edge
+        action: insert
+  resourceversion:
+    role: edge
+  normalizedload:
+    cpu_count: 0
+  # Gives the report folders log.source macos.diag; the record keeps no other file source.
+  sourcetag/macos_diag:
+    file_paths:
+      - contains: /Library/Logs/DiagnosticReports/
+        log_source: macos.diag
+  # Shapes the report text into a short Body, the severity and the report time.
+  logshape/macos_diag:
+    branches: [macosdiag]
+  # Reads the JSON line of the unified log into the message, the line time, the severity and attributes.
+  logshape/macos_unified:
+    branches: [macosunified]
+exporters:
+  otlp_http:
+    endpoint: http://otel-hub.example.invalid:4318
+    compression: gzip
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 0s
+    sending_queue:
+      enabled: true
+      storage: file_storage
+      sizer: bytes
+      queue_size: 1073741824
+service:
+  extensions: [file_storage, health_check]
+  telemetry:
+    logs:
+      level: warn
+  pipelines:
+    metrics:
+      receivers: [host_metrics, host_metrics/filesystem, macmempressure, tcpstate, macthermal]
+      processors: [memory_limiter, normalizedload, resource_detection, resource/host, resourceversion]
+      exporters: [otlp_http]
+    logs/macos_diag:
+      receivers: [file_log/macos_diag]
+      processors: [memory_limiter, sourcetag/macos_diag, logshape/macos_diag, resource_detection, resource/host, resourceversion]
+      exporters: [otlp_http]
+    logs/macos_unified:
+      receivers: [macos_log_stream]
+      processors: [memory_limiter, logshape/macos_unified, resource_detection, resource/host, resourceversion]
+      exporters: [otlp_http]

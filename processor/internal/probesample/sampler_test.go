@@ -32,6 +32,16 @@ func TestClassify_EachDefaultAgentOnNonProbePath_IsProbe(t *testing.T) {
 	}
 }
 
+func TestClassify_GoogleLoadBalancerChecker_IsProbeOnlyWithProbeStatus(t *testing.T) {
+	s := newSampler(Default())
+
+	for status, want := range map[int]bool{200: true, 302: true, 404: false, 503: false} {
+		if got := s.Classify(status, "/", "GoogleHC/1.0"); got != want {
+			t.Errorf("Classify(%d, /, GoogleHC/1.0) = %v, want %v", status, got, want)
+		}
+	}
+}
+
 func TestClassify_NonProbePathAndAgent_IsNotProbe(t *testing.T) {
 	s := newSampler(Default())
 

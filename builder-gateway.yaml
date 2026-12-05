@@ -54,12 +54,22 @@ replaces:
   - github.com/vladistan/otelcol-custom/processor/snoozelogprocessor => ../../processor/snoozelogprocessor
   - github.com/vladistan/otelcol-custom/processor/journaldprocessor => ../../processor/journaldprocessor
   - github.com/vladistan/otelcol-custom/processor/identityfillprocessor => ../../processor/identityfillprocessor
+  - github.com/vladistan/otelcol-custom/processor/hostaliasprocessor => ../../processor/hostaliasprocessor
+  - github.com/vladistan/otelcol-custom/processor/sourcetagprocessor => ../../processor/sourcetagprocessor
+  - github.com/vladistan/otelcol-custom/shape/lookup => ../../shape/lookup
   - github.com/vladistan/otelcol-custom/processor/internal/probesample => ../../processor/internal/probesample
   # NetFlow receiver with a local patch: v9 bytes and packets add the IN and OUT counters, and the
   # absolute flow times of a v9 record are read
   - github.com/open-telemetry/opentelemetry-collector-contrib/receiver/netflowreceiver => ../../receiver/netflowreceiver
   # Typed rows of the flow table (the contrib ClickHouse exporter writes only the otel schema)
   - github.com/vladistan/otelcol-custom/exporter/flowlogexporter => ../../exporter/flowlogexporter
+  # Cloud flow ingest: the S3 receiver that adds the object attributes, and the two decoders
+  # that keep the extra VPC flow log fields
+  - github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awss3receiver => ../../receiver/awss3receiver
+  # yamllint disable-line rule:line-length
+  - github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/awslogsencodingextension => ../../extension/encoding/awslogsencodingextension
+  # yamllint disable-line rule:line-length
+  - github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/googlecloudlogentryencodingextension => ../../extension/encoding/googlecloudlogentryencodingextension
 # =============================================================================
 # Extensions
 # =============================================================================
@@ -70,8 +80,10 @@ extensions:
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.164.1
   # Persistent queue storage for sending_queue resilience
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.164.1
-  # Google Cloud log entry encoding (for the Pub/Sub receiver; used by otel-cluster)
+  # Google Cloud log entry encoding (for the Pub/Sub receiver; used by otel-kube)
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/googlecloudlogentryencodingextension v0.164.1
+  # AWS logs encoding: the VPC flow log files of the cloud flow ingest
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/awslogsencodingextension v0.164.1
   # Lists the pods of the cluster and reports them to receiver_creator
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/observer/k8sobserver v0.164.1
 # =============================================================================
@@ -124,7 +136,7 @@ receivers:
   # --- Cloud (GCP) ---
   # GCP Pub/Sub (audit logs)
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/googlecloudpubsubreceiver v0.164.1
-  # GCP Cloud Monitoring metrics (used by otel-cluster)
+  # GCP Cloud Monitoring metrics (used by otel-kube)
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/googlecloudmonitoringreceiver v0.164.1
   # --- Cloud (Azure) ---
   # Azure Event Hub (activity logs)
@@ -213,6 +225,10 @@ processors:
   - gomod: github.com/vladistan/otelcol-custom/processor/snoozelogprocessor v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/processor/journaldprocessor v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/processor/identityfillprocessor v0.0.0
+  # hostalias: sets host.display_name on metrics from a host.name table file
+  - gomod: github.com/vladistan/otelcol-custom/processor/hostaliasprocessor v0.0.0
+  # sourcetag: sets log.source for the cloud rows, so logshape branches such as gcplb claim them
+  - gomod: github.com/vladistan/otelcol-custom/processor/sourcetagprocessor v0.0.0
 # =============================================================================
 # Connectors
 # =============================================================================

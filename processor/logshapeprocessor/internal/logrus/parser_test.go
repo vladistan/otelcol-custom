@@ -41,7 +41,7 @@ func TestIsLogrusJSON(t *testing.T) {
 		},
 		{
 			name:     "zap-style JSON without msg (controller-runtime)",
-			input:    `{"caller":"service_controller.go:64","controller":"ServiceReconciler","level":"info","start reconcile":"opentelemetry/otel-main","ts":"2025-12-31T04:11:19Z"}`,
+			input:    `{"caller":"service_controller.go:64","controller":"ServiceReconciler","level":"info","start reconcile":"opentelemetry/otel-hub","ts":"2025-12-31T04:11:19Z"}`,
 			expected: true,
 		},
 		{
@@ -178,19 +178,19 @@ func TestParseLogrusJSON(t *testing.T) {
 		},
 		{
 			name:               "zap controller-runtime without msg (start reconcile)",
-			input:              `{"caller":"service_controller.go:64","controller":"ServiceReconciler","level":"info","start reconcile":"opentelemetry/otel-main","ts":"2025-12-31T04:11:19Z"}`,
+			input:              `{"caller":"service_controller.go:64","controller":"ServiceReconciler","level":"info","start reconcile":"opentelemetry/otel-hub","ts":"2025-12-31T04:11:19Z"}`,
 			expectNil:          false,
 			expectedLevel:      "info",
-			expectedMessage:    "start reconcile: opentelemetry/otel-main",
+			expectedMessage:    "start reconcile: opentelemetry/otel-hub",
 			expectedCaller:     "service_controller.go:64",
 			expectedController: "ServiceReconciler",
 		},
 		{
 			name:               "zap controller-runtime without msg (end reconcile)",
-			input:              `{"caller":"service_controller.go:115","controller":"ServiceReconciler","end reconcile":"opentelemetry/otel-main","level":"info","ts":"2025-12-31T04:11:19Z"}`,
+			input:              `{"caller":"service_controller.go:115","controller":"ServiceReconciler","end reconcile":"opentelemetry/otel-hub","level":"info","ts":"2025-12-31T04:11:19Z"}`,
 			expectNil:          false,
 			expectedLevel:      "info",
-			expectedMessage:    "end reconcile: opentelemetry/otel-main",
+			expectedMessage:    "end reconcile: opentelemetry/otel-hub",
 			expectedCaller:     "service_controller.go:115",
 			expectedController: "ServiceReconciler",
 		},

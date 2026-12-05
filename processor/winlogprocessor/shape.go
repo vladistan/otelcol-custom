@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
@@ -54,6 +53,8 @@ func (p *winlogProcessor) shape(record plog.LogRecord, fields *eventFields) {
 	if hasEventID {
 		p.summarize(record, provider, eventID, message, data)
 	}
+	shapeContext(record, message, data)
+	p.capScriptBlock(attrs)
 }
 
 // summarize replaces the body with a one-line summary when the event has a
@@ -133,15 +134,8 @@ func (p *winlogProcessor) moveOriginal(record plog.LogRecord) {
 	if !ok || value.Type() != pcommon.ValueTypeStr {
 		return
 	}
-	xml := value.Str()
 	attrs.Remove(logRecordOriginalKey)
-	truncated := false
-	if limit := p.maxOriginalBytes; limit > 0 && len(xml) > limit {
-		for limit > 0 && !utf8.RuneStart(xml[limit]) {
-			limit--
-		}
-		xml, truncated = xml[:limit], true
-	}
+	xml, truncated := cutAtBoundary(value.Str(), p.maxOriginalBytes)
 	attrs.PutStr(originalMessageKey, xml)
 	if truncated {
 		attrs.PutBool(originalMessageTruncatedKey, true)

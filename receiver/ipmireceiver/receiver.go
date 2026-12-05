@@ -111,6 +111,7 @@ func (r *ipmiReceiver) scrapeAndSend(ctx context.Context, t *target) {
 	if ctx.Err() != nil {
 		return
 	}
+	r.cfg.applyMetrics(md)
 	if err := r.consumer.ConsumeMetrics(ctx, md); err != nil {
 		r.logger.Error("Failed to send ipmi metrics", zap.String("bmc", t.cfg.Name), zap.Error(err))
 	}

@@ -1,4 +1,4 @@
-# OpenTelemetry Collector Deployment for apps-eks-v0
+# OpenTelemetry Collector Deployment for cluster-b
 # Singleton collector running k8sclusterreceiver to emit cluster-wide metrics
 # (pod phase, node conditions, deployment desired/available, etc.) and forward
 # to the central collector in cluster-a.
@@ -7,10 +7,10 @@
 # cluster-wide state, so multiple replicas would duplicate every metric.
 mode: deployment
 replicaCount: 1
-nameOverride: otel-cluster
+nameOverride: otel-kube
 image:
   # contrib, not the slim -k8s distro: the tcp_check receiver below only ships
-  # in contrib. Pinned to the same version as otel-main; bump deliberately.
+  # in contrib. Pinned to the same version as otel-hub; bump deliberately.
   repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
   tag: "0.154.0"
 presets:
@@ -46,7 +46,7 @@ config:
   receivers:
     # [K8s Objects Receiver]
     # (https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/k8sobjectsreceiver)
-    # Mirrors cluster-a's otel-cluster — same receiver, same transform/k8s_objects
+    # Mirrors cluster-a's otel-kube — same receiver, same transform/k8s_objects
     # shape, so k8s object/event data exists on every cluster, not just GCP.
     k8sobjects:
       objects:
@@ -79,15 +79,11 @@ config:
     tcp_check:
       collection_interval: 60s
       targets:
-        # Two independent hosts, so a single host reboot is distinguishable
-        # from a dead path (alert only when all targets are down).
-        - endpoint: 192.0.2.11:8006 # hypervisor
+        # Two targets, so one host reboot differs from a dead path.
+        - endpoint: 192.0.2.11:443 # first example target
           dialer:
             timeout: 5s
-        # Other links have no probe target because their endpoints do not
-        # accept TCP from this VPC; those are monitored via absence of the
-        # live cluster-a producer stream instead.
-        - endpoint: 192.0.2.34:8007 # backup server
+        - endpoint: 192.0.2.34:8443 # second example target
           dialer:
             timeout: 5s
     # Self-metrics: scrape the collector's own internal telemetry endpoint.
@@ -113,7 +109,7 @@ config:
           value: aws
           action: upsert
         - key: k8s.cluster.name
-          value: apps-eks-v0
+          value: cluster-b
           action: upsert
         - key: deployment.environment
           value: production
@@ -178,11 +174,8 @@ config:
             - set(body, attributes["message"]) where attributes["message"] != nil
             # yamllint enable rule:line-length
   exporters:
-    # Cluster-local by necessity, not just efficiency: a pod dialing the NLB
-    # fails when it runs on the same node as the target (same-node hairpin
-    # with client-IP preservation).
     otlphttp:
-      endpoint: http://otel-main.opentelemetry:4318
+      endpoint: http://otel-hub.opentelemetry:4318
       retry_on_failure:
         enabled: true
         initial_interval: 5s
@@ -210,7 +203,7 @@ config:
         exporters:
           - otlphttp
       # K8s object/event watch (events + pods) — same shape as cluster-a's
-      # otel-cluster, so object/event data exists on every cluster.
+      # otel-kube, so object/event data exists on every cluster.
       logs:
         receivers:
           - k8sobjects
@@ -241,7 +234,7 @@ resources:
     memory: 200Mi
 serviceAccount:
   create: true
-  name: otel-cluster
+  name: otel-kube
 clusterRole:
   create: true
   rules:

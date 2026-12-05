@@ -5,6 +5,8 @@ package k8seventprocessor
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"testing"
 
 	"go.opentelemetry.io/collector/component"
@@ -541,5 +543,202 @@ func TestConfig_DefaultsKeepParityOff(t *testing.T) {
 	}
 	if err := cfg.Validate(); err != nil {
 		t.Errorf("default config invalid: %v", err)
+	}
+}
+
+// withLogType returns ld with log.type set on its only record.
+func withLogType(ld plog.Logs, value string) plog.Logs {
+	ld.ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().At(0).Attributes().PutStr("log.type", value)
+	return ld
+}
+
+func podWithSpec(spec map[string]any) map[string]any {
+	obj := podObject("Running")
+	obj["spec"] = spec
+	return obj
+}
+
+func TestPodKeys_LogType_SetOnPodOnly(t *testing.T) {
+	pod := process(t, config(nil), recordWith(t, map[string]any{"object": podObject("Running")}))
+	event := process(t, config(nil), recordWith(t, map[string]any{"object": eventObject("Normal")}))
+
+	if got := attr(t, pod, "log.type").Str(); got != "k8s.pod.spec" {
+		t.Errorf("pod log.type = %q, want k8s.pod.spec", got)
+	}
+	absent(t, event, "log.type")
+}
+
+func TestPodKeys_LogType_ExistingValueIsKept(t *testing.T) {
+	ld := withLogType(recordWith(t, map[string]any{"object": podObject("Running")}), "custom.type")
+
+	lr := process(t, config(nil), ld)
+
+	if got := attr(t, lr, "log.type").Str(); got != "custom.type" {
+		t.Errorf("log.type = %q, want custom.type", got)
+	}
+}
+
+func TestPodKeys_LogType_EmptyValueIsReplaced(t *testing.T) {
+	ld := withLogType(recordWith(t, map[string]any{"object": podObject("Running")}), "")
+
+	lr := process(t, config(nil), ld)
+
+	if got := attr(t, lr, "log.type").Str(); got != "k8s.pod.spec" {
+		t.Errorf("log.type = %q, want k8s.pod.spec", got)
+	}
+}
+
+func TestPodKeys_Image_IsFirstRegularContainer(t *testing.T) {
+	obj := podWithSpec(map[string]any{
+		"nodeName": "node-a",
+		"initContainers": []any{
+			map[string]any{"name": "init", "image": "registry.example.com/example/init:0.9"},
+		},
+		"containers": []any{
+			map[string]any{"name": "app", "image": "registry.example.com/example/app:1.0"},
+			map[string]any{"name": "sidecar", "image": "registry.example.com/example/sidecar:2.3"},
+		},
+	})
+
+	lr := process(t, config(nil), recordWith(t, map[string]any{"object": obj}))
+
+	if got, want := attr(t, lr, "k8s.container.image.primary").Str(), "registry.example.com/example/app:1.0"; got != want {
+		t.Errorf("k8s.container.image.primary = %q, want %q", got, want)
+	}
+}
+
+func TestPodKeys_Image_AbsentWithoutUsableFirstContainer(t *testing.T) {
+	init := []any{map[string]any{"name": "init", "image": "registry.example.com/example/init:0.9"}}
+	cases := map[string]map[string]any{
+		"no spec containers":       {"nodeName": "node-a"},
+		"empty containers":         {"containers": []any{}},
+		"only init containers":     {"initContainers": init},
+		"first entry not a map":    {"containers": []any{"junk", map[string]any{"image": "registry.example.com/example/app:1.0"}}},
+		"first entry has no image": {"containers": []any{map[string]any{"name": "app"}}},
+		"image is not a string":    {"containers": []any{map[string]any{"image": 7}}},
+		"containers is not a list": {"containers": "junk"},
+	}
+	for name, spec := range cases {
+		t.Run(name, func(t *testing.T) {
+			lr := process(t, config(nil), recordWith(t, map[string]any{"object": podWithSpec(spec)}))
+
+			absent(t, lr, "k8s.container.image.primary")
+		})
+	}
+}
+
+func TestPodKeys_PodWithoutSpec_HasNoImage(t *testing.T) {
+	obj := podObject("Running")
+	delete(obj, "spec")
+
+	lr := process(t, config(nil), recordWith(t, map[string]any{"object": obj}))
+
+	absent(t, lr, "k8s.container.image.primary")
+}
+
+func TestPodKeys_EventType_IsTheWatchType(t *testing.T) {
+	for _, watch := range []string{"ADDED", "MODIFIED", "DELETED"} {
+		formats := map[string]map[string]any{
+			"body.object":            {"type": watch, "object": podObject("Running")},
+			"body.structured.object": {"structured": map[string]any{"type": watch, "object": podObject("Running")}},
+		}
+		for name, body := range formats {
+			t.Run(watch+" "+name, func(t *testing.T) {
+				lr := process(t, config(nil), recordWith(t, body))
+
+				if got := attr(t, lr, "k8s.event.type").Str(); got != watch {
+					t.Errorf("k8s.event.type = %q, want %q", got, watch)
+				}
+			})
+		}
+	}
+}
+
+func TestPodKeys_EventType_AbsentWithoutWatchType(t *testing.T) {
+	cases := map[string]map[string]any{
+		"no type":         {"object": podObject("Running")},
+		"empty type":      {"type": "", "object": podObject("Running")},
+		"type not text":   {"type": 5, "object": podObject("Running")},
+		"structured bare": {"structured": map[string]any{"object": podObject("Running")}},
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			lr := process(t, config(nil), recordWith(t, body))
+
+			absent(t, lr, "k8s.event.type")
+		})
+	}
+}
+
+func TestPodKeys_EventObject_KeepsItsOwnType(t *testing.T) {
+	lr := process(t, config(nil), recordWith(t, map[string]any{"type": "MODIFIED", "object": eventObject("Warning")}))
+
+	if got := attr(t, lr, "k8s.event.type").Str(); got != "Warning" {
+		t.Errorf("k8s.event.type = %q, want Warning", got)
+	}
+	absent(t, lr, "k8s.container.image.primary")
+}
+
+func TestPodKeys_HoldWithParityOnAndOff(t *testing.T) {
+	for _, parity := range []bool{false, true} {
+		cfg := config(func(c *Config) { c.OTTLParity = parity })
+
+		lr := process(t, cfg, recordWith(t, map[string]any{"type": "MODIFIED", "object": podWithSpec(map[string]any{
+			"containers": []any{map[string]any{"image": "registry.example.com/example/app:1.0"}},
+		})}))
+
+		want := map[string]string{
+			"log.type":                    "k8s.pod.spec",
+			"k8s.container.image.primary": "registry.example.com/example/app:1.0",
+			"k8s.event.type":              "MODIFIED",
+		}
+		for key, value := range want {
+			if got := attr(t, lr, key).Str(); got != value {
+				t.Errorf("parity=%v: %s = %q, want %q", parity, key, got, value)
+			}
+		}
+	}
+}
+
+// The fixture is invented: it has the shape of watched Pod rows and documentation values only.
+func TestPodKeys_InventedFixture(t *testing.T) {
+	raw, err := os.ReadFile("testdata/k8sobjects-pod-keys.json")
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	var fixture struct {
+		Invented bool `json:"invented"`
+		Cases    []struct {
+			Name      string         `json:"name"`
+			WatchType string         `json:"watch_type"`
+			Body      map[string]any `json:"body"`
+			WantImage string         `json:"want_image"`
+			WantBody  string         `json:"want_body"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatalf("parse fixture: %v", err)
+	}
+	if !fixture.Invented || len(fixture.Cases) == 0 {
+		t.Fatalf("fixture must be marked invented and hold cases; invented=%v cases=%d", fixture.Invented, len(fixture.Cases))
+	}
+	for _, c := range fixture.Cases {
+		t.Run(c.Name, func(t *testing.T) {
+			lr := process(t, config(nil), recordWith(t, c.Body))
+
+			want := map[string]string{
+				"log.type":                    "k8s.pod.spec",
+				"k8s.container.image.primary": c.WantImage,
+				"k8s.event.type":              c.WatchType,
+			}
+			for key, value := range want {
+				if got := attr(t, lr, key).Str(); got != value {
+					t.Errorf("%s = %q, want %q", key, got, value)
+				}
+			}
+			if got := lr.Body().Str(); got != c.WantBody {
+				t.Errorf("body = %q, want %q", got, c.WantBody)
+			}
+		})
 	}
 }

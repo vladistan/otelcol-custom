@@ -47,7 +47,8 @@ type logsProcessor struct {
 	sourceIdField  []string // parsed field path (e.g., ["body", "_PID"])
 	containerField []string // parsed field path, nil when container grouping is off
 
-	glue *glue // nil unless require_attribute is set
+	glue  *glue  // nil unless require_attribute is set
+	trace *trace // nil unless traceback_join is on
 
 	mu      sync.Mutex
 	buffers map[string]*bufferedEntry // keyed by bufferKey
@@ -79,6 +80,9 @@ func newLogsProcessor(set processor.Settings, cfg *Config, next consumer.Logs) (
 		return nil, err
 	}
 	p.glue = g
+	if cfg.TracebackJoin {
+		p.trace = newTrace()
+	}
 	return p, nil
 }
 
@@ -151,6 +155,9 @@ func (p *logsProcessor) Shutdown(ctx context.Context) error {
 	if p.glue != nil {
 		p.flushAllGlue(logs)
 	}
+	if p.trace != nil {
+		p.flushAllTrace(logs)
+	}
 	if logs.LogRecordCount() > 0 {
 		// Best effort flush on shutdown
 		_ = p.nextConsumer.ConsumeLogs(ctx, logs)
@@ -204,6 +211,9 @@ func (p *logsProcessor) flushStaleBuffers() {
 	if p.glue != nil {
 		p.flushStaleGlue(logs, now)
 	}
+	if p.trace != nil {
+		p.flushStaleTrace(logs, now)
+	}
 
 	// Release lock before sending downstream (avoid deadlock)
 	p.mu.Unlock()
@@ -248,6 +258,9 @@ func (p *logsProcessor) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
 // - If message starts with timestamp pattern -> flush previous bucket, start new one
 // - Otherwise -> accumulate into existing bucket
 func (p *logsProcessor) processRecord(ctx context.Context, outputLogs plog.Logs, record plog.LogRecord, resource pcommon.Resource, scope pcommon.InstrumentationScope) {
+	if p.trace != nil && p.processTrace(outputLogs, record, resource, scope) {
+		return
+	}
 	if p.glue != nil {
 		p.processGlue(ctx, outputLogs, record, resource, scope)
 		return

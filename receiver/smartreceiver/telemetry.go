@@ -20,6 +20,7 @@ const (
 	reasonUnsupported   = "unsupported"
 	reasonSmartDisabled = "smart_disabled"
 	reasonStandby       = "standby"
+	reasonPowerUnknown  = "unknown_power_mode"
 	reasonPermission    = "permission"
 	reasonError         = "error"
 )

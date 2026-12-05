@@ -7,7 +7,9 @@ import "fmt"
 
 // ATAOptions tunes ReadATA.
 type ATAOptions struct {
-	// SkipIfStandby sends CHECK POWER MODE first and stops with ErrStandby when the device is in standby.
+	// SkipIfStandby sends CHECK POWER MODE first and sends no other command unless the answer is on the
+	// allow list (0x41, 0x80 to 0x83, 0xFF). It stops with ErrStandby for 0x00, 0x01 and 0x40, and with
+	// ErrPowerModeUnknown for any other value and for an answer without registers.
 	SkipIfStandby bool
 }
 
@@ -29,6 +31,23 @@ func sendATA(tr ATATransport, cmd ATACommand) (ATAResult, error) {
 	return tr.ATA(cmd)
 }
 
+// checkPowerMode applies the allow list to the answer of CHECK POWER MODE. A read that could wake a
+// sleeping device never goes out: only 0x41 (NV cache, spun up), 0x80 to 0x83 (idle) and 0xFF (active
+// or idle) pass. 0x00, 0x01 and 0x40 are standby; every other value, and an answer without registers,
+// is unknown.
+func checkPowerMode(res ATAResult) error {
+	if !res.HaveRegisters {
+		return ErrPowerModeUnknown
+	}
+	switch mode := res.Registers.SectorCount; {
+	case mode == 0x41, mode >= 0x80 && mode <= 0x83, mode == 0xFF:
+		return nil
+	case mode == 0x00, mode == 0x01, mode == 0x40:
+		return ErrStandby
+	}
+	return ErrPowerModeUnknown
+}
+
 // ReadATA reads one SATA device through a transport: optionally CHECK POWER MODE, then IDENTIFY DEVICE,
 // SMART READ DATA, SMART READ THRESHOLDS, SMART RETURN STATUS, and READ LOG EXT only when the table
 // holds no temperature. A device without SMART or with SMART disabled ends the read with
@@ -41,8 +60,8 @@ func ReadATA(tr ATATransport, opt ATAOptions) (ATAData, error) {
 		if err != nil {
 			return out, fmt.Errorf("check power mode: %w", err)
 		}
-		if res.HaveRegisters && res.Registers.SectorCount <= 0x01 {
-			return out, ErrStandby
+		if err := checkPowerMode(res); err != nil {
+			return out, err
 		}
 	}
 

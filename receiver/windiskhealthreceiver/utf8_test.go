@@ -25,17 +25,17 @@ func TestCString_RawBytesBecomeReplacementCharacters(t *testing.T) {
 	}
 }
 
-func TestIdentPut_KeepsTheLabelsAndReplacesRawBytes(t *testing.T) {
+func TestIdentPut_KeepsTheLabelsAndStripsRawBytes(t *testing.T) {
 	attrs := pcommon.NewMap()
 	ident{
 		id: "S\xff1", name: "PhysicalDrive0", model: "M\x80", serial: "S\xff1", firmware: "F\xfe", diskType: hwschema.DiskHDD,
 	}.put(attrs)
 	want := map[string]string{
-		hwschema.AttrID:              "S�1",
+		hwschema.AttrID:              "S1",
 		hwschema.AttrName:            "PhysicalDrive0",
-		hwschema.AttrModel:           "M�",
-		hwschema.AttrSerialNumber:    "S�1",
-		hwschema.AttrFirmwareVersion: "F�",
+		hwschema.AttrModel:           "M",
+		hwschema.AttrSerialNumber:    "S1",
+		hwschema.AttrFirmwareVersion: "F",
 	}
 	for key, value := range want {
 		got, ok := attrs.Get(key)

@@ -48,12 +48,12 @@ var (
 	imageNamePattern = regexp.MustCompile(`"([a-zA-Z0-9][a-zA-Z0-9._-]*(?:/[a-zA-Z0-9._-]+)+:[a-zA-Z0-9._-]+)"`)
 
 	// Pattern for PodSandboxMetadata Go struct in containerd logs
-	// Matches: &PodSandboxMetadata{Name:otel-main-0,Uid:ad2d65a1-...,Namespace:opentelemetry,Attempt:0,}
-	// or: PodSandboxMetadata{Name:otel-main-0,Uid:ad2d65a1-...,Namespace:opentelemetry,Attempt:0,}
+	// Matches: &PodSandboxMetadata{Name:otel-hub-0,Uid:00000000-...,Namespace:opentelemetry,Attempt:0,}
+	// or: PodSandboxMetadata{Name:otel-hub-0,Uid:00000000-...,Namespace:opentelemetry,Attempt:0,}
 	podSandboxMetadataPattern = regexp.MustCompile(`&?PodSandboxMetadata\{Name:([^,]+),Uid:([^,]+),Namespace:([^,]+),Attempt:(\d+),?\}`)
 
 	// Pattern for ContainerMetadata Go struct in containerd logs
-	// Matches: &ContainerMetadata{Name:otel-main,Attempt:0,}
+	// Matches: &ContainerMetadata{Name:otel-hub,Attempt:0,}
 	containerMetadataPattern = regexp.MustCompile(`&?ContainerMetadata\{Name:([^,]+),Attempt:(\d+),?\}`)
 
 	// Pattern for container ID in "returned pod sandbox ID" messages

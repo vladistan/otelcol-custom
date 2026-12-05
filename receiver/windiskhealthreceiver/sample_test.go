@@ -49,8 +49,10 @@ func TestSample_TheDiskHealthConfigLoadsAndHoldsTheInterimPath(t *testing.T) {
 	for _, source := range []string{"disk", "Ntfs", "stornvme", "Virtual Disk Service"} {
 		assert.Contains(t, text, "@Name='"+source+"'", source)
 	}
-	assert.Contains(t, text, "channel: System")
-	assert.NotContains(t, text, "otel-main.example.invalid:4318/", "the gateway stays a placeholder")
+	disk := doc.Receivers["windows_event_log/disk"]
+	assert.Contains(t, disk["query"], `<Select Path="System">`)
+	assert.NotContains(t, disk, "channel")
+	assert.NotContains(t, text, "otel-hub.example.invalid:4318/", "the gateway stays a placeholder")
 }
 
 func TestDocs_TheWindowsGuideStatesTheReceiversRules(t *testing.T) {

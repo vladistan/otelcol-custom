@@ -103,7 +103,7 @@ The netflow data is standardized for the different schemas and is converted to O
 
 The log record will have the following attributes (with examples):
 
-* **source.address**: Str(132.189.238.100)
+* **source.address**: Str(192.0.2.100)
 * **source.port**: Int(1255)
 * **destination.address**: Str(241.171.33.110)
 * **destination.port**: Int(64744)

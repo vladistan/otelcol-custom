@@ -15,7 +15,7 @@ func TestIsTektonEvent(t *testing.T) {
 	}{
 		{
 			name:     "Event with ObjectReference",
-			input:    `Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"local-cert-bot", Name:"tekton-local-cert-bot-pipeline-run-lt7w5", UID:"9477e900-eafc-494d-af9e-831203f335a3", APIVersion:"tekton.dev/v1", ResourceVersion:"6744138", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0`,
+			input:    `Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"example-app", Name:"tekton-example-app-pipeline-run-abc12", UID:"11111111-2222-4333-8444-555555555555", APIVersion:"tekton.dev/v1", ResourceVersion:"1000001", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0`,
 			expected: true,
 		},
 		{
@@ -53,7 +53,7 @@ func TestIsTektonStatus(t *testing.T) {
 	}{
 		{
 			name:     "PipelineRun status",
-			input:    `PipelineRun tekton-local-cert-bot-pipeline-run-lt7w5 status is being set to &{Succeeded True  {2026-01-02 23:47:35.211593321 +0000 UTC m=+292581.877320485} Succeeded Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0}`,
+			input:    `PipelineRun tekton-example-app-pipeline-run-abc12 status is being set to &{Succeeded True  {2026-01-02 23:47:35.211593321 +0000 UTC m=+292581.877320485} Succeeded Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0}`,
 			expected: true,
 		},
 		{
@@ -98,11 +98,11 @@ func TestParseTektonEvent(t *testing.T) {
 	}{
 		{
 			name:              "Full event with task stats",
-			input:             `Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"local-cert-bot", Name:"tekton-local-cert-bot-pipeline-run-lt7w5", UID:"9477e900-eafc-494d-af9e-831203f335a3", APIVersion:"tekton.dev/v1", ResourceVersion:"6744138", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0`,
+			input:             `Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"example-app", Name:"tekton-example-app-pipeline-run-abc12", UID:"11111111-2222-4333-8444-555555555555", APIVersion:"tekton.dev/v1", ResourceVersion:"1000001", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0`,
 			expectNil:         false,
 			expectedKind:      "PipelineRun",
-			expectedNamespace: "local-cert-bot",
-			expectedName:      "tekton-local-cert-bot-pipeline-run-lt7w5",
+			expectedNamespace: "example-app",
+			expectedName:      "tekton-example-app-pipeline-run-abc12",
 			expectedEventType: "Normal",
 			expectedReason:    "Succeeded",
 			expectedCompleted: 1,
@@ -180,10 +180,10 @@ func TestParseTektonStatus(t *testing.T) {
 	}{
 		{
 			name:              "PipelineRun succeeded",
-			input:             `PipelineRun tekton-local-cert-bot-pipeline-run-lt7w5 status is being set to &{Succeeded True  {2026-01-02 23:47:35.211593321 +0000 UTC m=+292581.877320485} Succeeded Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0}`,
+			input:             `PipelineRun tekton-example-app-pipeline-run-abc12 status is being set to &{Succeeded True  {2026-01-02 23:47:35.211593321 +0000 UTC m=+292581.877320485} Succeeded Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0}`,
 			expectNil:         false,
 			expectedType:      "PipelineRun",
-			expectedName:      "tekton-local-cert-bot-pipeline-run-lt7w5",
+			expectedName:      "tekton-example-app-pipeline-run-abc12",
 			expectedStatus:    "Succeeded",
 			expectedCompleted: 1,
 		},
@@ -241,17 +241,17 @@ func TestParseTektonStatus(t *testing.T) {
 
 func TestCleanMessageFormat(t *testing.T) {
 	// Test that clean messages are formatted nicely
-	eventInput := `Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"local-cert-bot", Name:"my-pipeline-run", UID:"abc", APIVersion:"tekton.dev/v1", ResourceVersion:"123", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 3 (Failed: 1, Cancelled 0), Skipped: 2`
+	eventInput := `Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"example-app", Name:"my-pipeline-run", UID:"abc", APIVersion:"tekton.dev/v1", ResourceVersion:"123", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 3 (Failed: 1, Cancelled 0), Skipped: 2`
 
 	result := ParseTektonEvent(eventInput)
 	if result == nil {
 		t.Fatal("ParseTektonEvent returned nil")
 	}
 
-	// Should be something like: "PipelineRun local-cert-bot/my-pipeline-run: Normal/Succeeded - Tasks: 3 completed, 1 failed, 2 skipped"
+	// Should be something like: "PipelineRun example-app/my-pipeline-run: Normal/Succeeded - Tasks: 3 completed, 1 failed, 2 skipped"
 	expectedContains := []string{
 		"PipelineRun",
-		"local-cert-bot/my-pipeline-run",
+		"example-app/my-pipeline-run",
 		"Normal/Succeeded",
 		"3 completed",
 		"1 failed",

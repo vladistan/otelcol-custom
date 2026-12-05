@@ -1,0 +1,12 @@
+display_name: macOS Log Stream Receiver
+type: macos_log_stream
+scope_name: github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver
+description: |
+  Reads the macOS unified log from one long-running `log stream` child, with a
+  `log show` backfill after a restart. It counts restarts, lines read, parse
+  failures and dropped-message notices in otelcol_macos_log_stream_* counters.
+  It builds into the macOS edge only.
+status:
+  class: receiver
+  stability:
+    development: [logs]

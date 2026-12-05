@@ -1,0 +1,58 @@
+# Invented fixture: strongSwan 5.8.2 stroke statusall text. Names, SPIs and counters are made up; addresses are documentation ranges.
+Status of IKE charon daemon (strongSwan 5.8.2, Linux 5.15.0-0000-generic, x86_64):
+  uptime: 12 days, since Nov 20 08:00:00 2026
+  malloc: sbrk 3010560, mmap 0, used 1456789, free 1553771
+  worker threads: 11 of 16 idle, 5/0/0/0 working, job queue: 0/0/0/0, scheduled: 27
+  loaded plugins: charon aes sha2 gcm hmac stroke kernel-netlink socket-default
+Listening IP addresses:
+  192.0.2.1
+  2001:db8::1
+Connections:
+      conn-a:  192.0.2.1...198.51.100.2  IKEv2, dpddelay=30s
+      conn-a:   local:  [192.0.2.1] uses pre-shared key authentication
+      conn-a:   remote: [198.51.100.2] uses pre-shared key authentication
+      conn-a:   child:  192.0.2.0/26 === 198.51.100.64/26 TUNNEL, dpdaction=restart
+      conn-b:  2001:db8::1...2001:db8:1::2  IKEv2, dpddelay=30s
+      conn-b:   local:  [2001:db8::1] uses pre-shared key authentication
+      conn-b:   remote: [2001:db8:1::2] uses pre-shared key authentication
+      conn-b:   child:  2001:db8:a::/64 === 2001:db8:b::/64 TUNNEL, dpdaction=restart
+      conn-c:  2001:db8::1...2001:db8:2::2  IKEv2, dpddelay=30s
+      conn-c:   local:  [2001:db8::1] uses pre-shared key authentication
+      conn-c:   remote: [2001:db8:2::2] uses pre-shared key authentication
+      conn-c:   child:  2001:db8:a::/64 === 2001:db8:c::/64 TUNNEL, dpdaction=restart
+Routed Connections:
+      conn-a{3}:  ROUTED, TUNNEL, reqid 3
+      conn-a{3}:   192.0.2.0/26 === 198.51.100.64/26
+      conn-b{4}:  ROUTED, TUNNEL, reqid 4
+      conn-b{4}:   2001:db8:a::/64 === 2001:db8:b::/64
+Security Associations (3 up, 0 connecting):
+      conn-a[159]: ESTABLISHED 3 hours ago, 192.0.2.1[198.51.100.1]...198.51.100.2[198.51.100.2]
+      conn-a[159]: IKEv2 SPIs: a1a1a1a1b2b2b2b2_i c3c3c3c3d4d4d4d4_r*, pre-shared key reauthentication in 4 hours
+      conn-a[159]: IKE proposal: AES_GCM_16_256/PRF_HMAC_SHA2_384/MODP_2048
+      conn-a{1850}:  INSTALLED, TUNNEL, reqid 3, ESP in UDP SPIs: c000a001_i c000a002_o
+      conn-a{1850}:  AES_GCM_16_128, 842906 bytes_i (2182 pkts, 0s ago), 937369 bytes_o (2552 pkts, 0s ago), rekeying in 117 minutes
+      conn-a{1850}:   192.0.2.0/26 === 198.51.100.64/26
+      conn-a{1851}:  INSTALLED, TUNNEL, reqid 3, ESP in UDP SPIs: c000a101_i c000a102_o
+      conn-a{1851}:  AES_GCM_16_128/MODP_1024, 1000 bytes_i (11 pkts, 1s ago), 2000 bytes_o (22 pkts, 2s ago), rekeying in 2 hours
+      conn-a{1851}:   192.0.2.0/26 === 198.51.100.64/26
+      conn-a{1852}:  INSTALLED, TUNNEL, reqid 3, ESP in UDP SPIs: c000a201_i c000a202_o
+      conn-a{1852}:  AES_GCM_16_128/MODP_1024, 30000 bytes_i (33 pkts, 3s ago), 40000 bytes_o (44 pkts, 4s ago), rekeying in 71 minutes
+      conn-a{1852}:   192.0.2.0/26 === 198.51.100.64/26
+      conn-a{1853}:  INSTALLED, TUNNEL, reqid 3, ESP in UDP SPIs: c000a301_i c000a302_o
+      conn-a{1853}:  AES_GCM_16_128, 500000 bytes_i (555 pkts, 5s ago), 600000 bytes_o (666 pkts, 6s ago), rekeying in 45 seconds
+      conn-a{1853}:   192.0.2.0/26 === 198.51.100.64/26
+      conn-a{1854}:  INSTALLED, TUNNEL, reqid 3, ESP in UDP SPIs: c000a401_i c000a402_o
+      conn-a{1854}:  AES_GCM_16_128, 7 bytes_i (1 pkt, 7s ago), 9 bytes_o (1 pkt, 8s ago), rekeying disabled
+      conn-a{1854}:   192.0.2.0/26 === 198.51.100.64/26
+      conn-b[2]: ESTABLISHED 5 minutes ago, 2001:db8::1[2001:db8::1]...2001:db8:1::2[2001:db8:1::2]
+      conn-b[2]: IKEv2 SPIs: 0f0f0f0f1e1e1e1e_i* 2d2d2d2d3c3c3c3c_r, rekeying in 71 minutes, pre-shared key reauthentication in 2 hours
+      conn-b[2]: IKE proposal: AES_GCM_16_256/PRF_HMAC_SHA2_384/MODP_2048
+      conn-b{21}:  INSTALLED, TUNNEL, reqid 4, ESP SPIs: c000b001_i c000b002_o
+      conn-b{21}:  AES_GCM_16_128/MODP_1024, 4096 bytes_i (16 pkts, 12s ago), 8192 bytes_o (32 pkts, 13s ago), rekeying in 3 days
+      conn-b{21}:   2001:db8:a::/64 === 2001:db8:b::/64
+      conn-c[7]: ESTABLISHED 1 second ago, 2001:db8::1[2001:db8::1]...2001:db8:2::2[2001:db8:2::2]
+      conn-c[7]: IKEv2 SPIs: 4b4b4b4b5a5a5a5a_i 6978697869786978_r*, rekeying disabled
+      conn-c[7]: IKE proposal: AES_GCM_16_256/PRF_HMAC_SHA2_384/MODP_2048
+      conn-c{31}:  INSTALLED, TUNNEL, reqid 5, ESP in UDP SPIs: c000c001_i c000c002_o
+      conn-c{31}:  AES_GCM_16_128, 0 bytes_i, 128 bytes_o (1 pkt, 14s ago), rekeying active
+      conn-c{31}:   2001:db8:a::/64 === 2001:db8:c::/64

@@ -15,6 +15,7 @@ import (
 type processorImpl struct {
 	provider string
 	rules    rules
+	files    *filePathRules
 	next     consumer.Logs
 	metrics  *telemetry
 }
@@ -32,13 +33,16 @@ func (p *processorImpl) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
 	for i := 0; i < ld.ResourceLogs().Len(); i++ {
 		rl := ld.ResourceLogs().At(i)
 		res := rl.Resource().Attributes()
-		p.rules.resource(res)
+		if p.rules.resource != nil {
+			p.rules.resource(res)
+		}
 		source, mixed := p.tagRecords(rl, res, &counts)
 		// One name for the resource only when every sourced record agrees on the source.
 		if name, ok := p.rules.services[source]; ok && !mixed && !hasValue(res, cloudService) {
 			res.PutStr(cloudService, name)
 		}
 	}
+	p.files.splitServices(ld)
 	p.metrics.add(ctx, p.provider, counts.unsourced, counts.uncategorized)
 	return p.next.ConsumeLogs(ctx, ld)
 }
@@ -54,7 +58,10 @@ func (p *processorImpl) tagRecords(rl plog.ResourceLogs, res pcommon.Map, counts
 		records := sl.LogRecords()
 		for k := 0; k < records.Len(); k++ {
 			lr := records.At(k)
-			p.rules.record(res, sl.Scope().Attributes(), lr)
+			if p.rules.record != nil {
+				p.rules.record(res, sl.Scope().Attributes(), lr)
+			}
+			p.files.apply(lr)
 			if v, ok := lr.Attributes().Get(sourceAttr); ok && v.Type() == pcommon.ValueTypeStr && v.Str() != "" {
 				switch {
 				case source == "":

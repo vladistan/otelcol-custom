@@ -23,6 +23,8 @@ type Config struct {
 	// ScrapeTimeout limits the whole read of one BMC.
 	ScrapeTimeout time.Duration `mapstructure:"scrape_timeout"`
 	BMCs          []BMCConfig   `mapstructure:"bmcs"`
+	// Identity sets service.name and host.name on every resource sent; both are unset by default.
+	Identity `mapstructure:",squash"`
 }
 
 type BMCConfig struct {

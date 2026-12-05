@@ -218,12 +218,43 @@ func changelogRecent(t *testing.T) string {
 	return recent
 }
 
+// changelogEntry returns the first bullet entry, in any section of the file, that contains marker.
+func changelogEntry(text, marker string) (string, error) {
+	i := strings.Index(text, marker)
+	if i < 0 {
+		return "", errors.New("no entry names " + marker)
+	}
+	start := strings.LastIndex(text[:i], "\n- ") + 1
+	end := len(text)
+	if j := strings.Index(text[i:], "\n- "); j >= 0 {
+		end = i + j
+	}
+	if j := strings.Index(text[i:], "\n## "); j >= 0 && i+j < end {
+		end = i + j
+	}
+	return text[start:end], nil
+}
+
 func TestDocs_Changelog_StatesTheOptionAndItsRisk(t *testing.T) {
-	recent := changelogRecent(t)
+	entry, err := changelogEntry(readDoc(t, "CHANGELOG.md"), "smart_when_power_unknown")
+	require.NoError(t, err)
 
 	for _, want := range []string{"smart_when_power_unknown", "wake", "no power state", "unverified"} {
-		assert.Contains(t, recent, want)
+		assert.Contains(t, entry, want)
 	}
+}
+
+func TestChangelogEntry_FindsTheEntryInAnySectionAndFailsWhenMissing(t *testing.T) {
+	const marker = "needle"
+	text := "# Changelog\n\n## [Unreleased]\n- other\n\n## [0.2.0] - 2026-01-02\n- b\n\n## [0.1.0] - 2026-01-01\n- a " +
+		marker + " one\n  more " + marker + "\n- next\n"
+
+	got, err := changelogEntry(text, marker)
+	require.NoError(t, err)
+	assert.Equal(t, "- a "+marker+" one\n  more "+marker, got)
+
+	_, err = changelogEntry("# Changelog\n\n## [Unreleased]\n- other\n", marker)
+	require.Error(t, err)
 }
 
 func TestRecentChangelog_PicksUnreleasedAndTheNewestVersionOnly(t *testing.T) {

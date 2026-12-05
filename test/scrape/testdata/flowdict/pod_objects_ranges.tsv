@@ -1,0 +1,8 @@
+aws	192.0.2.60	-18000		pod-web	web	svc-web	node-1	end
+aws	192.0.2.61	-21600	-10800	pod-del	api		node-2	end
+aws	192.0.2.61	-10680		pod-new	api		node-2	end
+aws	192.0.2.62	-7200	-3600	pod-job	batch		node-3	end
+aws	192.0.2.63	-3600		pod-dual	db		node-4	end
+aws	192.0.2.64	-14400					node-1	end
+aws	192.0.2.65	-14400	-7200				node-2	end
+aws	2001:db8::63	-3600		pod-dual	db		node-4	end

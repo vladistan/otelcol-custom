@@ -1,0 +1,33 @@
+# provenance: real
+# basis: the line shapes of the lines to keep and the noise lines of a server log at log level 9. Every timestamp, process and thread id, address, port, client number, pipe handle and byte count is invented.
+# cspell:ignore Recieved conections
+[ 4100/ 4208] 2026-01-15 10:00:01:120 + Incoming rfb connection from 192.0.2.10 to port 5900
+[ 4100/ 4208] 2026-01-15 10:00:01:120 ! Client #2 connected
+[ 4100/14320] 2026-01-15 10:00:01:121 - Entering RFB initialization phase 1
+[ 4100/14320] 2026-01-15 10:00:01:204   Authenticated with view-only password = 0
+[ 4100/ 4208] 2026-01-15 10:00:01:120 ! Set socket idle timeout, 0 ms
+[ 4100/ 4412] 2026-01-12 08:30:05:011 + TightVNC Server Build on Jan  5 2026 at 12:00:00
+[ 4100/ 4412] 2026-01-12 08:30:05:050 - Initialize WinSock
+[ 4100/ 4412] 2026-01-12 08:30:05:051 - Starting rfb client manager
+[ 4100/ 4412] 2026-01-12 08:30:05:051 + Starting main RFB server
+[ 4100/ 4412] 2026-01-12 08:30:05:066 + Rfb server started at 192.0.2.1:5900
+[ 4100/ 4412] 2026-01-12 08:30:05:066 + Control server started
+[ 4100/ 4412] 2026-01-12 08:30:05:066 + Need to reconfigure extra RFB servers
+[ 4100/ 4412] 2026-01-12 08:30:05:051 + Stopping main RFB server
+[ 4100/ 4412] 2026-01-12 08:30:05:066 + Stopping control server
+[ 4100/ 4412] 2026-01-12 08:30:05:066 + Stopping HTTP server
+[ 4100/12608] 2026-01-12 08:26:20:000 ! Exception in control client thread: "The Pipe's read function failed after GetOverlappedResult calling (pipe handle is 123) (The pipe has been ended. (109)"
+[ 4100/12608] 2026-01-13 09:15:40:300 : Control client sends process ID
+[ 4100/12608] 2026-01-13 09:15:40:300   Recieved control message ID 20, size 0
+[ 4100/12608] 2026-01-13 09:15:40:300 : Control client requests tray icon visibility flag
+[ 4100/12608] 2026-01-13 09:15:40:305 : Control client requests server info
+[ 4100/12608] 2026-01-13 09:15:40:305 : Control client requests client list
+[ 4100/12608] 2026-01-13 09:15:41:325   process memory usage: 10000000
+[ 4100/ 4208] 2026-01-15 10:00:01:120   new client, process memory usage: 10100000
+[ 4100/14320] 2026-01-15 10:00:01:204   Shared flag = 1
+[ 4100/14320] 2026-01-15 10:00:01:204   Initial view-only state = 0
+[ 4100/14320] 2026-01-15 10:00:01:204   RFB initialization phase 1 completed
+[ 4100/ 4412] 2026-01-12 08:30:05:066 : Requested to start up extra RFB servers
+[ 4100/ 4412] 2026-01-12 08:30:05:066 : Requested to shut down extra RFB servers
+[ 4100/ 4412] 2026-01-12 08:30:05:066 : Considering to reload extra RFB servers
+[ 4100/ 4412] 2026-01-12 08:30:05:066 : Same Extra Ports configuration = 0, enough servers = 1

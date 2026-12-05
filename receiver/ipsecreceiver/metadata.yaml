@@ -1,0 +1,11 @@
+display_name: IPsec Receiver
+type: ipsec
+scope_name: github.com/vladistan/otelcol-custom/receiver/ipsecreceiver
+description: |
+  Reads strongSwan IKE and child SA state from the vici socket, with a
+  fallback that parses `ipsec statusall`, and emits ipsec.* metrics. The SA
+  state is an attribute of a series with value 1.
+status:
+  class: receiver
+  stability:
+    development: [metrics]

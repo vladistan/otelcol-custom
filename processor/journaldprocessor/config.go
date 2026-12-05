@@ -38,6 +38,11 @@ type Config struct {
 
 	// DropUnmappedUnderscore removes the keys that start with _ from a map body that has no MESSAGE.
 	DropUnmappedUnderscore bool `mapstructure:"drop_unmapped_underscore"`
+
+	// ContainerIdentity joins array values of MESSAGE and the CONTAINER_* fields to strings, maps the
+	// Docker journald fields to container.id, container.name, container.image.name and service.name,
+	// and sets log.source to docker or journald. Needs set_resource.
+	ContainerIdentity bool `mapstructure:"container_identity"`
 }
 
 // Validate rejects the keys that act on resource attributes when set_resource is off.
@@ -47,6 +52,9 @@ func (cfg *Config) Validate() error {
 	}
 	if cfg.MapExtended && !cfg.SetResource {
 		return errors.New("map_extended requires set_resource")
+	}
+	if cfg.ContainerIdentity && !cfg.SetResource {
+		return errors.New("container_identity requires set_resource")
 	}
 	if len(cfg.SkipWhenResourceHas) > 0 && !cfg.SetResource {
 		return errors.New("skip_when_resource_has requires set_resource")

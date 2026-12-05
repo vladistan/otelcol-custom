@@ -25,6 +25,8 @@ const (
 	cloudAccountID   = "cloud.account.id"
 	cloudService     = "cloud.service.name"
 	serviceName      = "service.name"
+	faasName         = "faas.name"
+	datasetAttr      = "data_stream.dataset"
 	logGroupAttr     = "cloudwatch.log.group.name"
 	logStreamAttr    = "cloudwatch.log.stream"
 	gcpResourceType  = "gcp.resource_type"
@@ -45,6 +47,7 @@ const (
 	sourceELB        = "elb"
 	sourceEKS        = "eks"
 	sourceCloudWatch = "aws.cloudwatch"
+	sourceLambda     = "aws.lambda"
 	sourceGCPAudit   = "audit"
 	sourceGCPRun     = "gcp.cloudrun"
 	sourceGCPLB      = "lb"
@@ -58,10 +61,14 @@ const (
 
 var (
 	eksGroup       = regexp.MustCompile(`^/aws/eks/`)
+	lambdaGroup    = regexp.MustCompile(`^/aws/lambda/(.+)$`)
 	eksAuditStream = regexp.MustCompile(`^kube-apiserver-audit`)
 	gcpAuditID     = regexp.MustCompile(`^cloudaudit`)
 	gcpLBType      = regexp.MustCompile(`^(http_load_balancer|l7_lb_rule|https_lb_rule)$`)
 )
+
+// gcpLBResourceID is the resource id of the load balancer rows that carry no resource type.
+const gcpLBResourceID = "requests"
 
 // The resource function runs once per resource, before any record function reads its attributes.
 type rules struct {
@@ -78,6 +85,7 @@ var (
 		sourceELB:        "elasticloadbalancing",
 		sourceEKS:        "eks",
 		sourceCloudWatch: "logs",
+		sourceLambda:     "logs",
 		sourceAuth0:      "auth0",
 	}
 	gcpServices = map[string]string{
@@ -151,12 +159,14 @@ func awsRecord(res, scope pcommon.Map, lr plog.LogRecord) {
 	}
 	setCategoryFor(attrs, sourceELB, categoryAccess)
 
+	setSourceIfNil(attrs, sourceLambda, matches(res, logGroupAttr, lambdaGroup))
 	setSourceIfNil(attrs, sourceEKS, matches(res, logGroupAttr, eksGroup))
 	if attrIs(attrs, sourceAttr, sourceEKS) && matches(res, logStreamAttr, eksAuditStream) {
 		attrs.PutStr(categoryAttr, categoryAudit)
 	}
 	setSourceIfNil(attrs, sourceCloudWatch, hasValue(res, logGroupAttr))
 	setCategoryFor(attrs, sourceCloudWatch, categoryApplication)
+	setCategoryFor(attrs, sourceLambda, categoryApplication)
 	if attrIs(attrs, sourceAttr, sourceEKS) && !hasValue(attrs, categoryAttr) {
 		attrs.PutStr(categoryAttr, categoryApplication)
 	}
@@ -164,7 +174,28 @@ func awsRecord(res, scope pcommon.Map, lr plog.LogRecord) {
 	if attrIs(attrs, sourceAttr, sourceCloudTrail) {
 		cloudTrailBody(attrs, lr)
 	}
+	if ds, ok := awsDatasets[attrString(attrs, sourceAttr)]; ok {
+		attrs.PutStr(datasetAttr, ds)
+	}
+	if attrIs(attrs, sourceAttr, sourceLambda) && lr.SeverityNumber() == plog.SeverityNumberUnspecified {
+		lr.SetSeverityNumber(plog.SeverityNumberInfo)
+	}
 	awsSeverity(attrs, lr)
+}
+
+// awsDatasets maps the AWS sources that get a data_stream.dataset to its value.
+var awsDatasets = map[string]string{
+	sourceCloudTrail: "aws.cloudtrail",
+	sourceELB:        "aws.elb",
+	sourceS3Access:   "aws.s3access",
+	sourceLambda:     "aws.lambda",
+}
+
+func attrString(m pcommon.Map, key string) string {
+	if v, ok := m.Get(key); ok && v.Type() == pcommon.ValueTypeStr {
+		return v.Str()
+	}
+	return ""
 }
 
 // cloudTrailBody takes the body from rpc.method, which holds "eventSource/eventName", then swaps every "/" for a space.
@@ -201,6 +232,23 @@ func awsResource(res pcommon.Map) {
 	if !hasValue(res, cloudRegion) {
 		copyIfPresent(res, regionAttr, res, cloudRegion)
 	}
+	lambdaIdentity(res)
+}
+
+// lambdaIdentity names a resource whose log group is /aws/lambda/<name>: faas.name and service.name are
+// that name and the provider is aws. The region is the one copied from aws.region above.
+func lambdaIdentity(res pcommon.Map) {
+	v, ok := res.Get(logGroupAttr)
+	if !ok || v.Type() != pcommon.ValueTypeStr {
+		return
+	}
+	m := lambdaGroup.FindStringSubmatch(v.Str())
+	if m == nil {
+		return
+	}
+	res.PutStr(faasName, m[1])
+	res.PutStr(serviceName, m[1])
+	res.PutStr(cloudProvider, providerAWS)
 }
 
 func gcpResource(res pcommon.Map) {
@@ -236,7 +284,7 @@ func gcpRecord(res, _ pcommon.Map, lr plog.LogRecord) {
 		attrs.PutStr(sourceAttr, sourceGCPAudit)
 	}
 	setSourceIfNil(attrs, sourceGCPRun, attrIs(res, gcpResourceType, "cloud_run_revision"))
-	setSourceIfNil(attrs, sourceGCPLB, matches(res, gcpResourceType, gcpLBType))
+	setSourceIfNil(attrs, sourceGCPLB, matches(res, gcpResourceType, gcpLBType) || attrIs(res, gcpResourceID, gcpLBResourceID))
 	setCategoryFor(attrs, sourceGCPAudit, categoryAudit)
 	setCategoryFor(attrs, sourceGCPLB, categoryAccess)
 	setCategoryFor(attrs, sourceGCPRun, categoryApplication)

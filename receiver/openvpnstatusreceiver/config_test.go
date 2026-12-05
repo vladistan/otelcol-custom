@@ -9,21 +9,21 @@ import (
 )
 
 func TestValidateRejectsAMissingPath(t *testing.T) {
-	cfg := &Config{PollInterval: time.Second, Output: outputMetrics}
+	cfg := &Config{PollInterval: time.Second, StaleAfter: time.Minute, Output: outputMetrics}
 
 	assert.ErrorContains(t, cfg.Validate(), "path must be set")
 }
 
 func TestValidateRejectsAPollIntervalOfZeroOrLess(t *testing.T) {
 	for _, interval := range []time.Duration{0, -time.Second} {
-		cfg := &Config{Path: "/var/log/openvpn/status.log", PollInterval: interval, Output: outputMetrics}
+		cfg := &Config{Path: "/var/log/openvpn/status.log", PollInterval: interval, StaleAfter: time.Minute, Output: outputMetrics}
 
 		assert.ErrorContains(t, cfg.Validate(), "poll_interval must be positive", interval.String())
 	}
 }
 
 func TestValidateAcceptsAPathAndAPositiveInterval(t *testing.T) {
-	cfg := &Config{Path: "/var/log/openvpn/status.log", PollInterval: time.Millisecond, Output: outputMetrics}
+	cfg := &Config{Path: "/var/log/openvpn/status.log", PollInterval: time.Millisecond, StaleAfter: time.Minute, Output: outputMetrics}
 
 	require.NoError(t, cfg.Validate())
 }
@@ -36,7 +36,7 @@ func TestDefaultConfigLeavesOutputUnsetSoThePipelinesDecide(t *testing.T) {
 
 func TestValidateAcceptsAnUnsetOutputAndEachNamedOne(t *testing.T) {
 	for _, out := range []string{"", "metrics", "logs", "both"} {
-		cfg := &Config{Path: "/p", PollInterval: time.Second, Output: out}
+		cfg := &Config{Path: "/p", PollInterval: time.Second, StaleAfter: time.Minute, Output: out}
 
 		assert.NoError(t, cfg.Validate(), out)
 	}
@@ -44,7 +44,7 @@ func TestValidateAcceptsAnUnsetOutputAndEachNamedOne(t *testing.T) {
 
 func TestValidateRejectsAnUnknownOutput(t *testing.T) {
 	for _, out := range []string{"log", "traces", "Metrics"} {
-		cfg := &Config{Path: "/p", PollInterval: time.Second, Output: out}
+		cfg := &Config{Path: "/p", PollInterval: time.Second, StaleAfter: time.Minute, Output: out}
 
 		assert.ErrorContains(t, cfg.Validate(), "output must be unset or one of metrics, logs or both", out)
 	}

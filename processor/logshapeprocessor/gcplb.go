@@ -4,8 +4,8 @@
 package logshapeprocessor
 
 import (
-	"math"
 	"slices"
+	"strings"
 
 	"go.opentelemetry.io/collector/pdata/plog"
 
@@ -13,9 +13,6 @@ import (
 	"github.com/vladistan/otelcol-custom/shape/principal"
 	"github.com/vladistan/otelcol-custom/shape/severity"
 )
-
-// gcplbDurationNames are the attributes that hold the request duration in seconds, in the order they are read.
-var gcplbDurationNames = []string{"http.request.server.duration", "http.server.duration", "server.duration"}
 
 // gcpLBBranch shapes Google Cloud load balancer request records. It keys only on
 // log.source: the scrape config sets that for every load balancer path.
@@ -35,20 +32,16 @@ func (*gcpLBBranch) claims(r *rec) bool { return sourceOf(r.lr, r.res) == "lb" }
 func (b *gcpLBBranch) parse(r *rec) error {
 	a, res := r.lr.Attributes(), r.res.Attributes()
 	status, hasStatus := lbInt(a, "http.response.status_code")
+	// The body names the host and the path, never the query string, which can carry tokens.
+	path, _, _ := strings.Cut(lbString("url.path", a), "?")
 	line := body.HTTPLine{
 		Method: lbString("http.request.method", a),
-		Host:   lbString("url.domain", a),
-		Path:   lbString("url.path", a),
+		Host:   lbString("server.address", a),
+		Path:   path,
 		Status: status,
 	}
-	for _, name := range gcplbDurationNames {
-		if _, set := a.Get(name); !set {
-			continue
-		}
-		if secs, ok := lbNumber(a, name); ok && secs >= 0 {
-			line.DurationMicros, line.HasDuration = int64(math.Round(secs*1e6)), true
-		}
-		break // the first name that is set is the one used, even when it is not a number
+	if line.Host == "" {
+		line.Host = lbString("url.domain", a)
 	}
 	lbSetBody(r, body.HTTP(line))
 	lbSetSeverity(r.lr, status, hasStatus)

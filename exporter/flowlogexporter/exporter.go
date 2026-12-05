@@ -5,16 +5,21 @@ package flowlogexporter
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/consumer/consumererror"
 	"go.opentelemetry.io/collector/exporter"
+	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.uber.org/zap"
 )
@@ -31,6 +36,8 @@ type logsExporter struct {
 	tel  *telemetry
 	m    *mapper
 	dial func(context.Context) (conn, error)
+	// withToken puts the deduplication token of an insert on the context of its batch.
+	withToken func(ctx context.Context, token string) context.Context
 
 	mu     sync.RWMutex
 	c      conn
@@ -48,7 +55,7 @@ func newLogsExporter(cfg *Config, set exporter.Settings, collector string, dial 
 	if err != nil {
 		return nil, err
 	}
-	e := &logsExporter{cfg: cfg, log: set.Logger, tel: tel, dial: dial, unknownSeen: map[string]struct{}{}}
+	e := &logsExporter{cfg: cfg, log: set.Logger, tel: tel, dial: dial, withToken: dedupContext, unknownSeen: map[string]struct{}{}}
 	e.m = newMapper(cfg, collector,
 		func(reason string) { tel.mappingWarning(context.Background(), reason) },
 		e.noteUnknownExporter)
@@ -134,44 +141,119 @@ func (e *logsExporter) conn() conn {
 	return e.c
 }
 
-// pushLogs maps the records of one batch and inserts them in one native batch.
-func (e *logsExporter) pushLogs(ctx context.Context, ld plog.Logs) error {
-	rows := e.rows(ctx, ld)
-	if len(rows) == 0 {
-		return nil
-	}
-	return e.insertWithRetry(ctx, rows)
+// insertGroup is the rows of one insert. A cloud file has a token that makes a redelivery of the same
+// insert a no-op in the table; netflow rows have none.
+type insertGroup struct {
+	rows  []row
+	token string
 }
 
-func (e *logsExporter) rows(ctx context.Context, ld plog.Logs) []row {
-	var rows []row
+// pushLogs maps the records of one batch and inserts each group of rows in one native batch.
+func (e *logsExporter) pushLogs(ctx context.Context, ld plog.Logs) error {
+	for _, g := range e.groups(ctx, ld) {
+		if err := e.insertWithRetry(ctx, g); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// groups maps the records. A decoded cloud file gives one group per set of name columns its rows fill,
+// so that no insert sends an empty name; all netflow rows share one group, placed last.
+func (e *logsExporter) groups(ctx context.Context, ld plog.Logs) []insertGroup {
+	var out []insertGroup
+	var flows []row
 	var invalid int64
 	for i := range ld.ResourceLogs().Len() {
-		scopes := ld.ResourceLogs().At(i).ScopeLogs()
-		for j := range scopes.Len() {
-			records := scopes.At(j).LogRecords()
+		rl := ld.ResourceLogs().At(i)
+		cloud := cloudProvider(rl.Resource()) != ""
+		byNames := map[string][]row{}
+		for j := range rl.ScopeLogs().Len() {
+			records := rl.ScopeLogs().At(j).LogRecords()
 			for k := range records.Len() {
-				if r, ok := e.m.mapRecord(records.At(k)); ok {
-					rows = append(rows, r)
+				var r row
+				var ok bool
+				if cloud {
+					r, ok = e.m.mapCloud(rl.Resource(), records.At(k))
 				} else {
+					r, ok = e.m.mapRecord(records.At(k))
+				}
+				switch {
+				case !ok:
 					invalid++
+				case cloud:
+					key := nameSet(r)
+					byNames[key] = append(byNames[key], r)
+				default:
+					flows = append(flows, r)
 				}
 			}
 		}
+		out = append(out, cloudGroups(rl.Resource().Attributes(), byNames)...)
+	}
+	if len(flows) > 0 {
+		out = append(out, insertGroup{rows: flows})
 	}
 	if invalid > 0 {
 		e.tel.drop(ctx, invalid, dropInvalid)
 	}
-	return rows
+	return out
+}
+
+// cloudGroups orders the groups of one file by the number of name columns, then by name, and gives
+// each a token made of the file and the name set.
+func cloudGroups(res pcommon.Map, byNames map[string][]row) []insertGroup {
+	keys := make([]string, 0, len(byNames))
+	for k := range byNames {
+		keys = append(keys, k)
+	}
+	count := func(k string) int {
+		if k == "" {
+			return 0
+		}
+		return strings.Count(k, ",") + 1
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if ci, cj := count(keys[i]), count(keys[j]); ci != cj {
+			return ci < cj
+		}
+		return keys[i] < keys[j]
+	})
+	groups := make([]insertGroup, 0, len(keys))
+	for _, k := range keys {
+		groups = append(groups, insertGroup{rows: byNames[k], token: dedupToken(res, k)})
+	}
+	return groups
+}
+
+// dedupToken identifies one insert of one file: the bucket, key and write time of the file and the
+// name columns of the insert. It is empty when the file has no key, because nothing then names it.
+func dedupToken(res pcommon.Map, names string) string {
+	bucket, key := strAttr(res, "aws.s3.bucket"), strAttr(res, "aws.s3.key")
+	if key == "" {
+		return ""
+	}
+	h := sha256.New()
+	for _, part := range []string{bucket, key, strAttr(res, "aws.s3.last_modified"), names} {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// dedupContext sets the deduplication token of the insert on the context of its batch.
+func dedupContext(ctx context.Context, token string) context.Context {
+	return clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{"insert_deduplication_token": token}))
 }
 
 // insertWithRetry inserts the rows and, on a failure that can pass, retries with back-off until the
 // configured time is spent. The batch is then dropped and counted. A schema error drops at once.
-func (e *logsExporter) insertWithRetry(ctx context.Context, rows []row) error {
+func (e *logsExporter) insertWithRetry(ctx context.Context, g insertGroup) error {
+	rows := g.rows
 	bo := e.cfg.BackOffConfig
 	start, interval := time.Now(), bo.InitialInterval
 	for {
-		err := e.insert(ctx, rows)
+		err := e.insert(ctx, rows, g.token)
 		if err == nil {
 			e.tel.inserted.Add(ctx, int64(len(rows)))
 			e.warnedSchema.Store(false)
@@ -198,7 +280,10 @@ func (e *logsExporter) insertWithRetry(ctx context.Context, rows []row) error {
 }
 
 // insert sends the rows in one prepared batch that names only the columns some row fills.
-func (e *logsExporter) insert(ctx context.Context, rows []row) error {
+func (e *logsExporter) insert(ctx context.Context, rows []row, token string) error {
+	if token != "" {
+		ctx = e.withToken(ctx, token)
+	}
 	c, err := e.connOrRedial(ctx)
 	if err != nil {
 		return err

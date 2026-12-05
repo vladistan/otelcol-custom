@@ -41,7 +41,7 @@ func newHarness(t *testing.T, join bool) *harness {
 	core, logs := observer.New(zapcore.DebugLevel)
 	settings := receivertest.NewNopSettings(NewFactory().Type())
 	settings.Logger = zap.New(core)
-	cfg := &Config{Path: filepath.Join(t.TempDir(), "status.log"), PollInterval: time.Second, JoinRoutingTable: join, Output: outputLogs}
+	cfg := &Config{Path: filepath.Join(t.TempDir(), "status.log"), PollInterval: time.Second, StaleAfter: defaultStaleAfter, JoinRoutingTable: join, Output: outputLogs}
 	sink := new(consumertest.LogsSink)
 	return &harness{recv: newStatusReceiver(settings, cfg, sink, nil), sink: sink, logs: logs, path: cfg.Path}
 }
@@ -51,10 +51,15 @@ func newMetricsHarness(t *testing.T) *metricsHarness {
 	core, logs := observer.New(zapcore.DebugLevel)
 	settings := receivertest.NewNopSettings(NewFactory().Type())
 	settings.Logger = zap.New(core)
-	cfg := &Config{Path: filepath.Join(t.TempDir(), "status.log"), PollInterval: time.Second, Output: outputMetrics}
+	cfg := &Config{Path: filepath.Join(t.TempDir(), "status.log"), PollInterval: time.Second, StaleAfter: defaultStaleAfter, Output: outputMetrics}
 	sink := new(consumertest.MetricsSink)
-	return &metricsHarness{recv: newStatusReceiver(settings, cfg, nil, sink), sink: sink, logs: logs, path: cfg.Path}
+	h := &metricsHarness{recv: newStatusReceiver(settings, cfg, nil, sink), sink: sink, logs: logs, path: cfg.Path}
+	h.setClock(localTime(t, "2026-11-13 10:00:30"))
+	return h
 }
+
+// setClock fixes the time the receiver reads for the age of the status file.
+func (h *metricsHarness) setClock(at time.Time) { h.recv.now = func() time.Time { return at } }
 
 func (h *metricsHarness) writeFixture(t *testing.T, name string) {
 	t.Helper()
@@ -63,15 +68,17 @@ func (h *metricsHarness) writeFixture(t *testing.T, name string) {
 
 func (h *metricsHarness) poll() { h.recv.poll(context.Background()) }
 
-// metric returns the one metric of that name from the last batch.
+// metric returns the metric of that name from the latest batch that has one.
 func (h *metricsHarness) metric(t *testing.T, name string) pmetric.Metric {
 	t.Helper()
 	all := h.sink.AllMetrics()
 	require.NotEmpty(t, all)
-	ms := all[len(all)-1].ResourceMetrics().At(0).ScopeMetrics().At(0).Metrics()
-	for i := 0; i < ms.Len(); i++ {
-		if ms.At(i).Name() == name {
-			return ms.At(i)
+	for b := len(all) - 1; b >= 0; b-- {
+		ms := all[b].ResourceMetrics().At(0).ScopeMetrics().At(0).Metrics()
+		for i := 0; i < ms.Len(); i++ {
+			if ms.At(i).Name() == name {
+				return ms.At(i)
+			}
 		}
 	}
 	require.FailNow(t, "metric not found: "+name)
@@ -576,7 +583,7 @@ func TestPollMetricsUnchangedSnapshotEmitsOnce(t *testing.T) {
 	h.poll()
 	h.poll()
 
-	assert.Len(t, h.sink.AllMetrics(), 1)
+	assert.Equal(t, 1, h.clientBatches(), "the second poll adds only the server metrics")
 }
 
 func TestPollMetricsNewSnapshotEmitsAgainWithTheNewCounters(t *testing.T) {
@@ -591,13 +598,13 @@ func TestPollMetricsNewSnapshotEmitsAgainWithTheNewCounters(t *testing.T) {
 	assert.Equal(t, int64(1500), sumPoints(t, h.metric(t, "openvpn.client.bytes_received"))["alice/203.0.113.5"].IntValue())
 }
 
-func TestPollMetricsZeroClientSnapshotEmitsNothing(t *testing.T) {
+func TestPollMetricsZeroClientSnapshotEmitsNoClientSeries(t *testing.T) {
 	h := newMetricsHarness(t)
 	h.writeFixture(t, "v1-zero-clients.txt")
 
 	h.poll()
 
-	assert.Empty(t, h.sink.AllMetrics())
+	assert.Zero(t, h.clientBatches())
 	assert.Equal(t, "2026-11-13 10:01:00", h.recv.lastIdentity)
 }
 
@@ -623,7 +630,7 @@ func TestPollMetricsConsumerErrorKeepsTheSnapshotForTheNextPoll(t *testing.T) {
 	h.recv.metrics = h.sink
 	h.poll()
 
-	assert.Len(t, h.sink.AllMetrics(), 1)
+	assert.Equal(t, 1, h.clientBatches())
 }
 
 func TestPollMetricsReceiverEmitsNoLogs(t *testing.T) {
@@ -633,7 +640,7 @@ func TestPollMetricsReceiverEmitsNoLogs(t *testing.T) {
 	h.poll()
 
 	assert.Nil(t, h.recv.logs)
-	assert.Equal(t, 6, h.sink.DataPointCount(), "two clients, three metrics")
+	assert.Equal(t, 6, h.clientPoints(), "two clients, three metrics")
 }
 
 func TestPollMetricsReconnectKeepsTheSeriesWithANewStartAndLowerBytes(t *testing.T) {

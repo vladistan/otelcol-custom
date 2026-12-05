@@ -6,6 +6,9 @@ package logshapeprocessor
 import (
 	"regexp"
 	"strings"
+
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
 )
 
 var cronShape = regexp.MustCompile(`^cron: (.*)$`)
@@ -16,6 +19,24 @@ var cronShape = regexp.MustCompile(`^cron: (.*)$`)
 type cronBranch struct{}
 
 func newCronBranch() *cronBranch { return &cronBranch{} }
+
+var cronMailText = regexp.MustCompile(`MAIL \(mailed .* bytes of output but got status`)
+
+// cronMailNoise reports the two lines cron writes when it cannot mail a job's output: the text
+// "MAIL (mailed ... bytes of output but got status ..." anywhere in the line, and a lone ")".
+func cronMailNoise(text string) bool {
+	return text == ")" || cronMailText.MatchString(text)
+}
+
+// cronService reports whether the record's service.name, on the resource or else on the record, is
+// "/usr/sbin/cron" or ends in "cron" (case-sensitive).
+func cronService(res pcommon.Resource, lr plog.LogRecord) bool {
+	v, ok := res.Attributes().Get(serviceKey)
+	if !ok {
+		v, ok = lr.Attributes().Get(serviceKey)
+	}
+	return ok && strings.HasSuffix(v.AsString(), "cron")
+}
 
 func (*cronBranch) name() string { return "cron" }
 

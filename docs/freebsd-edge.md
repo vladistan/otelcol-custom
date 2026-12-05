@@ -57,6 +57,7 @@ The FreeBSD build is the static Linux edge without five components:
 | `k8s_attributes` | Not in the build. |
 | `pve`, `snmp`, `netflow`, `iscsi` | Not in the build. They are Linux edge receivers. |
 | `k8s_observer`, `receiver_creator` and the six application receivers | Not in the build. |
+| `smart` | In the build. It reads SATA drives through the CAM pass-through and needs root; NVMe drives are counted as skipped. See [Disk health](smart.md#freebsd). |
 | `hwmon` | In the build. It reads CPU and ACPI thermal-zone temperatures through sysctl; there are no fan or voltage metrics on FreeBSD. |
 
 Everything else in the static edge is in the build. `hostmetrics` works with these notes:

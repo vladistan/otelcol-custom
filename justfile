@@ -1,9 +1,10 @@
 # otelcol-custom build commands
 # Requires: Go 1.23+, OCB (OpenTelemetry Collector Builder)
 
-# Recipe files: Windows edge, FreeBSD edge and scrape collector.
+# Recipe files: Windows edge, FreeBSD edge, macOS edge and scrape collector.
 import 'just/windows.just'
 import 'just/freebsd.just'
+import 'just/darwin.just'
 import 'just/scrape.just'
 import 'just/edge-image.just'
 
@@ -314,6 +315,14 @@ check-logshape-in-builds:
 test-check-logshape-in-builds:
     scripts/test-check-logshape-in-builds.sh
 
+# Fail unless the Linux edge and static edge manifests list the journald processor and replace it.
+check-edge-linux-manifest:
+    scripts/check-edge-linux-manifest.sh
+
+# Tests for check-edge-linux-manifest; no network.
+test-check-edge-linux-manifest:
+    scripts/test-check-edge-linux-manifest.sh
+
 # Fail unless the gateway manifest still lists the nine standalone log processors and the docs date their removal.
 check-logshape-retired-processors:
     scripts/check-logshape-retired-processors.sh
@@ -337,6 +346,18 @@ check-snmp-secrets:
 # Tests for check-snmp-secrets; no network.
 test-check-snmp-secrets:
     scripts/test-check-snmp-secrets.sh
+
+# Fail when a published file holds an AWS account id that is not a documentation id
+check-account-ids:
+    scripts/check-account-ids.sh
+
+# Tests for check-account-ids; no network.
+test-check-account-ids:
+    scripts/test-check-account-ids.sh
+
+# Tests of the ECR recipes with fake docker and aws; no network.
+test-check-ecr-registry:
+    scripts/test-check-ecr-registry.sh
 
 # Load the SQL Server sample with the contrib receiver code and check the password, query text and error log rules.
 test-sqlserver:
@@ -472,30 +493,31 @@ verify-gateway:
     ./build/gateway/otelcol-gateway validate --config test/configs/gateway-k8s-discovery.yaml
     REDIS_PASSWORD=x POSTGRES_USER=x POSTGRES_PASSWORD=x MYSQL_USER=x MYSQL_PASSWORD=x MONGODB_USER=x MONGODB_PASSWORD=x RABBITMQ_USER=x RABBITMQ_PASSWORD=x ./build/gateway/otelcol-gateway validate --config test/configs/gateway-k8s-apps.yaml
 
-# ECR repository for gateway
-ecr_registry := "123456789012.dkr.ecr.us-east-1.amazonaws.com"
-ecr_repo_gateway := ecr_registry + "/otelcol-gateway"
+# The internal ECR registry host comes from OTELCOL_ECR_REGISTRY. The recipes
+# that use it read the variable in the shell, so just never prints the value.
+_require-ecr-registry:
+    @[ -n "${OTELCOL_ECR_REGISTRY:-}" ] || { echo "OTELCOL_ECR_REGISTRY is not set: set it to the ECR registry host" >&2; exit 1; }
 
 # GHCR repository for the public gateway image
 ghcr_registry := "ghcr.io/vladistan"
 ghcr_repo_gateway := ghcr_registry + "/otelcol-gateway"
 
 # Docker build gateway image
-docker-build-gateway:
+docker-build-gateway: _require-ecr-registry
     @echo "Building Docker image for otelcol-gateway v{{version}}..."
-    docker build -t {{ecr_repo_gateway}}:v{{version}} -f Dockerfile.gateway .
-    @echo "Image built: {{ecr_repo_gateway}}:v{{version}}"
+    @docker build --quiet -t "$OTELCOL_ECR_REGISTRY/otelcol-gateway:v{{version}}" -f Dockerfile.gateway . >/dev/null
+    @echo "Image built: otelcol-gateway:v{{version}}"
 
 # Push gateway image to ECR
-docker-push-gateway:
+docker-push-gateway: _require-ecr-registry
     @echo "Logging into ECR..."
-    aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin {{ecr_registry}}
-    @echo "Pushing {{ecr_repo_gateway}}:v{{version}}..."
-    docker push {{ecr_repo_gateway}}:v{{version}}
-    @echo "Pushed: {{ecr_repo_gateway}}:v{{version}}"
+    @aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$OTELCOL_ECR_REGISTRY" >/dev/null
+    @echo "Pushing otelcol-gateway:v{{version}}..."
+    @docker push --quiet "$OTELCOL_ECR_REGISTRY/otelcol-gateway:v{{version}}" >/dev/null
+    @echo "Pushed: otelcol-gateway:v{{version}}"
 
 # Build and push gateway image to ECR
-release-gateway: build-gateway-linux docker-build-gateway docker-push-gateway
+release-gateway: _require-ecr-registry build-gateway-linux docker-build-gateway docker-push-gateway
     @echo "Gateway v{{version}} released to ECR"
 
 # Build the public gateway image for GHCR (linux/amd64, version tag only)
@@ -577,6 +599,9 @@ test-custom:
     @echo "Testing the optional-receiver wrapper..."
     just test-optional-receivers
     @echo ""
+    @echo "Testing the Sentry service wrapper..."
+    just test-svcwrapper
+    @echo ""
     @echo "Checking the sentry-go pin in the builder manifests..."
     just test-check-sentry-go-pin
     just check-sentry-go-pin
@@ -593,10 +618,21 @@ test-custom:
     just test-check-logshape-in-builds
     just check-logshape-in-builds
     @echo ""
+    @echo "Checking that the Linux edge manifests build the journald processor..."
+    just test-check-edge-linux-manifest
+    just check-edge-linux-manifest
+    @echo "Checking the Windows edge manifest..."
+    just test-check-edge-windows-manifest
+    just check-edge-windows-manifest
+    @echo ""
     @echo "Checking that the retired log processors stay listed until their removal..."
     just test-check-logshape-retired-processors
     just check-logshape-retired-processors
 
+    @echo "Checking the published files for account ids..."
+    just test-check-account-ids
+    just check-account-ids
+    just test-check-ecr-registry
     @echo "Checking the SNMP secrets in the sample configs..."
     just test-check-snmp-secrets
     just check-snmp-secrets
@@ -617,11 +653,23 @@ test-custom:
     just check-edge-freebsd-manifest
     just test-check-gomod-graph
     just test-freebsd-edge
+    @echo "Checking the macOS edge manifest and deliverables..."
+    just test-check-edge-darwin-manifest
+    just check-edge-darwin-manifest
+    just test-macos-edge
+    just test-macos-diag
+    @echo "Checking the Linux, Windows and FreeBSD edge sample configs..."
+    just test-edge-samples
     @echo "Checking the pod discovery sample configs..."
     just test-check-k8s-discovery-config
     just check-k8s-discovery-config
     @echo "Testing the MegaRAID capture tool..."
     just test-megaraid-capture
+
+# The ipsec and tcpstate edge samples load into the receiver configs, and the Linux, Windows and
+# FreeBSD samples keep the memory utilization metric.
+test-edge-samples:
+    cd test/edgesample && go vet ./... && go test -count=1 ./...
 
 # Tests of the MegaRAID capture tool (cmd/megaraid-capture, its own module).
 test-megaraid-capture:
@@ -704,6 +752,11 @@ _check-all-modules name +cmd:
         exit 1
     fi
     for mod in $modules; do
+        # The lint sweep honours the shared skip list; fmt and vet cover every module.
+        if [ "{{name}}" = "lint" ] && grep -v '^[[:space:]]*#' scripts/lint-skip-modules.txt | grep -qxF "$mod"; then
+            echo "=== $mod (skipped) ==="
+            continue
+        fi
         echo "=== $mod ==="
         (cd "$mod" && {{cmd}} ./...)
         rc=$?
@@ -722,7 +775,7 @@ fmt: (_check-all-modules "fmt" "go" "fmt")
 vet: (_check-all-modules "vet" "go" "vet")
 
 # Full build and verify
-all: test-custom build verify
+all: lint test-custom build verify
 
 # =============================================================================
 # Sentry Release Management

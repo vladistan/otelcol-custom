@@ -55,8 +55,11 @@ func (b *cloudTrailBranch) parse(r *rec) error {
 		source = auditStr(a, "rpc.service")
 	}
 	action, short := method, ""
-	if method != "" && source != "" {
+	if source != "" {
+		// The short service is the text before the first dot of the event source, whatever the source is.
 		short, _, _ = strings.Cut(source, ".")
+	}
+	if method != "" && short != "" {
 		action = short + ":" + method
 	}
 	if action != "" {
@@ -67,15 +70,29 @@ func (b *cloudTrailBranch) parse(r *rec) error {
 		auditSetBody(r.lr, line)
 	}
 
-	auditService(r.res, b.caller(r))
+	// service.name is the short service of the event; host.name is the caller, and is left unset for a row
+	// with no calling principal.
+	if short != "" {
+		auditService(r.res, short)
+	} else {
+		auditService(r.res, cloudTrailFallback)
+	}
+	if caller, ok := b.caller(r); ok {
+		r.res.Attributes().PutStr("host.name", caller)
+	}
 	if _, session := cloudTrailAssumedRole(r); cloudTrailMachineSession(session) {
 		a.PutStr(cloudTrailSessionAttr, session)
 	}
-	auditHost(r.res, auditFirstStr(r, "cloud.account.id"), b.aliases, true)
+	if id := auditFirstStr(r, "cloud.account.id"); id != "" && b.aliases[id] != "" {
+		r.res.Attributes().PutStr("cloud.account.name", b.aliases[id])
+	}
 
-	if code := auditStr(a, "aws.error.code"); code == "AccessDenied" {
+	switch code := auditStr(a, "aws.error.code"); code {
+	case "":
+		auditSetLevel(r.lr, auditWord("info"))
+	case "AccessDenied":
 		auditSetLevel(r.lr, auditWord("error"))
-	} else if code != "" {
+	default:
 		auditSetLevel(r.lr, auditWord("warn"))
 	}
 
@@ -85,42 +102,46 @@ func (b *cloudTrailBranch) parse(r *rec) error {
 	return nil
 }
 
-// caller names the service from the identity type; a missing or unknown type gives "cloudtrail".
-func (b *cloudTrailBranch) caller(r *rec) string {
+// caller names the calling principal from the identity type; an account root gives "root". ok is false when the
+// row names no principal: a missing or unknown type, or a type with no name.
+func (b *cloudTrailBranch) caller(r *rec) (name string, ok bool) {
 	who := ""
 	switch cloudTrailIdentityType(r) {
 	case cloudTrailIdentityCenter:
-		return b.identityCenterCaller(r)
+		who = b.identityCenterCaller(r)
+		return who, who != ""
 	case "AWSService":
 		who = cloudTrailInvoker(auditFirstStr(r, "aws.user_identity.invoked_by", "aws.principal.invoked_by"))
 	case "AssumedRole":
 		who = cloudTrailRoleSession(r)
+	case "Root":
+		who = cloudTrailRootCaller
 	case "AWSAccount":
 		who = principal.AccountAlias(auditFirstStr(r, "aws.user_identity.account_id", "cloud.account.id"), b.aliases)
 	case "SAMLUser", "WebIdentityUser", "IAMUser":
 		who = auditFirstStr(r, "user.name")
 	}
 	if who == "" {
-		return cloudTrailFallback
+		return "", false
 	}
-	return principal.Shorten(who, nil)
+	return principal.Shorten(who, nil), true
 }
 
 const cloudTrailIdentityCenter = "IdentityCenterUser"
+
+// cloudTrailRootCaller is the host.name of an account root principal, which has no name of its own.
+const cloudTrailRootCaller = "root"
 
 func cloudTrailIdentityType(r *rec) string {
 	return auditFirstStr(r, "aws.user_identity.type", "aws.principal.type", "aws.user_identity.principal.type")
 }
 
 // identityCenterCaller is the alias of the user GUID, else the whole GUID; Shorten would cut a GUID, so it is
-// not applied. A row with no GUID gives "cloudtrail".
+// not applied. A row with no GUID gives "".
 func (b *cloudTrailBranch) identityCenterCaller(r *rec) string {
 	guid := auditFirstStr(r, "user.id")
 	if name := b.userAliases[guid]; name != "" {
 		return name
-	}
-	if guid == "" {
-		return cloudTrailFallback
 	}
 	return guid
 }

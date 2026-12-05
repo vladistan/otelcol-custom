@@ -1,0 +1,2578 @@
+{
+  "default": {
+    "resourceLogs": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "1201"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "sshd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "ssh.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "SYSLOG_IDENTIFIER",
+                            "value": {
+                              "stringValue": "sshd"
+                            }
+                          },
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "syslog"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "Accepted publickey for deploy"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "syslog"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "PRIORITY",
+                        "value": {
+                          "stringValue": "7"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "sshd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "1201"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "ssh.service"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "syslog"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 5,
+                "severityText": "DEBUG"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-b.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000b02"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "877"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "kubelet"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "kubelet.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "stdout"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "failed to sync pod"
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "4410"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "nginx"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "nginx.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "stdout"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "upstream timed out"
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "900"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "dockerd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "docker.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000a0010000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-app"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          },
+                          {
+                            "key": "_RUNTIME_SCOPE",
+                            "value": {
+                              "stringValue": "system"
+                            }
+                          },
+                          {
+                            "key": "_SYSTEMD_CGROUP",
+                            "value": {
+                              "stringValue": "/system.slice/docker.service"
+                            }
+                          },
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "journal"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "GET /health 200"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000b0020000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "example-worker-tag"
+                            }
+                          },
+                          {
+                            "key": "_RUNTIME_SCOPE",
+                            "value": {
+                              "stringValue": "system"
+                            }
+                          },
+                          {
+                            "key": "_SYSTEMD_CGROUP",
+                            "value": {
+                              "stringValue": "/system.slice/docker.service"
+                            }
+                          },
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "journal"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "worker started"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "arrayValue": {
+                                "values": [
+                                  {
+                                    "stringValue": "example-app"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          },
+                          {
+                            "key": "_RUNTIME_SCOPE",
+                            "value": {
+                              "stringValue": "system"
+                            }
+                          },
+                          {
+                            "key": "_SYSTEMD_CGROUP",
+                            "value": {
+                              "stringValue": "/system.slice/docker.service"
+                            }
+                          },
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "journal"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "[\"first line\",\"second line\"]"
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          },
+                          {
+                            "key": "_RUNTIME_SCOPE",
+                            "value": {
+                              "stringValue": "system"
+                            }
+                          },
+                          {
+                            "key": "_SYSTEMD_CGROUP",
+                            "value": {
+                              "stringValue": "/system.slice/docker.service"
+                            }
+                          },
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "journal"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "[99,97,102,195,169,255]"
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "_RUNTIME_SCOPE",
+                            "value": {
+                              "stringValue": "system"
+                            }
+                          },
+                          {
+                            "key": "_SYSTEMD_CGROUP",
+                            "value": {
+                              "stringValue": "/system.slice/docker.service"
+                            }
+                          },
+                          {
+                            "key": "_TRANSPORT",
+                            "value": {
+                              "stringValue": "journal"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "daemon ready"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      }
+    ]
+  },
+  "extended": {
+    "resourceLogs": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "1201"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "sshd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "ssh.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "syslog"
+                    }
+                  },
+                  {
+                    "key": "syslog.appname",
+                    "value": {
+                      "stringValue": "sshd"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "Accepted publickey for deploy"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "syslog"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "syslog"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "sshd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "1201"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "ssh.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 5,
+                "severityText": "DEBUG"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-b.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000b02"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "877"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "kubelet"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "kubelet.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "stdout"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "failed to sync pod"
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "4410"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "nginx"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "nginx.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "stdout"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "upstream timed out"
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "900"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "dockerd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "docker.service"
+              }
+            },
+            {
+              "key": "container.id",
+              "value": {
+                "stringValue": "/system.slice/docker.service"
+              }
+            },
+            {
+              "key": "container.runtime",
+              "value": {
+                "stringValue": "system"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000a0010000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-app"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "GET /health 200"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000b0020000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "example-worker-tag"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "worker started"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "arrayValue": {
+                                "values": [
+                                  {
+                                    "stringValue": "example-app"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "[\"first line\",\"second line\"]"
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "[99,97,102,195,169,255]"
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "daemon ready"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      }
+    ]
+  },
+  "extended_map_body": {
+    "resourceLogs": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "1201"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "sshd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "ssh.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "syslog"
+                    }
+                  },
+                  {
+                    "key": "syslog.appname",
+                    "value": {
+                      "stringValue": "sshd"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "stringValue": "Accepted publickey for deploy"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "syslog"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "ssh.service"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "sshd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "1201"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "syslog"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "syslog"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "sshd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "1201"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "ssh.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 5,
+                "severityText": "DEBUG"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-b.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000b02"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "877"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "kubelet"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "kubelet.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "stdout"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "stringValue": "failed to sync pod"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "stdout"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "kubelet"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-b.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000b02"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "877"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "kubelet.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "4410"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "nginx"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "nginx.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "stdout"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "stringValue": "upstream timed out"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "stdout"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "nginx"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "4410"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "nginx.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "900"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "dockerd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "docker.service"
+              }
+            },
+            {
+              "key": "container.id",
+              "value": {
+                "stringValue": "/system.slice/docker.service"
+              }
+            },
+            {
+              "key": "container.runtime",
+              "value": {
+                "stringValue": "system"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000a0010000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-app"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "CONTAINER_ID",
+                        "value": {
+                          "stringValue": "00000000a001"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_ID_FULL",
+                        "value": {
+                          "stringValue": "00000000a0010000000000000000000000000000000000000000000000000000"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_NAME",
+                        "value": {
+                          "stringValue": "example-app"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_TAG",
+                        "value": {
+                          "stringValue": "00000000a001"
+                        }
+                      },
+                      {
+                        "key": "IMAGE_NAME",
+                        "value": {
+                          "stringValue": "registry.example.com/team/example-app:1.2.3"
+                        }
+                      },
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "stringValue": "GET /health 200"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "journal"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "dockerd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "900"
+                        }
+                      },
+                      {
+                        "key": "_RUNTIME_SCOPE",
+                        "value": {
+                          "stringValue": "system"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_CGROUP",
+                        "value": {
+                          "stringValue": "/system.slice/docker.service"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "docker.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000b0020000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "example-worker-tag"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "CONTAINER_ID",
+                        "value": {
+                          "stringValue": "00000000b002"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_ID_FULL",
+                        "value": {
+                          "stringValue": "00000000b0020000000000000000000000000000000000000000000000000000"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_NAME",
+                        "value": {
+                          "stringValue": "example-worker"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_TAG",
+                        "value": {
+                          "stringValue": "example-worker-tag"
+                        }
+                      },
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "stringValue": "worker started"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "journal"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "dockerd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "900"
+                        }
+                      },
+                      {
+                        "key": "_RUNTIME_SCOPE",
+                        "value": {
+                          "stringValue": "system"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_CGROUP",
+                        "value": {
+                          "stringValue": "/system.slice/docker.service"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "docker.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "arrayValue": {
+                                "values": [
+                                  {
+                                    "stringValue": "example-app"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "CONTAINER_ID",
+                        "value": {
+                          "stringValue": "00000000a001"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_NAME",
+                        "value": {
+                          "arrayValue": {
+                            "values": [
+                              {
+                                "stringValue": "example-app"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "key": "IMAGE_NAME",
+                        "value": {
+                          "stringValue": "registry.example.com/team/example-app:1.2.3"
+                        }
+                      },
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "arrayValue": {
+                            "values": [
+                              {
+                                "stringValue": "first line"
+                              },
+                              {
+                                "stringValue": "second line"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "journal"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "dockerd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "900"
+                        }
+                      },
+                      {
+                        "key": "_RUNTIME_SCOPE",
+                        "value": {
+                          "stringValue": "system"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_CGROUP",
+                        "value": {
+                          "stringValue": "/system.slice/docker.service"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "docker.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "CONTAINER_ID",
+                        "value": {
+                          "stringValue": "00000000b002"
+                        }
+                      },
+                      {
+                        "key": "CONTAINER_NAME",
+                        "value": {
+                          "stringValue": "example-worker"
+                        }
+                      },
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "arrayValue": {
+                            "values": [
+                              {
+                                "doubleValue": 99
+                              },
+                              {
+                                "doubleValue": 97
+                              },
+                              {
+                                "doubleValue": 102
+                              },
+                              {
+                                "doubleValue": 195
+                              },
+                              {
+                                "doubleValue": 169
+                              },
+                              {
+                                "doubleValue": 255
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "journal"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "dockerd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "900"
+                        }
+                      },
+                      {
+                        "key": "_RUNTIME_SCOPE",
+                        "value": {
+                          "stringValue": "system"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_CGROUP",
+                        "value": {
+                          "stringValue": "/system.slice/docker.service"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "docker.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {
+                    "values": [
+                      {
+                        "key": "MESSAGE",
+                        "value": {
+                          "stringValue": "daemon ready"
+                        }
+                      },
+                      {
+                        "key": "_TRANSPORT",
+                        "value": {
+                          "stringValue": "journal"
+                        }
+                      },
+                      {
+                        "key": "_COMM",
+                        "value": {
+                          "stringValue": "dockerd"
+                        }
+                      },
+                      {
+                        "key": "_HOSTNAME",
+                        "value": {
+                          "stringValue": "host-a.example.com"
+                        }
+                      },
+                      {
+                        "key": "_MACHINE_ID",
+                        "value": {
+                          "stringValue": "00000000000000000000000000000a01"
+                        }
+                      },
+                      {
+                        "key": "_PID",
+                        "value": {
+                          "stringValue": "900"
+                        }
+                      },
+                      {
+                        "key": "_RUNTIME_SCOPE",
+                        "value": {
+                          "stringValue": "system"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_CGROUP",
+                        "value": {
+                          "stringValue": "/system.slice/docker.service"
+                        }
+                      },
+                      {
+                        "key": "_SYSTEMD_UNIT",
+                        "value": {
+                          "stringValue": "docker.service"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      }
+    ]
+  },
+  "extended_skip": {
+    "resourceLogs": [
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "1201"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "sshd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "ssh.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "syslog"
+                    }
+                  },
+                  {
+                    "key": "syslog.appname",
+                    "value": {
+                      "stringValue": "sshd"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "Accepted publickey for deploy"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "syslog"
+                    }
+                  }
+                ],
+                "body": {
+                  "kvlistValue": {}
+                },
+                "severityNumber": 5,
+                "severityText": "DEBUG"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-b.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000b02"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "877"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "kubelet"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "kubelet.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "stdout"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "failed to sync pod"
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "4410"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "nginx"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "nginx.service"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "stdout"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "upstream timed out"
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      },
+      {
+        "resource": {
+          "attributes": [
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "host-a.example.com"
+              }
+            },
+            {
+              "key": "host.id",
+              "value": {
+                "stringValue": "00000000000000000000000000000a01"
+              }
+            },
+            {
+              "key": "process.pid",
+              "value": {
+                "stringValue": "900"
+              }
+            },
+            {
+              "key": "process.command",
+              "value": {
+                "stringValue": "dockerd"
+              }
+            },
+            {
+              "key": "service.name",
+              "value": {
+                "stringValue": "docker.service"
+              }
+            },
+            {
+              "key": "container.id",
+              "value": {
+                "stringValue": "/system.slice/docker.service"
+              }
+            },
+            {
+              "key": "container.runtime",
+              "value": {
+                "stringValue": "system"
+              }
+            }
+          ]
+        },
+        "scopeLogs": [
+          {
+            "logRecords": [
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000a0010000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-app"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "GET /health 200"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_ID_FULL",
+                            "value": {
+                              "stringValue": "00000000b0020000000000000000000000000000000000000000000000000000"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_TAG",
+                            "value": {
+                              "stringValue": "example-worker-tag"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "worker started"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000a001"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "arrayValue": {
+                                "values": [
+                                  {
+                                    "stringValue": "example-app"
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "key": "IMAGE_NAME",
+                            "value": {
+                              "stringValue": "registry.example.com/team/example-app:1.2.3"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "[\"first line\",\"second line\"]"
+                },
+                "severityNumber": 13,
+                "severityText": "WARN"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  },
+                  {
+                    "key": "journald.fields",
+                    "value": {
+                      "kvlistValue": {
+                        "values": [
+                          {
+                            "key": "CONTAINER_ID",
+                            "value": {
+                              "stringValue": "00000000b002"
+                            }
+                          },
+                          {
+                            "key": "CONTAINER_NAME",
+                            "value": {
+                              "stringValue": "example-worker"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "[99,97,102,195,169,255]"
+                },
+                "severityNumber": 17,
+                "severityText": "ERROR"
+              },
+              {
+                "attributes": [
+                  {
+                    "key": "log.source",
+                    "value": {
+                      "stringValue": "journal"
+                    }
+                  }
+                ],
+                "body": {
+                  "stringValue": "daemon ready"
+                },
+                "severityNumber": 9,
+                "severityText": "INFO"
+              }
+            ],
+            "scope": {}
+          }
+        ]
+      }
+    ]
+  }
+}

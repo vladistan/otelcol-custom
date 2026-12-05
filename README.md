@@ -58,6 +58,15 @@ see [FreeBSD edge collector](docs/freebsd-edge.md) for the install path, the rc.
 service and the sample config (`test/configs/truenas-core-edge.yaml`). The release
 checks do not start it, so run `otelcol-edge validate` on the host first.
 
+### macOS edge (darwin/amd64)
+
+Build it on a Mac with `just build-edge-darwin`; the release does not carry it yet. It
+reads crash reports, the unified log (one `log stream`), host metrics, memory pressure and fan, temperature and
+power readings. It builds with CGO on. See
+[macOS edge collector](docs/macos-edge.md) for the build, the root LaunchDaemon, the
+launcher and the sample config (`test/configs/macos-edge.yaml`). The install is a live
+action on a Mac that needs your own typed go; the checks never do it.
+
 Releases and assets are also browsable at
 https://github.com/vladistan/otelcol-custom/releases.
 
@@ -423,6 +432,24 @@ With `require_attribute` set, `logrecombine` runs in a glue mode for the GCE ser
 
 Counters: `otelcol_logrecombine_glued`, `otelcol_logrecombine_uid_not_rising`, `otelcol_logrecombine_empty_dropped`. `docs/log-shaping.md` has the rules and the reference config; `test/configs/scrape.yaml` runs it in the scrape image before `logshape`.
 
+#### Traceback join
+
+With `traceback_join: true`, `logrecombine` joins the lines of a stack trace that arrive as one record each, a few microseconds apart. The stream is the buffer key (`source_identifier`), and time order in the stream is the only link. A line that arrives after `gap_timeout` starts its own record. The option is off by default and then every record passes as before. `max_text_size` must be positive.
+
+- **Python.** A record that starts with `Traceback (most recent call last):` and has severity 0 opens a trace. Indented lines (file, code and caret lines), the final `ExceptionType: message` line and chained-exception lines join it. The joined record keeps the header as its body, takes the severity (text and number) of the ERROR record before it in the stream, and holds the whole trace in `exception.stacktrace`. With no ERROR record before it, the severity stays 0.
+- **Go.** An ERROR record is the head. The records after it join when they have severity 0, no scope name and alternate a function line with a TAB-indented line that ends in `.go:<digits>`. The body stays the ERROR message and the stack lines go to `exception.stacktrace` in order. A function line with no file line after it, and a row with a scope or a severity above 0, start their own records.
+
+An ERROR record is held until the next record of its stream arrives or `gap_timeout` passes, so it leaves up to `gap_timeout` late. Records held or joined by this mode skip the ANSI strip and the blank drop; the other records get them as before.
+
+```yaml
+processors:
+  logrecombine/traceback:
+    source_identifier: attributes.log.file.path
+    container_identifier: ""
+    traceback_join: true
+```
+
+
 ### Journald resource attributes
 
 With `set_resource` on (the default), the `journald` processor of the gateway maps
@@ -548,6 +575,43 @@ default is an empty list.
 `drop_unmapped_underscore` removes every key that starts with `_` from a map body that has
 no `MESSAGE`; such a body is otherwise passed on whole. The mapping and `keep_fields` read
 the fields first, so only the body is stripped.
+
+#### Container identity
+
+`container_identity` (default off, needs `set_resource`) reads the fields that Docker's
+journald log driver writes. With it off the output is the same as before. It does the
+following on every record that has a map body:
+
+- It joins an array value of `MESSAGE` and of every `CONTAINER_*` field to one string. Elements
+  that are text are joined with a newline. An array of whole numbers from 0 to 255 is the
+  byte form journald uses for binary or long values; it becomes text, and each byte that is not
+  valid UTF-8 becomes U+FFFD. A value that is not an array stays as it is.
+- It sets `log.source` on the record to `docker` when the entry has any `CONTAINER_*` field, and
+  to `journald` for every other entry. With `map_extended` on, the `_TRANSPORT` value moves from
+  `log.source` to the record attribute `journald.transport`.
+- It sets resource attributes from the container fields, with the same no-overwrite rule as the
+  other resource attributes:
+
+| Resource attribute | Source | Rule |
+|---|---|---|
+| `container.id` | `CONTAINER_ID_FULL` (64 hex digits), else `CONTAINER_ID` (12) | Beats the cgroup path of `map_extended`. An entry with neither keeps the cgroup path. An empty value counts as missing. |
+| `container.name` | `CONTAINER_NAME` | An empty value sets nothing. |
+| `container.image.name` | `IMAGE_NAME`, else `CONTAINER_TAG` | The tag counts only when it is not Docker's default tag, the short container id. |
+| `service.name` | `CONTAINER_NAME` | Beats `_SYSTEMD_UNIT`. A value the resource already has wins, and an empty name sets nothing. |
+
+With `map_extended` on, a container entry also keeps its cgroup path in the record attribute
+`systemd.cgroup`, because `container.id` now carries the container id. The container fields
+join the resource tuple, so `split_resources` gives each container its own resource; two
+containers never share one. `CONTAINER_ID`, `CONTAINER_NAME`, `CONTAINER_TAG` and `IMAGE_NAME`
+leave `journald.fields`; the other `CONTAINER_*` fields stay there.
+
+At cut-over, `container.id` changes from the 12-hex short id to the 64-hex full id on hosts whose
+entries carry both ids. A host with only the short id keeps it. Queries that match the 12-hex id
+must change. Logs and `docker_stats` metrics then join by `container.id`. See "Migration from
+OTTL" in `processor/journaldprocessor/README.md`.
+
+Run `logrecombine` before this processor: it groups by `body.CONTAINER_ID`, which only the
+map body still has. Records that are not a map pass through untouched.
 
 ### Kernel threads in process metrics
 
@@ -909,14 +973,45 @@ receivers:
     ksm_path: /sys/kernel/mm/ksm   # default
 ```
 
+### IPsec (strongSwan)
+
+The `ipsec` receiver is in the Linux and static Linux edge builds. It reads IKE SA and child SA
+state from the strongSwan vici socket and, when the socket cannot be opened, parses
+`ipsec statusall`. It reports tunnel state, SA ages and rekey times, byte and packet counters and
+installed child SA counts per connection. It is read-only and reads no secret. Run the collector
+as root or in the group that owns the socket. See `receiver/ipsecreceiver/README.md`.
+
+```yaml
+receivers:
+  ipsec:
+    collection_interval: 60s
+    vici_socket: /var/run/charon.vici   # default
+    fallback: true                      # default
+```
+
+### TCP state
+
+The `tcpstate` receiver is in the Linux, static Linux and macOS edge builds. It counts the TCP sockets
+by state (`system.network.tcp.connections`) and reports the size, the use and the free part of the
+ephemeral port range (`system.network.tcp.ephemeral.*`). On Linux it reads `/proc/net/tcp`,
+`/proc/net/tcp6` and `ip_local_port_range`; on macOS it reads the kernel socket list through sysctl.
+It runs no command and needs no root. See `receiver/tcpstatereceiver/README.md`.
+
+```yaml
+receivers:
+  tcpstate:
+    collection_interval: 60s   # default
+```
+
 ### Disk health (SMART)
 
-The `smart` receiver is in the Linux and static Linux edge builds. It reads the health of NVMe and
+The `smart` receiver is in the Linux, static Linux and FreeBSD edge builds. It reads the health of NVMe and
 SATA disks from the collector process and emits `hw.*` metrics: `hw.status`, `hw.temperature`,
 `hw.errors`, `hw.physical_disk.endurance_utilization`, `hw.physical_disk.size`, power-on time, power
 cycles, data moved, and the SATA attribute table as `hw.physical_disk.smart` with the attribute
 `hw.physical_disk.smart_value_type`. It sends `SG_IO` and NVMe admin ioctls itself, one disk at a
-time, and never runs `smartctl`.
+time, and never runs `smartctl`. On FreeBSD amd64 it reads SATA drives through the CAM pass-through;
+see `docs/smart.md`.
 
 ```yaml
 receivers:
@@ -1018,7 +1113,10 @@ The metrics are `openvpn.client.bytes_received` and `openvpn.client.bytes_sent`
 the port. The receiver emits the signal of each pipeline it is in, so a 0.3.13 config with it
 in a logs pipeline keeps emitting log records, and a metrics pipeline gets the metrics.
 The `output` key (`metrics`, `logs` or `both`) restricts it. Use status version 2 or 3
-for metrics. See `docs/openvpnstatus.md`.
+for metrics. Each poll also gives the server gauges `openvpn.server.up`,
+`openvpn.server.clients` and `openvpn.server.status_age`, so a server with no client
+still reports; the option `stale_after` (default `120s`) sets how old the file may be
+for `up` to stay 1. See `docs/openvpnstatus.md`.
 
 ### Pod discovery on the Linux edge and the gateway
 
@@ -1049,23 +1147,26 @@ for the RBAC, the failure table and the size of each receiver.
 
 ### Custom (in-tree)
 
-**Processors** (`processor/`, 37 total — 35 are independently-versioned nested Go
+**Processors** (`processor/`, 43 total — 41 are independently-versioned nested Go
 modules with their own `go.mod`; `ipsecprocessor` and `logrusprocessor` are part of
 the root module):
 assetdbprocessor, charonlogprocessor, ciscologprocessor, containerdlogprocessor,
-containernameprocessor, cronlogprocessor, filterlogprocessor, healthprobesampler, identityfillprocessor,
+containernameprocessor, cronlogprocessor, filterlogprocessor, healthprobesampler, hostaliasprocessor, identityfillprocessor, identityprocessor,
 ipextractorprocessor, ipsecprocessor, journaldprocessor, k8seventprocessor,
 kafkalogprocessor, kernellogprocessor, klogprocessor, kthreadprocessor, logrecombineprocessor,
-logruslogprocessor, logrusprocessor, macextractorprocessor, nginxlogprocessor,
+logruslogprocessor, logrusprocessor, logshapeprocessor, macextractorprocessor, nginxlogprocessor,
 normalizedloadprocessor, pgbouncerlogprocessor, postgreslogprocessor,
 processlifetimeprocessor, redislogprocessor, resourceversionprocessor, sentrylogprocessor,
 snoozelogprocessor, snubalogprocessor, sourcetagprocessor, syslogprocessor, tektonlogprocessor,
-tightvncprocessor, uvicornlogprocessor, windowhistprocessor, winlogprocessor
+thresholdprocessor, tightvncprocessor, uvicornlogprocessor, windowhistprocessor, winlogprocessor
 
 Not every processor ships in every build: the builder manifests list which ones
-each profile includes. `journaldprocessor`, `snoozelogprocessor`,
-`healthprobesampler`, `winlogprocessor` and `windowhistprocessor` are in the tree
-from 0.3.1 and join the manifests in later releases.
+each profile includes.
+
+- `hostaliasprocessor` (type `hostalias`, gateway image): sets `host.display_name` on metrics from a table keyed on `host.name`.
+- `identityprocessor` (type `identity`, scrape image): sets `service.name` and `host.name` on the metrics of one contrib `snmp` receiver from a table keyed by receiver id.
+- `thresholdprocessor` (type `threshold`, Linux, static Linux and Windows edge): drops gauge and sum points below a per-metric threshold and, when asked, `system.pressure.*` metrics.
+- `logshapeprocessor` (type `logshape`, gateway, scrape and all edge builds): parses log records by source and sets body, severity and attributes. See `docs/log-shaping.md`.
 
 **Mapping** (`processor/`): `hwmapprocessor` (own module, type `hwmap`, in the scrape image
 only) renames and scales raw metrics and turns state values into `hw.status` points by
@@ -1082,8 +1183,10 @@ Linux edge only), `pvereceiver` (own module, Proxmox VE cluster resources and gu
 Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `fswatchreceiver` (own module, one log record per new file, Windows edge only),
 `zfskstatreceiver` (own module, ZFS pool I/O, pool state, ARC and dataset metrics, Linux and FreeBSD edge),
-
-`zfskstatreceiver` (own module, ZFS pool I/O, pool state and ARC metrics, Linux edge only),
+`smartreceiver` (own module, NVMe and SATA disk health, Linux and FreeBSD edge; SATA only on FreeBSD),
+`windiskhealthreceiver` (own module, physical disk health, Windows edge only),
+`macmempressurereceiver` (own module, memory pressure level and available memory percent, macOS edge only),
+`macthermalreceiver` (own module, fan speeds, CPU temperature and power and thermal level, macOS edge only),
 `hwmonreceiver` (own module, temperature, fan and voltage sensors, Linux edge; FreeBSD by build tag),
 `iscsireceiver` (own module, iSCSI initiator sessions from sysfs, Linux edge only),
 `idracreceiver` (own module, Dell iDRAC health and sensors through Redfish, Linux edge only),
@@ -1093,21 +1196,33 @@ Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `hwschema` (own module, the `hw.*` vocabulary and metric builder of the two BMC receivers),
 `megaraidreceiver` (own module, MegaRAID status and events through the megaraid_sas ioctl node, Linux edge only),
 `openvpnstatusreceiver` (own module, OpenVPN client traffic from the status file, Linux edge only),
+`ipsecreceiver` (own module, strongSwan IKE and child SA state over vici, Linux edge only),
+`tcpstatereceiver` (own module, TCP sockets by state and ephemeral port use, Linux and macOS edge),
+`macoslogstreamreceiver` (own module, the macOS unified log from one `log stream`, macOS edge only),
 `cloudwatchmetricsreceiver` (own module, CloudWatch metrics for many accounts, regions and tiers, scrape image only),
-`auth0receiver` (own module, Auth0 events from SQS; in the tree from 0.3.1 and
-joins the scrape build in a later release)
+`auth0receiver` (own module, Auth0 events from SQS, scrape image only),
+`netflowreceiver` (own module, local copy of the contrib NetFlow, sFlow and IPFIX receiver, gateway and Linux edge),
+`awss3receiver` (own module, local copy of the contrib S3 receiver, built from this tree in the gateway),
+`awscloudwatchreceiver` (own module, local copy of the contrib CloudWatch receiver, built from this tree in the scrape image),
+`googlecloudmonitoringreceiver` (own module, local copy of the contrib Google Cloud Monitoring receiver, built from this tree in the scrape image),
+`ksmreceiver` (own module, Kernel Samepage Merging page counters from sysfs, Linux edge)
 
 **Stanza transformer operators** (`stanza/operator/transformer/`): `ansistrip`,
 `arraytostring`
 
 ## Development
 
-Standard Go workflow from the module root:
+From the module root:
 
 ```bash
-go build ./...
-go test ./...
+go build ./processor/... ./receiver/...
+go test ./processor/... ./receiver/...
+just test-custom
 ```
+
+`cmd/otelcol-custom` does not compile in the root module. The build recipes copy
+it into the module that the OpenTelemetry Collector Builder generates, and
+`just test-custom` tests it there.
 
 Several processors live in independently-versioned nested Go modules with
 their own `go.mod` (see [Components](#components) below) — run `go test ./...`
@@ -1122,8 +1237,9 @@ distribution emits and the runtime environment variables it reads.
 
 - [Windows edge collector](docs/windows-edge.md)
 - [FreeBSD edge collector](docs/freebsd-edge.md)
+- [macOS edge collector](docs/macos-edge.md)
 - [Metrics and runtime environment](docs/otel-metrics.md)
-- [otel-cluster on the gateway image](docs/k8s-cluster.md)
+- [otel-kube on the gateway image](docs/k8s-cluster.md)
 - [Scrape collector](docs/scrape-collector.md)
 - [SNMP and NetFlow on the Linux edge](docs/snmp-netflow.md)
 

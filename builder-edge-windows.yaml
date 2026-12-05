@@ -40,6 +40,7 @@ replaces:
   - github.com/vladistan/otelcol-custom/stanza/operator/transformer/arraytostring => ../../stanza/operator/transformer/arraytostring
   - github.com/vladistan/otelcol-custom/stanza/operator/transformer/ansistrip => ../../stanza/operator/transformer/ansistrip
   - github.com/vladistan/otelcol-custom/processor/windowhistprocessor => ../../processor/windowhistprocessor
+  - github.com/vladistan/otelcol-custom/processor/thresholdprocessor => ../../processor/thresholdprocessor
   - github.com/vladistan/otelcol-custom/processor/winlogprocessor => ../../processor/winlogprocessor
   - github.com/vladistan/otelcol-custom/processor/tightvncprocessor => ../../processor/tightvncprocessor
   - github.com/vladistan/otelcol-custom/receiver/gpureceiver => ../../receiver/gpureceiver
@@ -116,6 +117,8 @@ processors:
   - gomod: github.com/vladistan/otelcol-custom/processor/logshapeprocessor v0.0.0
   # Window histograms (summarizes sampled metrics into histograms per send window)
   - gomod: github.com/vladistan/otelcol-custom/processor/windowhistprocessor v0.0.0
+  # Threshold (drops process points below a per-metric floor and cgroup pressure duplicates)
+  - gomod: github.com/vladistan/otelcol-custom/processor/thresholdprocessor v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/processor/winlogprocessor v0.0.0
   # TightVNC server log lines read by filelog: parse, severity, drops noise
   - gomod: github.com/vladistan/otelcol-custom/processor/tightvncprocessor v0.0.0

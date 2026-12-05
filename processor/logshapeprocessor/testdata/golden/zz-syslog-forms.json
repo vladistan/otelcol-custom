@@ -32,7 +32,7 @@
     }
   },
   {
-    "body": "Accepted publickey for tyler",
+    "body": "Accepted publickey for alice",
     "severity": 0,
     "severity_text": "",
     "scope": "",
@@ -41,7 +41,7 @@
       "service.name": "sshd"
     },
     "attributes": {
-      "log.record.original": "2026-11-20T00:03:18.148343+01:00 nas sshd[12]: Accepted publickey for tyler",
+      "log.record.original": "2026-11-20T00:03:18.148343+01:00 nas sshd[12]: Accepted publickey for alice",
       "log.source": "syslog",
       "process.pid": 12,
       "vstan.syslog.parse_error": true

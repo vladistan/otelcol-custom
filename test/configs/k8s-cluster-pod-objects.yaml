@@ -1,0 +1,83 @@
+# SAMPLE, owned by the infra owners of the cluster collectors. Not deployed from this repo.
+# Reference: compare with the deployed block. The cluster collector already watches Pods;
+# the one change the flow enrichment dictionary needs is to stop excluding DELETED events,
+# so the feed gets the end time of each pod. The receiver block, the statements and the RBAC
+# rule below show what the existing config needs. See docs/flow-enrichment.md, section
+# "Pod objects".
+config:
+  receivers:
+    k8s_objects:
+      auth_type: serviceAccount
+      # Receiver-wide: every watched object sends what exists at start, so a restart leaves
+      # no gap in the address ranges. The receiver rejects it beside a pull-mode object.
+      include_initial_state: true
+      objects:
+        # Pods are watched in one stream. Do not exclude DELETED events: the end time of
+        # a pod comes from them.
+        - name: pods
+          mode: watch
+          # Cluster-wide. To narrow the volume, list namespaces here.
+          # namespaces: [example]
+  processors:
+    # Runs first on the logs pipeline, before the block that shortens the Pod body. It copies
+    # the facts the dictionary needs into attributes; no statement changes the body.
+    transform/pod_dictionary:
+      error_mode: ignore
+      log_statements:
+        - context: log
+          statements:
+            - |-
+              set(attributes["k8s.pod.ip"], body["object"]["status"]["podIP"])
+              where attributes["k8s.resource.name"] == "pods"
+              and body["object"]["status"] != nil
+              and body["object"]["status"]["podIP"] != nil
+            - |-
+              set(attributes["k8s.pod.ips"], String(body["object"]["status"]["podIPs"]))
+              where attributes["k8s.resource.name"] == "pods"
+              and body["object"]["status"] != nil
+              and body["object"]["status"]["podIPs"] != nil
+            - |-
+              set(attributes["k8s.pod.start_time"], body["object"]["status"]["startTime"])
+              where attributes["k8s.resource.name"] == "pods"
+              and body["object"]["status"] != nil
+              and body["object"]["status"]["startTime"] != nil
+            - |-
+              set(attributes["k8s.pod.node"], body["object"]["spec"]["nodeName"])
+              where attributes["k8s.resource.name"] == "pods"
+              and body["object"]["spec"] != nil
+              and body["object"]["spec"]["nodeName"] != nil
+            - |-
+              set(attributes["k8s.pod.owner.kind"], body["object"]["metadata"]["ownerReferences"][0]["kind"])
+              where attributes["k8s.resource.name"] == "pods"
+              and body["object"]["metadata"]["ownerReferences"] != nil
+              and Len(body["object"]["metadata"]["ownerReferences"]) > 0
+            - |-
+              set(attributes["k8s.pod.owner.name"], body["object"]["metadata"]["ownerReferences"][0]["name"])
+              where attributes["k8s.resource.name"] == "pods"
+              and body["object"]["metadata"]["ownerReferences"] != nil
+              and Len(body["object"]["metadata"]["ownerReferences"]) > 0
+  service:
+    pipelines:
+      logs:
+        receivers:
+          - k8s_objects
+        # transform/pod_dictionary goes first; the processors of the install follow it.
+        processors:
+          - transform/pod_dictionary
+          - k8sevent
+          - resource_detection/gcp
+          - resource/cluster
+          - resource/hostname
+          - identityfill
+          - batch
+          - memory_limiter
+        exporters:
+          - otlp_http
+# Reference: RBAC for the service account of the collector. Without the rule the watch fails
+# and no Pod object arrives; the dictionary then keeps the pod feed built from the container
+# logs.
+rbac:
+  rules:
+    - apiGroups: [""]
+      resources: ["pods"]
+      verbs: ["get", "list", "watch"]

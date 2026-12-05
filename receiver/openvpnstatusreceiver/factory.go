@@ -16,6 +16,9 @@ const (
 
 	// The OpenVPN server rewrites the status file every 20 s by default.
 	defaultPollInterval = 20 * time.Second
+
+	// A status file older than this is a server that has stopped writing it.
+	defaultStaleAfter = 120 * time.Second
 )
 
 func NewFactory() receiver.Factory {
@@ -28,7 +31,7 @@ func NewFactory() receiver.Factory {
 }
 
 func createDefaultConfig() component.Config {
-	return &Config{PollInterval: defaultPollInterval}
+	return &Config{PollInterval: defaultPollInterval, StaleAfter: defaultStaleAfter}
 }
 
 func createLogsReceiver(

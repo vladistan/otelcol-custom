@@ -50,6 +50,11 @@ receivers:
   zfskstat:
     collection_interval: 60s
     source: sysctl
+  # Health of the SATA drives through the CAM pass-through; needs root. A drive in standby is
+  # not woken. NVMe drives are counted as skipped. See docs/smart.md.
+  smart:
+    collection_interval: 5m
+    skip_if_standby: true
   # Syslog lines arrive raw, as the body; add operators to parse them.
   filelog/messages:
     include: [/var/log/messages]
@@ -88,7 +93,7 @@ processors:
     branches: [syslog, smartd, cron]
 exporters:
   otlp_http:
-    endpoint: http://otel-main.example.invalid:4318
+    endpoint: http://otel-hub.example.invalid:4318
     compression: gzip
     retry_on_failure:
       enabled: true
@@ -107,7 +112,7 @@ service:
       level: info
   pipelines:
     metrics:
-      receivers: [host_metrics, host_metrics/filesystem, zfskstat]
+      receivers: [host_metrics, host_metrics/filesystem, zfskstat, smart]
       processors: [memory_limiter, normalizedload, resource_detection, resource/host, resourceversion]
       exporters: [otlp_http]
     logs:

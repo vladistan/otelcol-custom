@@ -1,0 +1,10 @@
+aws_logs_encoding/raw_vpcflow:
+  format: vpcflow
+  vpcflow:
+    file_format: plain-text
+    raw_fields: true
+
+aws_logs_encoding/default_vpcflow:
+  format: vpcflow
+  vpcflow:
+    file_format: plain-text

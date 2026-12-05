@@ -21,7 +21,7 @@ sed -E 's#^([[:space:]]*output_path:).*#\1 ./build/scratch-scrape#; /skip_compil
 	builder-scrape.yaml >"$work/builder.yaml"
 go run "go.opentelemetry.io/collector/cmd/builder@v${OCB_VERSION}" --config "$work/builder.yaml"
 
-export OTEL_MAIN_OTLP_ENDPOINT=http://otel-main.example:4318 AWS_REGION=us-east-1
+export OTEL_MAIN_OTLP_ENDPOINT=http://otel-hub.example:4318 AWS_REGION=us-east-1
 export CLOUDTRAIL_BUCKET=trail-bucket
 export CLOUDTRAIL_SQS_URL=https://sqs.us-east-1.amazonaws.com/111122223333/cloudtrail
 export S3ACCESS_BUCKET=access-bucket S3ACCESS_PREFIX=logs/

@@ -229,3 +229,42 @@ func TestLinuxJournal_StringBodyWithTheText_IsNotClaimed(t *testing.T) {
 
 	w4Untouched(t, lr, line, map[string]any{})
 }
+
+func TestSystemd_IdentifierWithTheSystemdPrefix_IsClaimedAndKeepsItsName(t *testing.T) {
+	for _, ident := range []string{"systemd-networkd", "systemd-udevd", "systemd-logind"} {
+		t.Run(ident, func(t *testing.T) {
+			const line = "Started Daily apt download activities."
+
+			lr, res := runW4(t, input{bodyMap: linuxJournal(ident, line)})
+
+			if got := bodyMapOf(t, lr)["MESSAGE"]; got != line {
+				t.Fatalf("MESSAGE = %v", got)
+			}
+			if got := attrStr(t, res.Attributes(), "service.name"); got != ident {
+				t.Fatalf("service.name = %q, want %q", got, ident)
+			}
+			w4Severity(t, lr, plog.SeverityNumberUnspecified, "")
+		})
+	}
+}
+
+func TestSystemd_PrefixedIdentifierFailureLine_IsError(t *testing.T) {
+	lr, res := runW4(t, input{bodyMap: linuxJournal("systemd-logind", "Failed to start session: Access denied")})
+
+	w4Severity(t, lr, plog.SeverityNumberError, "ERROR")
+	if got := attrStr(t, res.Attributes(), "service.name"); got != "systemd-logind" {
+		t.Fatalf("service.name = %q", got)
+	}
+}
+
+func TestSystemd_IdentifierThatOnlyLooksLikeTheSystemdPrefix_IsNotClaimed(t *testing.T) {
+	for _, ident := range []string{"systemd-", "mysystemd-networkd", "systemdx", "Systemd-networkd"} {
+		t.Run(ident, func(t *testing.T) {
+			_, res := runW4(t, input{bodyMap: linuxJournal(ident, "Started thing.")})
+
+			if v, ok := res.Attributes().Get("service.name"); ok && v.Str() == ident {
+				t.Fatalf("service.name = %q, want the record unclaimed", v.Str())
+			}
+		})
+	}
+}

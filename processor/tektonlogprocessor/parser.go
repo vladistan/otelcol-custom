@@ -40,7 +40,7 @@ type TektonLogInfo struct {
 // Patterns for parsing Tekton logs
 var (
 	// Event with ObjectReference pattern
-	// Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"local-cert-bot", Name:"xxx", UID:"xxx", APIVersion:"tekton.dev/v1", ResourceVersion:"xxx", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0
+	// Event(v1.ObjectReference{Kind:"PipelineRun", Namespace:"example-app", Name:"xxx", UID:"xxx", APIVersion:"tekton.dev/v1", ResourceVersion:"xxx", FieldPath:""}): type: 'Normal' reason: 'Succeeded' Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0
 	eventObjectRefPattern = regexp.MustCompile(`^Event\(v1\.ObjectReference\{([^}]+)\}\):\s*type:\s*'(\w+)'\s*reason:\s*'(\w+)'\s*(.*)$`)
 
 	// ObjectReference field extraction

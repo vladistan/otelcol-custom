@@ -1,10 +1,10 @@
-# otel-cluster on the Gateway Image
+# otel-kube on the Gateway Image
 
-`otel-cluster` runs `ghcr.io/vladistan/otelcol-gateway:v<VERSION>` instead of the stock contrib image. The `k8sevent` processor with `ottl_parity` replaces the `transform/k8s_objects` OTTL block.
+`otel-kube` runs `ghcr.io/vladistan/otelcol-gateway:v<VERSION>` instead of the stock contrib image. The `k8sevent` processor with `ottl_parity` replaces the `transform/k8s_objects` OTTL block.
 
 ## Image tag rule
 
-`otel-cluster` takes a gateway tag only after `otel-main` has run that tag. A tag that fails in `otel-main` never reaches `otel-cluster`. The release notes for each gateway version name the tag to use.
+`otel-kube` takes a gateway tag only after `otel-hub` has run that tag. A tag that fails in `otel-hub` never reaches `otel-kube`. The release notes for each gateway version name the tag to use.
 
 ## What changes in the values
 
@@ -23,7 +23,50 @@ Everything else in the values stays: receivers, `resource/k8s`, `k8s_attributes`
 
 `k8sevent` also keeps its own attributes (`k8s.pod.name`, `k8s.pod.restarts`, `k8s.pod.ready`, `k8s.node.name`, `k8s.event.source`). Other object kinds pass unchanged. The cluster name is never set by the processor.
 
+On every Pod record, with or without `ottl_parity`, `k8sevent` also sets three keys:
+
+| Key | Value |
+|---|---|
+| `log.type` | `k8s.pod.spec`, only when `log.type` is absent or empty |
+| `k8s.container.image.primary` | image of the first entry of `spec.containers`; init containers are not read; a Pod with no container gets no key |
+| `k8s.event.type` | the watch type of the record (`ADDED`, `MODIFIED`, or `DELETED` when the watch delivers it); no key when the record has no watch type |
+
+On Event records `k8s.event.type` stays the Event type (`Normal` or `Warning`). The OTTL block never sets `k8s.event.type` on a Pod, so the parity test compares it with `k8s.object.action`.
+
 `test/bench/k8sevent_parity_test.go` runs the OTTL block from the cluster-a values and the processor on the same records and compares every field the block sets.
+
+## k8sevent config
+
+| Key | Default | Meaning |
+|---|---|---|
+| `rewrite_messages` | `true` | Replace the body of an Event or Pod record with a readable message. |
+| `adjust_severity` | `true` | Set the severity from the Event type or the Pod phase. |
+| `ottl_parity` | `false` | Set every field of the `transform/k8s_objects` block; its body and severity override the two keys above. |
+
+## Migration from OTTL
+
+`k8sevent` writes three Pod keys with no option. These statements of a `transform/k8s_objects` block wrote them:
+
+```yaml
+processors:
+  transform/k8s_pod_keys:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["k8s.event.type"], body["type"]) where body["object"]["kind"] == "Pod"
+          - set(attributes["k8s.container.image.primary"], body["object"]["spec"]["containers"][0]["image"]) where body["object"]["kind"] == "Pod" and Len(body["object"]["spec"]["containers"]) > 0
+          - set(attributes["log.type"], "k8s.pod.spec") where body["object"]["kind"] == "Pod"
+```
+
+Remove them and put `k8sevent` in the logs pipeline:
+
+```yaml
+processors:
+  k8sevent: {}
+```
+
+Differences from the statements: `k8sevent` keeps a `log.type` that is already set. It also sets its own attributes and, with the defaults, rewrites the body and sets the severity. Keep the OTTL block in deployed config until the processor runs in production.
 
 ## Filling host.name and service.name
 
@@ -64,14 +107,14 @@ identityfill:
 | Cluster | `k8s.cluster.name` | Notes |
 |---|---|---|
 | cluster-a (GCP) | `cluster-a` | Keeps the `googlecloud*` receivers and `resource_detection/gcp`. |
-| apps-eks-v0 (AWS) | `apps-eks-v0` | Parity not yet checked against its values. |
+| cluster-b (AWS) | `cluster-b` | Parity not yet checked against its values. |
 | site-k8s | `site-k8s` | Parity not yet checked against its values. |
 
-For apps-eks-v0 and site-k8s the fragment applies after their own `transform/k8s_objects` block is confirmed to match the cluster-a block. Until then, parity is proven on cluster-a only.
+For cluster-b and site-k8s the fragment applies after their own `transform/k8s_objects` block is confirmed to match the cluster-a block. Until then, parity is proven on cluster-a only.
 
 ## Components
 
-Every receiver, processor, exporter and extension in the stock `otel-cluster` config is in `builder-gateway.yaml` at v0.164.1. The extension prints as `google_cloud_logentry_encoding`; a config accepts both names.
+Every receiver, processor, exporter and extension in the stock `otel-kube` config is in `builder-gateway.yaml` at v0.164.1. The extension prints as `google_cloud_logentry_encoding`; a config accepts both names.
 
 The `tcp_check` receiver is in the gateway image from 0.3.8. It opens a TCP connection to each target on every collection interval and reports whether it connected, so a metrics pipeline can alert on a path that is down while the cluster looks healthy. It is alpha for metrics. `test/configs/gateway-tcpcheck.yaml` shows the settings and `just verify-gateway` loads it.
 
@@ -79,4 +122,4 @@ The `prometheus_remote_write` exporter is in the gateway image from 0.3.9. It se
 
 ## Sentry attribution
 
-On the gateway image, `otel-cluster` reports to Sentry as `otelcol-gateway@<VERSION>`, not as the stock contrib distribution.
+On the gateway image, `otel-kube` reports to Sentry as `otelcol-gateway@<VERSION>`, not as the stock contrib distribution.

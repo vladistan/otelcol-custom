@@ -641,7 +641,7 @@ The exporter health value 0 means `OK`; the receiver gives `hw.state` `ok` for i
 
 ### Raw bytes in hardware labels — `receiver/hwschema` and the hardware receivers
 
-Drive, controller, BMC and GPU strings can hold bytes that are not valid UTF-8, and Prometheus rejects such a label value. Each byte outside a valid UTF-8 sequence is replaced by U+FFFD (one replacement for each byte), the label is kept, and valid text is not changed. This covers every text attribute the shared `hwschema` builder writes: `hw.id`, `hw.name`, `hw.parent`, `hw.vendor`, `hw.model`, `hw.serial_number`, `hw.firmware_version`, the host and server attributes, and the extra attributes of status, volume and FRU points. It reaches the `idrac`, `ipmi` (SDR sensor names), `megaraid`, `smart` and `windiskhealth` receivers through that builder. The `iscsi` receiver (targets, portals, devices) and the `gpu` receiver (UUID, name, model, driver version) apply the same rule in their own code, and the `inventory` receiver replaces invalid bytes the same way and also removes control characters. Control characters such as NUL are valid UTF-8 and are not changed by this rule. A series whose label had a raw byte carries a different label value after the fix, so it shows as a new series.
+Drive, controller, BMC and GPU strings can hold bytes that are not valid UTF-8, and Prometheus rejects such a label value. Each byte outside a valid UTF-8 sequence is replaced by U+FFFD (one replacement for each byte), the label is kept, and valid text is not changed. This covers every text attribute the shared `hwschema` builder writes: `hw.id`, `hw.name`, `hw.parent`, `hw.vendor`, `hw.model`, `hw.serial_number`, `hw.firmware_version`, the host and server attributes, and the extra attributes of status, volume and FRU points. It reaches the `idrac`, `ipmi` (SDR sensor names), `megaraid`, `smart` and `windiskhealth` receivers through that builder. The `iscsi` receiver (targets, portals, devices) and the `gpu` receiver (UUID, name, model, driver version) apply the same rule in their own code, and the `inventory` receiver replaces invalid bytes the same way and also removes control characters. Control characters such as NUL are valid UTF-8 and are not changed by this rule. A series whose label had a raw byte carries a different label value after the fix, so it shows as a new series. The `windiskhealth` receiver goes further: it strips U+FFFD and control characters from every label and omits a label that is empty after the strip, so its labels hold printable text only.
 
 ### MegaRAID controllers — `receiver/megaraidreceiver`
 
@@ -787,6 +787,52 @@ battery status bits, the `PD_SCSI_IO` frame layout used for SMART (sense buffer,
 logical drive query list layout, the choice of the extended list commands from the controller limits
 (the capability bit offset is unknown), and the cache policy bits (the byte is sent as it is). The
 firmware version is the `APP` image component, not the package version.
+
+### IPsec — `receiver/ipsecreceiver`
+
+Reads strongSwan IKE and child SA state from the vici socket (`vici_socket`, default
+`/var/run/charon.vici`) every `collection_interval` (default `60s`). When the socket cannot be
+opened and `fallback` is on, it parses `ipsec statusall` instead. It is read-only, reads no secret
+and is in the Linux and static Linux edge builds only. See `test/configs/edge-ipsec.yaml`.
+
+| Metric | Type | Unit |
+|---|---|---|
+| `ipsec.ike_sa.state` | gauge, value 1 | `1` |
+| `ipsec.ike_sa.age`, `ipsec.ike_sa.rekey_in`, `ipsec.ike_sa.reauth_in` | gauge | `s` |
+| `ipsec.ike_sa.events` | monotonic sum | `{event}` |
+| `ipsec.connection.child_sas.installed` | gauge | `{sa}` |
+| `ipsec.child_sa.state` | gauge, value 1 | `1` |
+| `ipsec.child_sa.io` | monotonic sum | `By` |
+| `ipsec.child_sa.packets` | monotonic sum | `{packet}` |
+| `ipsec.child_sa.last_use`, `ipsec.child_sa.rekey_in` | gauge | `s` |
+
+The state series carry the lowercase attribute `ipsec.state`. A read with no security association,
+or a failed read, emits no series. The attributes are in `receiver/ipsecreceiver/README.md`.
+
+### TCP state — `receiver/tcpstatereceiver`
+
+Counts the TCP sockets of the host by state and reports the use of the ephemeral port range every
+`collection_interval` (default `60s`). On Linux it reads `/proc/net/tcp`, `/proc/net/tcp6` and
+`/proc/sys/net/ipv4/ip_local_port_range`; on macOS it reads the kernel socket list and the
+`net.inet.ip.portrange` values through sysctl. It reads in process, runs no command and needs no root.
+It is in the Linux edge, static Linux edge and macOS edge builds. See `test/configs/edge-tcpstate.yaml`.
+
+| Metric | Type | Unit |
+|---|---|---|
+| `system.network.tcp.connections` | gauge | `{connection}` |
+| `system.network.tcp.ephemeral.range` | gauge | `{port}` |
+| `system.network.tcp.ephemeral.in_use` | gauge | `{port}` |
+| `system.network.tcp.ephemeral.available` | gauge | `{port}` |
+
+`system.network.tcp.connections` has one point for each state in the attribute `state`: `established`,
+`syn_sent`, `syn_recv`, `fin_wait1`, `fin_wait2`, `time_wait`, `close`, `close_wait`, `last_ack`, `listen`
+and `closing`. A state with no socket has the value 0. The Linux kernel state `NEW_SYN_RECV` counts as
+`syn_recv`. The state `unknown` has a point only while a socket is in a state the receiver does not know. `in_use` counts each local port of the range once,
+for IPv4 and IPv6 sockets in any state; `available` is `range` minus `in_use`. If the range cannot be
+read, the three port metrics are absent. If the socket table cannot be read, the connection points and
+`in_use` and `available` are absent. Each failure logs one warning until the read works again. The
+receiver reads at most 64 MiB of each of `/proc/net/tcp` and `/proc/net/tcp6`; a longer table is cut
+after its last whole line, the counts cover the part that was read, and one warning is logged.
 
 ### KSM — `receiver/ksmreceiver`
 

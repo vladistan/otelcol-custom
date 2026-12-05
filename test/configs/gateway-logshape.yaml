@@ -14,6 +14,29 @@ processors:
     limit_mib: 512
     spike_limit_mib: 128
   batch: {}
+  # Glues the wrapped fragments of a GCE serial console line before logshape. Same rules as
+  # logrecombine/serial in test/configs/scrape.yaml; a record without the escaped-text label
+  # passes untouched. A gateway behind a scrape image that already glues does not need it.
+  logrecombine/serial:
+    combine_field: body
+    source_identifier: resource.gcp.label.instance_id
+    container_identifier: ""
+    require_attribute: gcp.label.is_text_escaped
+    is_first_entry_pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[^ ]+\+0000 [^ ]+ [^ ]+\[[0-9]+\]:'
+    empty_patterns:
+      - '^\\r\\n$'
+    never_glue_patterns:
+      - '^\[ *[0-9]+\.[0-9]+\]'
+      - '\\x1b'
+      - '^ *(Stopping|Starting|Unmounting|Mounting|Started|Stopped|Reached|Finished) '
+      - '^(ssh-(rsa|ed25519)|ecdsa-sha2-|-----(BEGIN|END) )'
+      - '^<[0-9]+>[A-Z][a-z]{2} '
+      - '^[0-9A-F]{4}: '
+    min_previous_length: 515
+    fragment_suffix: '\r\n'
+    max_text_size: 65536
+    gap_timeout: 2s
+    max_timeout: 10s
   # The text of known formats becomes one-line bodies with official attribute names. Every
   # branch except the cloud ones is on: the scrape image shapes the cloud sources, and a record
   # it has shaped is not shaped twice. A list key in this block extends the built-in list of the
@@ -86,5 +109,5 @@ service:
   pipelines:
     logs/shaped:
       receivers: [otlp]
-      processors: [memory_limiter, logshape, healthprobe, identityfill, batch]
+      processors: [memory_limiter, logrecombine/serial, logshape, healthprobe, identityfill, batch]
       exporters: [debug]

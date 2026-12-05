@@ -35,6 +35,8 @@ type shapeProcessor struct {
 	lineServices map[string]struct{}
 	// panicked holds the branches whose panic was logged: each is logged once.
 	panicked sync.Map
+	// unparsed holds the branches whose first unreadable record was logged: each is logged once.
+	unparsed sync.Map
 }
 
 // matches reports whether every field that is set equals the service, scope or source of the record.
@@ -94,7 +96,9 @@ func (p *shapeProcessor) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
 	r, w := new(rec), newWork()
 	for i := range ld.ResourceLogs().Len() {
 		rl := ld.ResourceLogs().At(i)
+		p.defaultAccountID(rl)
 		w.resDirty = true
+		containerNameFromK8s(rl.Resource().Attributes())
 		// Pass 1: shape every record in place and note the few that changed their resource or scope.
 		var changed []routed
 		idx := 0
@@ -104,12 +108,18 @@ func (p *shapeProcessor) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
 			for k := range sl.LogRecords().Len() {
 				lr := sl.LogRecords().At(k)
 				to := p.route(w, r, rl.Resource(), sl.Scope(), lr, unmatched, failed, sampled)
+				if !to.drop {
+					putTraceback(lr)
+				}
 				if p.lineServices != nil && !to.drop {
 					res := rl.Resource()
 					if to.resChanged {
 						res = to.res
 					}
 					p.levelFromLine(res, lr)
+				}
+				if p.cfg.NormalizeSeverityText && !to.drop {
+					normalizeSeverityText(lr)
 				}
 				if to.resChanged || to.scopeChanged || to.drop {
 					if changed == nil {
@@ -162,6 +172,10 @@ type routed struct {
 // w, and the scratch record replaces the real one only when the parse succeeds.
 func (p *shapeProcessor) route(w *work, r *rec, res pcommon.Resource, scope pcommon.InstrumentationScope, lr plog.LogRecord, unmatched, failed, sampled map[string]int64) routed {
 	*r = rec{lr: lr, res: res, scope: scope, body: bodyText(lr)}
+	if p.cfg.Cron.Drop && cronService(res, lr) && cronMailNoise(r.body) {
+		sampled["cron"]++
+		return routed{drop: true}
+	}
 	var s seen
 	for _, i := range p.tbl.candidates(r.body) {
 		e := &p.tbl.entries[i]
@@ -177,6 +191,10 @@ func (p *shapeProcessor) route(w *work, r *rec, res pcommon.Resource, scope pcom
 		if !claimed {
 			continue
 		}
+		if b.name() == "serialconsole" && cursorOnly(r.body) {
+			sampled[b.name()]++
+			return routed{drop: true}
+		}
 		saved := saveMapBody(lr)
 		sr := w.prepare(lr, res, scope, r.body, r.memo)
 		if err := safeParse(b, sr); err != nil {
@@ -189,6 +207,10 @@ func (p *shapeProcessor) route(w *work, r *rec, res pcommon.Resource, scope pcom
 		}
 		if b.name() == "autoscaler" && p.sampledOut(sr) {
 			sampled[b.name()]++
+			return routed{drop: true}
+		}
+		if p.cfg.Cron.Drop && (b.name() == "cron" || cronService(sr.res, sr.lr)) && cronMailNoise(bodyText(sr.lr)) {
+			sampled["cron"]++
 			return routed{drop: true}
 		}
 		w.lr.MoveTo(lr)
@@ -414,6 +436,11 @@ type branchPanic struct {
 
 func (e *branchPanic) Error() string { return fmt.Sprint("branch panicked: ", e.value) }
 
+// unparsedError is a record a branch claimed and could not read. The record stays as it was.
+type unparsedError struct{ reason string }
+
+func (e *unparsedError) Error() string { return e.reason }
+
 // recoverBranch turns a panic into an error. It must be the deferred function itself.
 func recoverBranch(err *error) {
 	if v := recover(); v != nil {
@@ -437,6 +464,14 @@ func safeParse(b branch, r *rec) (err error) {
 // and the record stays as it was.
 func (p *shapeProcessor) noteFailure(name string, err error, failed map[string]int64) {
 	failed[name]++
+	var ue *unparsedError
+	if errors.As(err, &ue) {
+		if _, seen := p.unparsed.LoadOrStore(name, struct{}{}); !seen {
+			p.logger.Warn("a logshape branch could not read a record; the record is left unchanged and counted",
+				zap.String("branch", name), zap.String("reason", ue.reason))
+		}
+		return
+	}
 	var bp *branchPanic
 	if !errors.As(err, &bp) {
 		return
@@ -446,4 +481,12 @@ func (p *shapeProcessor) noteFailure(name string, err error, failed map[string]i
 	}
 	p.logger.Error("a logshape branch panicked; the record is left unchanged",
 		zap.String("branch", name), zap.String("panic", fmt.Sprint(bp.value)), zap.String("stack", bp.stack))
+}
+
+// containerNameFromK8s sets container.name to the k8s.container.name of the resource. A resource
+// without one, or with an empty one, is unchanged.
+func containerNameFromK8s(attrs pcommon.Map) {
+	if v, ok := attrs.Get("k8s.container.name"); ok && v.Type() == pcommon.ValueTypeStr && v.Str() != "" {
+		attrs.PutStr("container.name", v.Str())
+	}
 }

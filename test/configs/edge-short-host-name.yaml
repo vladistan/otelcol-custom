@@ -26,7 +26,7 @@ processors:
     short_host_name: true
 exporters:
   otlp_http:
-    endpoint: http://otel-main.example.invalid:4318
+    endpoint: http://otel-hub.example.invalid:4318
     compression: gzip
 service:
   telemetry:

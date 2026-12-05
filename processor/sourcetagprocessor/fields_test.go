@@ -23,7 +23,7 @@ func TestCloudServiceName_FollowsTheSourceOfTheRecords(t *testing.T) {
 		{"s3 access", "aws", input{scope: map[string]string{"encoding.format": "aws.s3access"}}, "s3"},
 		{"elb", "aws", input{scope: map[string]string{"encoding.format": "aws.elbaccess"}}, "elasticloadbalancing"},
 		{"eks", "aws", input{res: map[string]string{"cloudwatch.log.group.name": "/aws/eks/prod/cluster"}}, "eks"},
-		{"cloudwatch logs", "aws", input{res: map[string]string{"cloudwatch.log.group.name": "/aws/lambda/api"}}, "logs"},
+		{"cloudwatch logs", "aws", input{res: map[string]string{"cloudwatch.log.group.name": "/aws/ecs/api"}}, "logs"},
 		{"auth0", "aws", input{attrs: map[string]string{"log.source": "auth0"}}, "auth0"},
 		{"gcp audit", "gcp", input{res: map[string]string{"cloud.resource_id": "cloudaudit.googleapis.com%2Factivity"}}, "cloudaudit.googleapis.com"},
 		{"gcp cloud run", "gcp", input{res: map[string]string{"gcp.resource_type": "cloud_run_revision"}}, "run.googleapis.com"},

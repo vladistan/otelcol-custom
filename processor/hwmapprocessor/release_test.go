@@ -64,17 +64,14 @@ func TestManifest_OnlyTheScrapeImageHasHwmap(t *testing.T) {
 	}
 }
 
-func TestDocs_SizeMinusFreeUsageIsListedAsNotSupported(t *testing.T) {
+// The docs describe the join that gives the size-minus-free usage.
+func TestDocs_SizeMinusFreeUsageIsDescribedAsAJoin(t *testing.T) {
 	raw, err := os.ReadFile("../../docs/hwmap.md")
 	require.NoError(t, err)
-	found := false
-	for _, line := range strings.Split(string(raw), "\n") {
-		l := strings.ToLower(line)
-		if strings.Contains(l, "size minus free") && strings.Contains(l, "not supported") {
-			found = true
-		}
-	}
-	assert.True(t, found, "docs/hwmap.md says the size-minus-free usage is not supported")
+	doc := string(raw)
+	assert.Contains(t, doc, "## Join rules")
+	assert.Contains(t, doc, "hw.logical_disk.usage")
+	assert.NotContains(t, strings.ToLower(doc), "not supported in 0.3.18")
 }
 
 // Through the factory, with no rule nothing changes and with a rule the rule applies.

@@ -88,7 +88,7 @@ func TestParseLogrusJSON_ModuleLoggerAndNumberExtras(t *testing.T) {
 }
 
 func TestParseLogrusJSON_ServiceAndHostnameAreDropped(t *testing.T) {
-	info := ParseLogrusJSON(`{"level":"info","ts":"2026-01-02T05:00:25Z","msg":"x","service":"host-sync-bot","hostname":"h1","version":"1.2"}`)
+	info := ParseLogrusJSON(`{"level":"info","ts":"2026-01-02T05:00:25Z","msg":"x","service":"dns-sync","hostname":"h1","version":"1.2"}`)
 	if info == nil {
 		t.Fatal("no parse")
 	}

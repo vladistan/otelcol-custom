@@ -7,7 +7,7 @@
 # cluster-wide state, so multiple replicas would duplicate every metric.
 mode: deployment
 replicaCount: 1
-nameOverride: otel-cluster
+nameOverride: otel-kube
 image:
   repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
 presets:
@@ -43,7 +43,7 @@ config:
   receivers:
     # [K8s Objects Receiver]
     # (https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/k8sobjectsreceiver)
-    # Mirrors cluster-a's otel-cluster — same receiver, same transform/k8s_objects
+    # Mirrors cluster-a's otel-kube — same receiver, same transform/k8s_objects
     # shape, so k8s object/event data exists on every cluster, not just GCP.
     k8sobjects:
       objects:
@@ -79,24 +79,24 @@ config:
             static_configs:
               - targets:
                   - ${env:MY_POD_IP}:8888
-    # application data stack (app-data namespace):
-    # - rabbitmq: aggregated node metrics (alarms, connections, ...)
-    # - rabbitmq-queues: per-queue depth, bytes and consumers, from three
-    #   /metrics/detailed families (~100 series; /metrics/per-object is ~1400)
-    # - timescaledb: postgres_exporter sidecar (pg_up, TimescaleDB jobs)
-    # RabbitMQ is scraped on the pod (headless rabbitmq-nodes DNS): with TLS on,
-    # the operator's `rabbitmq` Service only offers metrics over TLS (15691).
-    prometheus/app-data:
+    # application data stack (demo-shop namespace):
+    # - broker: aggregated node metrics (alarms, connections, ...)
+    # - broker-queues: per-queue depth, bytes and consumers, from
+    #   /metrics/detailed families
+    # - database: postgres_exporter sidecar (pg_up, scheduled jobs)
+    # The broker is scraped on the pod (headless broker-nodes DNS): with TLS on,
+    # the operator's `broker` Service only offers metrics over TLS (15691).
+    prometheus/demo-shop:
       config:
         scrape_configs:
-          - job_name: rabbitmq
+          - job_name: broker
             scrape_interval: 30s
             static_configs:
               - targets:
-                  - rabbitmq-server-0.rabbitmq-nodes.app-data.svc:15692
+                  - broker-server-0.broker-nodes.demo-shop.svc:15692
                 labels:
-                  rabbitmq_cluster: app-data/rabbitmq
-          - job_name: rabbitmq-queues
+                  broker_cluster: demo-shop/broker
+          - job_name: broker-queues
             scrape_interval: 30s
             metrics_path: /metrics/detailed
             params:
@@ -106,16 +106,16 @@ config:
                 - queue_metrics
             static_configs:
               - targets:
-                  - rabbitmq-server-0.rabbitmq-nodes.app-data.svc:15692
+                  - broker-server-0.broker-nodes.demo-shop.svc:15692
                 labels:
-                  rabbitmq_cluster: app-data/rabbitmq
-          - job_name: timescaledb
+                  broker_cluster: demo-shop/broker
+          - job_name: database
             scrape_interval: 30s
             static_configs:
               - targets:
-                  - timescaledb.app-data.svc:9187
+                  - database.demo-shop.svc:9187
                 labels:
-                  db_instance: app-data/timescaledb
+                  db_instance: demo-shop/database
   processors:
     batch:
       send_batch_size: 1000
@@ -136,7 +136,7 @@ config:
           value: production
           action: upsert
     # Extract useful fields from structured k8s object bodies. Ported from
-    # cluster-a's otel-cluster — see that values-cluster.yaml for the full
+    # cluster-a's otel-kube — see that values-cluster.yaml for the full
     # rationale comments (nil-guard ordering, etc).
     transform/k8s_objects:
       error_mode: ignore
@@ -196,7 +196,7 @@ config:
             # yamllint enable rule:line-length
   exporters:
     otlphttp:
-      endpoint: http://otel-main.example.com:4318
+      endpoint: http://otel-hub.example.com:4318
       retry_on_failure:
         enabled: true
         initial_interval: 5s
@@ -207,7 +207,7 @@ config:
       metrics:
         receivers:
           - k8s_cluster
-          - prometheus/app-data
+          - prometheus/demo-shop
         processors:
           - memory_limiter
           - resource/cluster
@@ -225,7 +225,7 @@ config:
         exporters:
           - otlphttp
       # K8s object/event watch (events + pods) — same shape as cluster-a's
-      # otel-cluster, so object/event data exists on every cluster.
+      # otel-kube, so object/event data exists on every cluster.
       logs:
         receivers:
           - k8sobjects
@@ -245,7 +245,7 @@ resources:
     memory: 200Mi
 serviceAccount:
   create: true
-  name: otel-cluster
+  name: otel-kube
 clusterRole:
   create: true
   rules:

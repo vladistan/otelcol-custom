@@ -105,6 +105,7 @@ type fakePrinter struct {
 	attrs     []wireAttr
 	delay     time.Duration
 	block     chan struct{}
+	hang      int // the next hang requests get no answer until the client gives up
 	once      sync.Once
 }
 
@@ -115,6 +116,13 @@ func newFakePrinter(t *testing.T, attrs ...wireAttr) *fakePrinter {
 	t.Cleanup(f.Close)
 	t.Cleanup(f.release)
 	return f
+}
+
+// hangNext makes the next n requests wait until the client abandons them, as a sleeping printer does.
+func (f *fakePrinter) hangNext(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hang = n
 }
 
 // blocked makes every request wait until release.
@@ -152,12 +160,20 @@ func (f *fakePrinter) serve(w http.ResponseWriter, r *http.Request) {
 	m, err := decodeMessage(body)
 	f.mu.Lock()
 	status, delay, attrs := f.status, f.delay, f.attrs
+	hang := f.hang > 0
+	if hang {
+		f.hang--
+	}
 	if err == nil {
 		f.ops = append(f.ops, m.code)
 		f.requested = append(f.requested, requestedNames(m))
 	}
 	f.mu.Unlock()
 
+	if hang {
+		<-r.Context().Done()
+		return
+	}
 	if f.block != nil {
 		select {
 		case <-f.block:

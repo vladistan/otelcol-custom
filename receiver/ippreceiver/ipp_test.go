@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestRequestIsGetPrinterAttributesWithTheSevenAttributes(t *testing.T) {
+func TestRequestIsGetPrinterAttributesWithTheNineAttributes(t *testing.T) {
 	b := encodeGetPrinterAttributes("ipp://printer.example:631/ipp/print", 7)
 
 	// version 1.1, operation 0x000B (Get-Printer-Attributes), request id 7
@@ -23,6 +23,7 @@ func TestRequestIsGetPrinterAttributesWithTheSevenAttributes(t *testing.T) {
 	assert.Equal(t, []string{
 		"printer-state", "printer-state-reasons", "printer-is-accepting-jobs",
 		"queued-job-count", "marker-levels", "marker-names", "marker-types",
+		"printer-up-time", "printer-state-message",
 	}, requestedNames(m))
 }
 

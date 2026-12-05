@@ -37,7 +37,7 @@ func TestCharon_ClaimsStrongswanStarterWithAndWithoutAConnection(t *testing.T) {
 }
 
 func TestCharon_ADifferentServiceIsNotClaimed(t *testing.T) {
-	for _, service := range []string{"sshd", "strongswan", "charon", "strongswan-starter-x", ""} {
+	for _, service := range []string{"sshd", "strongswan", "charon-x", "strongswan-starter-x", ""} {
 		t.Run(service, func(t *testing.T) {
 			cfg := defaultConfig()
 			cfg.Branches = []string{"charon"}
@@ -198,4 +198,50 @@ func TestCharon_ARecordThatHasBeenShapedIsShapedOnce(t *testing.T) {
 	second, _ := newHarness(t, defaultConfig()).run(charonInput("strongswan-starter", first.Body().Str()))
 
 	w4Body(t, second, "[IKE] sending DPD request")
+}
+
+func TestCharon_SyslogRecordOfTheCharonService_IsClaimedAndShaped(t *testing.T) {
+	for _, service := range []string{"charon", "charon.service"} {
+		t.Run(service, func(t *testing.T) {
+			h := newHarness(t, defaultConfig())
+
+			lr, _ := h.run(charonInput(service, "07[KNL] creating rekey job for CHILD_SA"))
+
+			w4Body(t, lr, "[KNL] creating rekey job for CHILD_SA")
+			attrInt(t, lr.Attributes(), "thread.id", 7)
+			if got := attrStr(t, lr.Attributes(), "ipsec.component"); got != "KNL" {
+				t.Fatalf("ipsec.component = %q", got)
+			}
+			if got := h.counter(unmatchedMetric, "source"); len(got) != 0 {
+				t.Errorf("unmatched = %v", got)
+			}
+		})
+	}
+}
+
+func TestCharon_SyslogCharonRecordWithAConnection_KeepsTheIPsecAttributes(t *testing.T) {
+	lr, _ := newHarness(t, defaultConfig()).run(charonInput("charon", "13[IKE] <vpn-client|82> CHILD_SA vpn-client{3} closed"))
+
+	if got := attrStr(t, lr.Attributes(), "ipsec.connection_id"); got != "vpn-client" {
+		t.Fatalf("ipsec.connection_id = %q", got)
+	}
+}
+
+func TestCharon_SyslogCharonRecordWithNoCharonLine_IsNotClaimed(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Branches = []string{"charon"}
+	const body = "Starting strongSwan 5.9.8 IPsec [starter]..."
+
+	lr, _ := newHarness(t, cfg).run(charonInput("charon", body))
+
+	w4Untouched(t, lr, body, map[string]any{})
+}
+
+func TestCharon_ARecordOfEachServiceIsShapedOnce(t *testing.T) {
+	for _, service := range []string{"charon", "strongswan-starter"} {
+		first, _ := newHarness(t, defaultConfig()).run(charonInput(service, "07[IKE] sending DPD request"))
+		second, _ := newHarness(t, defaultConfig()).run(charonInput(service, first.Body().Str()))
+
+		w4Body(t, second, "[IKE] sending DPD request")
+	}
 }

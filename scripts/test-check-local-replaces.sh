@@ -109,7 +109,7 @@ for edge in builder-edge.yaml builder-edge-static.yaml; do
 	expect_output "the missing netflow replace names $edge" "$edge does not replace .*netflowreceiver"
 done
 
-for module in netflowreceiver flowlogexporter logshapeprocessor; do
+for module in netflowreceiver awss3receiver awslogsencodingextension googlecloudlogentryencodingextension flowlogexporter logshapeprocessor sourcetagprocessor; do
 	scratch_tree "$SCRATCH/gateway-no-$module-replace"
 	grep -v "$module =>" "$ROOT/builder-gateway.yaml" >"$SCRATCH/gateway-no-$module-replace/builder-gateway.yaml"
 	expect_exit_code "the gateway manifest without the $module replace fails" 1 "$CHECK" "$SCRATCH/gateway-no-$module-replace"

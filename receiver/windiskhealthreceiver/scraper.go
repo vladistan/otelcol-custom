@@ -6,7 +6,6 @@ package windiskhealthreceiver
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
@@ -34,6 +33,8 @@ type scraper struct {
 	// known holds the identity of each disk from its last full SMART read, so a failed read keeps the series.
 	known     map[string]ident
 	capWarned bool
+	// rejected holds the disks already warned about for an implausible Identify Controller page.
+	rejected map[string]bool
 }
 
 func newScraper(logger *zap.Logger, cfg *Config, b bus, skipped metric.Int64Counter, start time.Time) (*scraper, error) {
@@ -51,6 +52,7 @@ func newScraper(logger *zap.Logger, cfg *Config, b bus, skipped metric.Int64Coun
 		start:      pcommon.NewTimestampFromTime(start),
 		active:     map[string]map[string]bool{},
 		known:      map[string]ident{},
+		rejected:   map[string]bool{},
 	}, nil
 }
 
@@ -154,7 +156,7 @@ func (s *scraper) read(ctx context.Context, b *builder, name string) {
 	}
 	if kind == kindNVMe {
 		var data smartdecode.NVMeData
-		if data, err = smartdecode.ReadNVMe(disk); err == nil {
+		if data, err = s.readNVMe(name, disk, r.desc); err == nil {
 			r.nvme = &data
 		}
 	} else {
@@ -169,10 +171,41 @@ func (s *scraper) read(ctx context.Context, b *builder, name string) {
 	s.emit(b, name, r)
 }
 
+// identifyKeeper keeps the Identify Controller answer that passes through it.
+type identifyKeeper struct {
+	smartdecode.NVMeTransport
+	page []byte
+}
+
+func (k *identifyKeeper) Admin(cmd smartdecode.NVMeCommand) ([]byte, error) {
+	out, err := k.NVMeTransport.Admin(cmd)
+	if cmd == smartdecode.IdentifyControllerCommand() {
+		k.page = out
+	}
+	return out, err
+}
+
+// readNVMe reads one NVMe disk. When the answer to Identify Controller is not a controller page, nothing is
+// taken from it: the identity comes from the device descriptor and no size is known.
+func (s *scraper) readNVMe(name string, disk smartdecode.NVMeTransport, desc descriptor) (smartdecode.NVMeData, error) {
+	k := &identifyKeeper{NVMeTransport: disk}
+	data, err := smartdecode.ReadNVMe(k)
+	if err != nil || controllerPage(k.page) {
+		return data, err
+	}
+	data.Identify = smartdecode.NVMeIdentify{Model: desc.model(), Serial: desc.serial, Firmware: desc.firmware}
+	if !s.rejected[name] {
+		s.rejected[name] = true
+		s.logger.Warn("The answer to Identify Controller is not a controller page; the identity comes from the device descriptor and no disk size is sent",
+			zap.String("device", name))
+	}
+	return data, nil
+}
+
 func (s *scraper) emit(b *builder, name string, r reading) {
 	id, ok := s.known[name]
 	if !ok {
-		id = ident{id: name, name: name, model: strings.TrimSpace(r.desc.vendor + " " + r.desc.product), serial: r.desc.serial, firmware: r.desc.firmware}
+		id = ident{id: name, name: name, model: r.desc.model(), serial: r.desc.serial, firmware: r.desc.firmware}
 		if r.desc.kind() == kindNVMe {
 			id.diskType = hwschema.DiskNVMe
 		}
@@ -190,7 +223,7 @@ func (s *scraper) emit(b *builder, name string, r reading) {
 	case r.ata != nil:
 		info := r.ata.Identify
 		id = ident{
-			id: firstNonEmpty(info.Serial, info.WWN, name), name: name, model: info.Model,
+			id: info.Serial, wwn: info.WWN, name: name, model: info.Model,
 			serial: info.Serial, firmware: info.Firmware, diskType: hwschema.DiskHDD,
 		}
 		if info.IsSSD() {

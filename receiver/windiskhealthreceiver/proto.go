@@ -217,6 +217,37 @@ func decodeATA(out []byte, cmd smartdecode.ATACommand) (smartdecode.ATAResult, e
 	return res, nil
 }
 
+// Fields of the Identify Controller page that tell it from another page.
+const (
+	controllerSerialAt = 4
+	controllerModelAt  = 24
+	controllerModelEnd = 64
+)
+
+// controllerPage reports whether b can be an Identify Controller page: serial and model hold printable
+// ASCII with only NUL or space padding after it, and the model is not blank. Some drivers answer with the
+// Identify Namespace page, which has binary counts there.
+func controllerPage(b []byte) bool {
+	if len(b) < controllerModelEnd {
+		return false
+	}
+	_, serialOK := asciiField(b[controllerSerialAt:controllerModelAt])
+	model, modelOK := asciiField(b[controllerModelAt:controllerModelEnd])
+	return serialOK && modelOK && model != ""
+}
+
+// asciiField returns the text of a fixed width field without its padding, and false when a byte before the
+// padding is not printable ASCII.
+func asciiField(b []byte) (string, bool) {
+	text := bytes.TrimRight(b, " \x00")
+	for _, c := range text {
+		if c < ' ' || c > '~' {
+			return "", false
+		}
+	}
+	return string(bytes.TrimLeft(text, " ")), true
+}
+
 // decodeProtocolData returns the page of a protocol-specific query answer.
 func decodeProtocolData(out []byte, want int) ([]byte, error) {
 	if len(out) < protocolOutHeader+want {
@@ -264,6 +295,9 @@ type descriptor struct {
 	busType                           uint32
 	vendor, product, firmware, serial string
 }
+
+// model is the vendor and product text of the descriptor.
+func (d descriptor) model() string { return strings.TrimSpace(d.vendor + " " + d.product) }
 
 func decodeDescriptor(out []byte) (descriptor, error) {
 	if len(out) < 36 {

@@ -1,9 +1,9 @@
 # yamllint disable rule:line-length
 mode: statefulset
-nameOverride: otel-cluster
+nameOverride: otel-kube
 image:
   # contrib, not the slim -k8s distro: the googlecloud* receivers below only
-  # ship in contrib. Pinned to the same version as otel-main; bump deliberately
+  # ship in contrib. Pinned to the same version as otel-hub; bump deliberately
   # after `otelcol validate`.
   repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
   tag: "0.154.0"
@@ -59,8 +59,8 @@ config:
         k8s.container.status.last_terminated_reason:
           enabled: true
     # GCP-account streams (VPN + LB metrics, GCP logs) are polled/consumed here
-    # — this collector runs with native GKE Workload Identity on the otel-main
-    # GCP SA — and forwarded to otel-main as ordinary OTLP, tagged with the
+    # — this collector runs with native GKE Workload Identity on the otel-hub
+    # GCP SA — and forwarded to otel-hub as ordinary OTLP, tagged with the
     # routing.stream marker its routing keys on.
     googlecloudmonitoring/ipsec:
       collection_interval: 2m # Can be specified in seconds (s), minutes (m), or hours (h)
@@ -97,7 +97,7 @@ config:
     prometheus/self:
       config:
         scrape_configs:
-          - job_name: otel-cluster
+          - job_name: otel-kube
             scrape_interval: 30s
             static_configs:
               - targets: ['127.0.0.1:8888']
@@ -128,7 +128,7 @@ config:
         - key: host.name
           from_attribute: k8s.node.name
           action: upsert
-    # Routing marker for the GCP-account streams: otel-main routes on
+    # Routing marker for the GCP-account streams: otel-hub routes on
     # routing.stream (and strips it again before export), so these pipelines
     # must not reach it untagged.
     resource/stream_vpn:
@@ -184,9 +184,7 @@ config:
       check_interval: '1s'
       limit_mib: 400
       spike_limit_mib: 100
-    # Mandatory on every pipeline: the export hop crosses the VPN (~30ms RTT),
-    # so unbatched per-event requests cap throughput at a few hundred req/s
-    # and overflow the sending queue, which drops data.
+    # Batch every pipeline: unbatched per-event requests limit export throughput.
     batch:
       send_batch_size: 1000
       timeout: 5s
@@ -261,7 +259,7 @@ config:
             - set(body, attributes["message"]) where attributes["message"] != nil
   exporters:
     otlphttp:
-      endpoint: 'http://otel-main.example.com:4318'
+      endpoint: 'http://otel-hub.example.com:4318'
       sending_queue:
         enabled: true
         num_consumers: 10
@@ -315,7 +313,7 @@ config:
           - memory_limiter
         exporters:
           - otlphttp
-      # GCP-account streams, forwarded to otel-main as tagged OTLP. No
+      # GCP-account streams, forwarded to otel-hub as tagged OTLP. No
       # resourcedetection/k8sattributes here: the resource shapes must stay
       # exactly what the receivers emit, so series identity downstream
       # (Prometheus/ES) is unchanged.
@@ -371,11 +369,11 @@ statefulset:
 serviceAccount:
   create: true
   annotations:
-    # Workload Identity onto the otel-main GCP SA, which carries the
+    # Workload Identity onto the otel-hub GCP SA, which carries the
     # monitoring.viewer + pubsub.subscriber grants the googlecloud* receivers
     # need.
-    iam.gke.io/gcp-service-account: otel-main@example-project.iam.gserviceaccount.com
-  name: 'otel-cluster'
+    iam.gke.io/gcp-service-account: otel-hub@example-project.iam.gserviceaccount.com
+  name: 'otel-kube'
 clusterRole:
   create: true
   rules:

@@ -36,13 +36,16 @@ type statusReceiver struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
+	// now is the clock the age of the status file is read against.
+	now func() time.Time
+
 	// Both fields belong to the poll goroutine.
 	lastIdentity string
 	lastProblem  string
 }
 
 func newStatusReceiver(settings receiver.Settings, cfg *Config, logs consumer.Logs, metrics consumer.Metrics) *statusReceiver {
-	return &statusReceiver{logger: settings.Logger, config: cfg, logs: logs, metrics: metrics}
+	return &statusReceiver{logger: settings.Logger, config: cfg, logs: logs, metrics: metrics, now: time.Now}
 }
 
 func (r *statusReceiver) Start(ctx context.Context, _ component.Host) error {
@@ -82,19 +85,26 @@ func (r *statusReceiver) run(ctx context.Context) {
 }
 
 // poll reads the file once. Every failure waits for the next poll: the file
-// is rewritten in place, so a read can land on a half-written snapshot.
+// is rewritten in place, so a read can land on a half-written snapshot. A
+// metrics receiver also reports the state of the server on every poll, so a
+// server with no client, or with no readable file, does not look dead.
 func (r *statusReceiver) poll(ctx context.Context) {
 	data, err := readCapped(r.config.Path)
 	if err != nil {
 		r.noteProblem(problemKind(err), err)
+		r.emitServerDown(ctx)
 		return
 	}
 	snap, err := parseSnapshot(data)
 	switch {
 	case errors.Is(err, errEmpty):
 		return
+	case errors.Is(err, errIncomplete):
+		r.noteProblem(problemKind(err), err)
+		return
 	case err != nil:
 		r.noteProblem(problemKind(err), err)
+		r.emitServerDown(ctx)
 		return
 	}
 	if len(snap.skipped) > 0 {
@@ -103,7 +113,12 @@ func (r *statusReceiver) poll(ctx context.Context) {
 		r.lastProblem = ""
 	}
 
-	if snap.identity == r.lastIdentity {
+	changed := snap.identity != r.lastIdentity
+	if r.metrics != nil {
+		r.pollMetrics(ctx, snap, changed)
+		return
+	}
+	if !changed {
 		return
 	}
 	if len(snap.clients) > 0 {
@@ -115,11 +130,34 @@ func (r *statusReceiver) poll(ctx context.Context) {
 	r.lastIdentity = snap.identity
 }
 
-func (r *statusReceiver) emit(ctx context.Context, snap snapshot) error {
-	if r.logs != nil {
-		return r.logs.ConsumeLogs(ctx, r.buildLogs(snap))
+// pollMetrics sends the server gauges of this poll and, for a snapshot not sent
+// before, the client series.
+func (r *statusReceiver) pollMetrics(ctx context.Context, snap snapshot, changed bool) {
+	now := r.now()
+	withClients := changed && len(snap.clients) > 0
+	md := r.buildMetrics(snap, withClients, r.serverStateOf(snap, now), now)
+	if err := r.metrics.ConsumeMetrics(ctx, md); err != nil {
+		r.logger.Error("Failed to send OpenVPN status data", zap.Error(err))
+		return
 	}
-	return r.metrics.ConsumeMetrics(ctx, r.buildMetrics(snap))
+	r.lastIdentity = snap.identity
+}
+
+// emitServerDown reports openvpn.server.up 0 for a file that cannot be read or
+// is not a status file.
+func (r *statusReceiver) emitServerDown(ctx context.Context) {
+	if r.metrics == nil {
+		return
+	}
+	now := r.now()
+	md := r.buildMetrics(snapshot{}, false, serverState{}, now)
+	if err := r.metrics.ConsumeMetrics(ctx, md); err != nil {
+		r.logger.Error("Failed to send OpenVPN status data", zap.Error(err))
+	}
+}
+
+func (r *statusReceiver) emit(ctx context.Context, snap snapshot) error {
+	return r.logs.ConsumeLogs(ctx, r.buildLogs(snap))
 }
 
 // readCapped reads at most maxFileSize bytes; a larger file is refused so a

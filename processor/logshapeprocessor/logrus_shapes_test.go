@@ -79,7 +79,7 @@ func TestLogrus_EtcdZapLine_GivesTheCallerTheTimeAndTheFields(t *testing.T) {
 func TestLogrus_ZapEpochTime_IsReadAndServiceAndHostnameAreDropped(t *testing.T) {
 	h := newHarness(t, defaultConfig())
 
-	lr, _ := h.run(input{body: `{"level":"info","ts":1795129202.123,"caller":"main.go:10","msg":"started","service":"host-sync-bot","hostname":"h1","version":"1.2"}`})
+	lr, _ := h.run(input{body: `{"level":"info","ts":1795129202.123,"caller":"main.go:10","msg":"started","service":"dns-sync","hostname":"h1","version":"1.2"}`})
 
 	a := lr.Attributes()
 	absent(t, a, "vstan.logrus.service", "vstan.logrus.hostname")

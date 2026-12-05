@@ -42,6 +42,9 @@ type Config struct {
 	Hints map[string]Hint `mapstructure:"hints"`
 	// AccountAliases maps a cloud account id to a display name and replaces the default for that id. Empty by default.
 	AccountAliases map[string]string `mapstructure:"account_aliases"`
+	// AWSDefaultAccountID is the cloud.account.id given to CloudTrail, load balancer, S3 access and Lambda
+	// records that have none. Empty by default: no record gets one. The id belongs in the config only.
+	AWSDefaultAccountID string `mapstructure:"aws_default_account_id"`
 	// UserAliases maps the GUID of an Identity Center user to a name for the caller of CloudTrail events. Empty by default.
 	UserAliases map[string]string `mapstructure:"user_aliases"`
 	// WLANSSIDs maps a WLAN id to its SSID. The cisco branch uses it when a wireless controller message names the WLAN but not the SSID. Empty by default.
@@ -54,8 +57,17 @@ type Config struct {
 	ServiceNameOverrides map[string]string `mapstructure:"service_name_overrides"`
 	// Autoscaler holds the options of the autoscaler branch.
 	Autoscaler AutoscalerConfig `mapstructure:"autoscaler"`
+	// MacOSDiag holds the options of the macosdiag branch.
+	MacOSDiag MacOSDiagConfig `mapstructure:"macosdiag"`
+	// MacOSUnified holds the options of the macosunified branch.
+	MacOSUnified MacOSUnifiedConfig `mapstructure:"macosunified"`
+	// Cron holds the cron branch options.
+	Cron CronConfig `mapstructure:"cron"`
 	// SeverityFromLine holds the option that gives a record with no severity the level of its line.
 	SeverityFromLine SeverityFromLineConfig `mapstructure:"severity_from_line"`
+	// NormalizeSeverityText upper-cases a non-empty severity_text of every record, then changes WARNING to WARN.
+	// The severity number is untouched. Default false.
+	NormalizeSeverityText bool `mapstructure:"normalize_severity_text"`
 }
 
 // SeverityFromLineConfig holds the options of the severity-from-line step.
@@ -65,11 +77,34 @@ type SeverityFromLineConfig struct {
 	Services []string `mapstructure:"services"`
 }
 
+// CronConfig holds the options of the cron branch.
+type CronConfig struct {
+	// Drop removes cron records of the forms "MAIL (mailed ... bytes of output but got status" and a lone ")". Default false.
+	Drop bool `mapstructure:"drop"`
+}
+
 // AutoscalerConfig holds the options of the autoscaler branch.
 type AutoscalerConfig struct {
 	// KeepRatio is the share of rows with a node count equal to the target that the branch keeps, from 0 to 1.
 	// Rows with a count that differs from the target are always kept. Default 0.2.
 	KeepRatio float64 `mapstructure:"keep_ratio"`
+}
+
+// MacOSDiagConfig holds the options of the macosdiag branch.
+type MacOSDiagConfig struct {
+	// OriginalMaxBytes caps the report text kept in log.record.original, cut on a character boundary.
+	// A cut sets log.record.original.truncated. Default 16384; it must be at least 1.
+	OriginalMaxBytes int `mapstructure:"original_max_bytes"`
+	// PanicSummaryMaxBytes caps macos.panic.summary, the first line of a panic string, cut on a
+	// character boundary. Default 256; it must be at least 1.
+	PanicSummaryMaxBytes int `mapstructure:"panic_summary_max_bytes"`
+}
+
+// MacOSUnifiedConfig holds the options of the macosunified branch.
+type MacOSUnifiedConfig struct {
+	// MessageMaxBytes caps the message that becomes the Body, cut on a character boundary.
+	// A cut sets macos.message.truncated. Default 2048; it must be at least 1.
+	MessageMaxBytes int `mapstructure:"message_max_bytes"`
 }
 
 // K8sConfig holds the options of the Kubernetes branch.
@@ -264,6 +299,15 @@ func (c *Config) Validate() error {
 	}
 	if r := c.Autoscaler.KeepRatio; math.IsNaN(r) || r < 0 || r > 1 {
 		return fmt.Errorf("autoscaler.keep_ratio: %v is outside 0 to 1", r)
+	}
+	if c.MacOSDiag.OriginalMaxBytes < 1 {
+		return fmt.Errorf("macosdiag.original_max_bytes: %d is below 1", c.MacOSDiag.OriginalMaxBytes)
+	}
+	if c.MacOSDiag.PanicSummaryMaxBytes < 1 {
+		return fmt.Errorf("macosdiag.panic_summary_max_bytes: %d is below 1", c.MacOSDiag.PanicSummaryMaxBytes)
+	}
+	if c.MacOSUnified.MessageMaxBytes < 1 {
+		return fmt.Errorf("macosunified.message_max_bytes: %d is below 1", c.MacOSUnified.MessageMaxBytes)
 	}
 	for i, s := range c.SeverityFromLine.Services {
 		if s == "" {

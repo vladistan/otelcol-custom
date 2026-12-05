@@ -24,7 +24,7 @@ NetFlow v9 and IPFIX data records can be decoded only after the exporter has sen
 
 ## Table, account and grant
 
-The 60 columns are final. The table, the router lookup table and the writer account are created by the database owners and live outside this repository. The writer needs `INSERT` on `flowlogs.flow_log` and nothing else. The columns the exporter does not fill, `loaded_at` included, take the table default, and the statement does not name them.
+The 60 columns are final. The table, the router lookup table and the writer account are created by the database owners and live outside this repository. The writer needs `INSERT` on `flowlogs.flow_log` and nothing else. The columns the exporter does not fill, `loaded_at` included, take the table default, and the statement does not name them. The twelve name columns are filled from a dictionary of address ranges when the table default is set; see [flow enrichment](flow-enrichment.md).
 
 ## Mapping
 
@@ -70,6 +70,36 @@ The pipeline has its own bounded `sending_queue` and a `retry_on_failure` with a
 ## Start and password
 
 The gateway starts when ClickHouse is not reachable: the exporter logs one warning, connects in the background and inserts once it can; rows wait in the queue and drop when it is full. The password is a `${env:NAME}` value, delivered as a Kubernetes Secret environment variable like the other exporter credentials. A missing variable resolves to an empty string with a collector warning. The exporter then logs one warning, counts `empty_password` and starts. The warning names the variable when the exporter has `password_variable: NAME` set; without that key it points at the password setting. The password never appears in a log, an error message, a configuration dump or `debug` output.
+
+## Cloud flow logs
+
+A second exporter instance writes the VPC flow logs of AWS and GCP to the same table, or to a parity table of the same DDL set by `table`. The receiver reads one file per call, the decoder turns it into records, and the exporter writes the records of one file as one insert (more than one when name columns differ, see below). The resource attribute `cloud.provider` (`aws` or `gcp`) selects the cloud mapping; a resource without it takes the NetFlow mapping.
+
+| Column | AWS source | GCP source |
+|---|---|---|
+| `cloud`, `flow_type` | `aws`, `aws_vpc_flow` | `gcp`, `gcp_vpc_flow` |
+| `account_id`, `region` | resource `cloud.account.id`; `aws-region=` in the key, else `cloud.region` | resource `gcp.label.project_id`, `gcp.label.location` |
+| `source_file` | `bucket/key` of the file | same |
+| `srcaddr`, `dstaddr`, `pkt_srcaddr`, `pkt_dstaddr` | `aws.vpc.flow.srcaddr`, `.dstaddr`, `.pkt_srcaddr`, `.pkt_dstaddr` | `source.address`, `destination.address` |
+| `protocol` | `aws.vpc.flow.protocol` | `gcp.vpc.flow.protocol`, else the name in `network.transport` |
+| `packets`, `bytes` | `aws.vpc.flow.packets`, `.bytes` | `gcp.vpc.flow.packets_sent`, `.bytes_sent` |
+| `start_time`, `end_time` | `aws.vpc.flow.start` (seconds); the record timestamp | `gcp.vpc.flow.start_time`, `.end_time` |
+| `received_at` | resource `aws.s3.last_modified` | same |
+| `flow_direction` | `network.io.direction` (`receive` is `ingress`, `transmit` is `egress`) | reporter `SRC` is `egress`, `DEST` is `ingress` |
+| `action`, `log_status`, `version`, `type`, `traffic_path`, `tcp_flags` | the fields of the same name | not filled |
+| `vpc_id`, `subnet_id`, `interface_id`, `instance_id` | `aws.vpc.id`, `aws.vpc.subnet.id`, `network.interface.name`, `host.id` | source VPC name, resource subnetwork, reporter-side VM name |
+| `insert_id` | not filled | `log.record.uid` |
+| `src_*`, `dst_*` name columns | not filled | GKE cluster, namespace, pod and workload, Google service and instance names, from the log |
+
+A NODATA or SKIPDATA record has no addresses. It is written with empty `srcaddr` and `dstaddr`, so the row keeps the interface and the time. Any other record without a source and a destination address is dropped and counted as `invalid`.
+
+## Name columns and the dictionary
+
+The twelve name columns (`src_*`, `dst_*` cluster, namespace, pod, workload, service, instance) are filled by a dictionary default when an insert leaves them out. A row that names one of them with an empty string blocks that default. The exporter therefore groups the rows of a file by the set of name columns they fill, and each insert names only the columns that every row of it has a value for. AWS rows never name them.
+
+## Redelivery
+
+The row has `loaded_at` filled by the table default, so ClickHouse block deduplication cannot see two copies of a file as equal. The exporter sets `insert_deduplication_token` on each insert of a file. The token is a hash of bucket, key, write time and name set, so a redelivered file writes no second copy. This needs `non_replicated_deduplication_window` on a table that is not replicated. The cloud instance has no `sending_queue` and no batch processor in front of it: an insert that fails after the retry time returns an error to the receiver, which then keeps the queue message for redelivery.
 
 ## Reference config
 

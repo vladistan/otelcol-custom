@@ -8,14 +8,14 @@
         },
         "kind": "Event",
         "metadata": {
-          "name": "worker-29883137-sccdh.18e1f9498097409b",
+          "name": "worker-10000001-22222.1111111111111111",
           "namespace": "shop"
         },
         "note": "Started container worker",
         "reason": "Started",
         "regarding": {
           "kind": "Pod",
-          "name": "worker-29883137-sccdh",
+          "name": "worker-10000001-22222",
           "namespace": "shop"
         },
         "type": "Normal"
@@ -104,9 +104,9 @@
           "labels": {
             "app": "web",
             "environment": "prod",
-            "job-name": "worker-29882957"
+            "job-name": "worker-10000002"
           },
-          "name": "worker-29882957-lhq7j",
+          "name": "worker-10000002-44444",
           "namespace": "shop",
           "uid": "00000000-0000-4000-8000-000000000001"
         },
@@ -116,7 +116,7 @@
         "status": {
           "containerStatuses": [
             {
-              "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop/web:1.0.0",
+              "image": "registry.example.com/example/web:1.0.0",
               "name": "worker",
               "ready": false,
               "restartCount": 0,

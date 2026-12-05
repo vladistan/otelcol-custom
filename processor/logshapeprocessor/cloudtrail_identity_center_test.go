@@ -41,33 +41,37 @@ func identityCenterAttrs(overrides map[string]any) map[string]any {
 	return attrs
 }
 
-func identityCenterRun(t *testing.T, cfg *Config, overrides map[string]any) (body, service string) {
+func identityCenterRun(t *testing.T, cfg *Config, overrides map[string]any) (body, host string) {
 	t.Helper()
 	lr, res := newHarness(t, cfg).run(cloudTrailInput(identityCenterAttrs(overrides)))
-	return lr.Body().Str(), attrStr(t, res.Attributes(), "service.name")
+	host = ""
+	if v, ok := res.Attributes().Get("host.name"); ok {
+		host = v.Str()
+	}
+	return lr.Body().Str(), host
 }
 
-func TestCloudTrail_IdentityCenterUser_CallerIsTheAliasOfTheGUID(t *testing.T) {
+func TestCloudTrail_IdentityCenterUser_HostIsTheAliasOfTheGUID(t *testing.T) {
 	_, service := identityCenterRun(t, identityCenterConfig(), nil)
 
 	if service != "test-user" {
-		t.Fatalf("service.name = %q", service)
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
-func TestCloudTrail_IdentityCenterUser_WithoutAnAlias_CallerIsTheGUID(t *testing.T) {
+func TestCloudTrail_IdentityCenterUser_WithoutAnAlias_HostIsTheGUID(t *testing.T) {
 	_, service := identityCenterRun(t, cloudTrailConfig(), nil)
 
 	if service != identityCenterGUID {
-		t.Fatalf("service.name = %q", service)
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
-func TestCloudTrail_IdentityCenterUser_WithoutAGUID_CallerIsCloudtrail(t *testing.T) {
+func TestCloudTrail_IdentityCenterUser_WithoutAGUID_GivesNoHost(t *testing.T) {
 	_, service := identityCenterRun(t, identityCenterConfig(), map[string]any{"user.id": nil})
 
-	if service != "cloudtrail" {
-		t.Fatalf("service.name = %q", service)
+	if service != "" {
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
@@ -123,14 +127,14 @@ func TestCloudTrail_OtherIdentityType_BodyHoldsNoAddress(t *testing.T) {
 	}
 }
 
-func TestCloudTrail_IdentityCenterUser_OtherEvent_GetsThePlainBodyAndTheCaller(t *testing.T) {
+func TestCloudTrail_IdentityCenterUser_OtherEvent_GetsThePlainBodyAndTheHost(t *testing.T) {
 	body, service := identityCenterRun(t, identityCenterConfig(), map[string]any{"rpc.method": "sso.amazonaws.com/ListAccounts"})
 
 	if body != "sso:ListAccounts" {
 		t.Fatalf("body = %q", body)
 	}
 	if service != "test-user" {
-		t.Fatalf("service.name = %q", service)
+		t.Fatalf("host.name = %q", service)
 	}
 }
 

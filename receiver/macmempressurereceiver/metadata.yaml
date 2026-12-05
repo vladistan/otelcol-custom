@@ -1,0 +1,11 @@
+display_name: macOS Memory Pressure Receiver
+type: macmempressure
+scope_name: github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver
+description: |
+  Reads the macOS memory pressure level and the available memory percent from
+  two sysctl values and emits system.memory.pressure.level and
+  system.memory.available.percent. It builds into the macOS edge only.
+status:
+  class: receiver
+  stability:
+    development: [metrics]

@@ -38,6 +38,11 @@ func goldenOf(t *testing.T, lines []string) string {
 			Scope: r.scope, Resource: r.resource, Attributes: r.attrs,
 		})
 	}
+	return goldenText(t, records)
+}
+
+func goldenText(t *testing.T, records []goldenRecord) string {
+	t.Helper()
 	text, err := json.MarshalIndent(records, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -47,8 +52,13 @@ func goldenOf(t *testing.T, lines []string) string {
 
 func checkGolden(t *testing.T, name string, lines []string) {
 	t.Helper()
+	checkGoldenText(t, name, goldenOf(t, lines))
+}
+
+// checkGoldenText compares got with the golden file of that name, or writes it with -update.
+func checkGoldenText(t *testing.T, name, got string) {
+	t.Helper()
 	path := filepath.Join(goldenDir, name+".json")
-	got := goldenOf(t, lines)
 	if *updateGolden {
 		if err := os.MkdirAll(goldenDir, 0o755); err != nil {
 			t.Fatal(err)
@@ -88,7 +98,7 @@ func TestGolden_EverySampleFileGivesTheRecordsItGaveBefore(t *testing.T) {
 func TestGolden_EveryFormOfSyslogLineGivesTheRecordItGaveBefore(t *testing.T) {
 	checkGolden(t, "zz-syslog-forms", []string{
 		"Dec 31 10:05:00 alpha sshd[1]: one",
-		"2026-11-20T00:03:18.148343+01:00 nas sshd[12]: Accepted publickey for tyler",
+		"2026-11-20T00:03:18.148343+01:00 nas sshd[12]: Accepted publickey for alice",
 		"1 2026-11-20T00:03:18.148343+01:00 nas smartd 1517 - - Device: /dev/sda [SAT], 2 Currently unreadable (pending) sectors",
 		"2026-11-20T00:03:18.148343+01:00 docker-host amazon-ssm-agent[1517]: 2026-11-20 00:03:18.1234 WARN [ssm-agent-worker] Failed to connect to Systems Manager",
 		"123: *Dec 31 10:05:00.123: %LINK-3-UPDOWN: Interface Gi0/1, changed state to down",

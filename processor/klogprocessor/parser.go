@@ -29,10 +29,10 @@ var (
 	klogPattern = regexp.MustCompile(`^([IWEF])(\d{4})\s+(\d{2}:\d{2}:\d{2}\.\d+)\s+(\d+)\s+([^:]+):(\d+)\]\s*(.*)$`)
 
 	// Pattern to extract structured key="value" or key=value pairs
-	klogStructuredPattern = regexp.MustCompile(`(\w+)=(?:"([^"]*)"|(\S+))`)
+	klogStructuredPattern = regexp.MustCompile(`(\w+)=(?:"((?:[^"\\]|\\.)*)"|(\S+))`)
 
 	// Pattern to extract quoted message at start: "Message" followed by key=value
-	klogQuotedMsgPattern = regexp.MustCompile(`^"([^"]+)"\s*(.*)$`)
+	klogQuotedMsgPattern = regexp.MustCompile(`^"((?:[^"\\]|\\.)+)"\s*(.*)$`)
 )
 
 // IsKlog checks if a log line looks like a klog entry.

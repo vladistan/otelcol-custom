@@ -1,0 +1,59 @@
+# Linux edge on a Proxmox host: task log readers with a low CPU cost.
+#
+# Validate: otelcol-edge validate --config test/configs/edge-proxmox-tasks.yaml
+#
+# Keep the receiver of the host role: `filelog/pbs_tasks` on a Proxmox Backup Server,
+# `filelog/pve_tasks` on a Proxmox VE node. Every task writes its own file, so a busy host holds
+# thousands of files and reads almost none of them. The default poll interval of 200 ms lists
+# and opens every file five times a second. The three settings below remove nearly all of that
+# work:
+#
+# - poll_interval: 10s    lists the files once every 10 seconds.
+# - exclude_older_than: 48h    drops files not written for two days from every poll.
+# - polls_to_archive    keeps the saved offset of a dropped file on disk. Without it, a file that
+#   gets a new line after it was dropped is read again from its first line. The value times
+#   poll_interval must be at least exclude_older_than: 48h / 10s = 17280 polls.
+#
+# Keep operators and multiline settings of the role as they are; this file shows only the
+# options that set the cost.
+
+extensions:
+  file_storage:
+    directory: /var/lib/otelcol-edge/storage
+    create_directory: true
+receivers:
+  filelog/pbs_tasks:
+    include: ['/var/log/proxmox-backup/tasks/*/UPID:*']
+    start_at: end
+    storage: file_storage
+    poll_interval: 10s
+    exclude_older_than: 48h
+    polls_to_archive: 17280
+  filelog/pve_tasks:
+    include: ['/var/log/pve/tasks/*/UPID:*']
+    start_at: end
+    storage: file_storage
+    poll_interval: 10s
+    exclude_older_than: 48h
+    polls_to_archive: 17280
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  logshape: {}
+  batch: {}
+exporters:
+  debug:
+    verbosity: basic
+service:
+  extensions: [file_storage]
+  pipelines:
+    logs/pbs:
+      receivers: [filelog/pbs_tasks]
+      processors: [memory_limiter, logshape, batch]
+      exporters: [debug]
+    logs/pve:
+      receivers: [filelog/pve_tasks]
+      processors: [memory_limiter, logshape, batch]
+      exporters: [debug]

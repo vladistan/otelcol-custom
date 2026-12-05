@@ -34,9 +34,11 @@ replaces:
   - github.com/vladistan/otelcol-custom/processor/healthprobesampler => ../../processor/healthprobesampler
   - github.com/vladistan/otelcol-custom/processor/internal/probesample => ../../processor/internal/probesample
   - github.com/vladistan/otelcol-custom/processor/hwmapprocessor => ../../processor/hwmapprocessor
+  - github.com/vladistan/otelcol-custom/processor/identityprocessor => ../../processor/identityprocessor
   - github.com/vladistan/otelcol-custom/shape/body => ../../shape/body
   - github.com/vladistan/otelcol-custom/shape/httpaccess => ../../shape/httpaccess
   - github.com/vladistan/otelcol-custom/shape/k8slift => ../../shape/k8slift
+  - github.com/vladistan/otelcol-custom/shape/lookup => ../../shape/lookup
   - github.com/vladistan/otelcol-custom/shape/multiline => ../../shape/multiline
   - github.com/vladistan/otelcol-custom/shape/principal => ../../shape/principal
   - github.com/vladistan/otelcol-custom/shape/rename => ../../shape/rename
@@ -84,6 +86,8 @@ processors:
   - gomod: github.com/vladistan/otelcol-custom/processor/healthprobesampler v0.0.0
   # hwmap: maps raw SNMP metrics to hw.* names by config rules (docs/hwmap.md)
   - gomod: github.com/vladistan/otelcol-custom/processor/hwmapprocessor v0.0.0
+  # identity: sets service.name and host.name on snmp data from a table keyed by receiver id
+  - gomod: github.com/vladistan/otelcol-custom/processor/identityprocessor v0.0.0
 exporters:
   - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.164.0
   - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.164.0

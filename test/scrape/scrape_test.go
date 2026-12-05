@@ -209,7 +209,7 @@ func TestCloudWatchLogsSource(t *testing.T) {
 	ld := plog.NewLogs()
 	rl := ld.ResourceLogs().AppendEmpty()
 	rl.Resource().Attributes().PutStr("aws.region", "us-east-1")
-	rl.Resource().Attributes().PutStr("cloudwatch.log.group.name", "/aws/lambda/api")
+	rl.Resource().Attributes().PutStr("cloudwatch.log.group.name", "/aws/ecs/api")
 	rl.ScopeLogs().AppendEmpty().LogRecords().AppendEmpty().Body().SetStr("START RequestId: 1")
 	if err := proc.ConsumeLogs(context.Background(), ld); err != nil {
 		t.Fatal(err)
@@ -218,6 +218,29 @@ func TestCloudWatchLogsSource(t *testing.T) {
 	wantStr(t, recs[0].log.Attributes(), "log.source", "aws.cloudwatch")
 	wantStr(t, recs[0].resource, "cloud.provider", "aws")
 	wantStr(t, recs[0].resource, "cloud.region", "us-east-1")
+}
+
+func TestLambdaLogGroupSource(t *testing.T) {
+	sink := new(consumertest.LogsSink)
+	proc := newSourceTag(t, "sourcetag/aws", sink)
+
+	ld := plog.NewLogs()
+	rl := ld.ResourceLogs().AppendEmpty()
+	rl.Resource().Attributes().PutStr("aws.region", "us-east-1")
+	rl.Resource().Attributes().PutStr("cloudwatch.log.group.name", "/aws/lambda/api")
+	rl.ScopeLogs().AppendEmpty().LogRecords().AppendEmpty().Body().SetStr("START RequestId: 1")
+	if err := proc.ConsumeLogs(context.Background(), ld); err != nil {
+		t.Fatal(err)
+	}
+	recs := recordsOf(sink.AllLogs()[0])
+	wantStr(t, recs[0].log.Attributes(), "log.source", "aws.lambda")
+	wantStr(t, recs[0].log.Attributes(), "data_stream.dataset", "aws.lambda")
+	wantStr(t, recs[0].resource, "faas.name", "api")
+	wantStr(t, recs[0].resource, "service.name", "api")
+	wantStr(t, recs[0].resource, "cloud.region", "us-east-1")
+	if recs[0].log.SeverityNumber() != plog.SeverityNumberInfo {
+		t.Fatalf("severity = %v, want INFO", recs[0].log.SeverityNumber())
+	}
 }
 
 func TestAuth0RecordKeepsItsOwnSource(t *testing.T) {

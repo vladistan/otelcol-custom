@@ -1,0 +1,4 @@
+- host: node-a
+  display_name: One
+- host: node-a
+  display_name: Two

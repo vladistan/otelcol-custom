@@ -73,7 +73,7 @@ func TestPollsEveryPrinterEachIntervalWithOnlyGetPrinterAttributes(t *testing.T)
 		for _, op := range ops {
 			assert.Equal(t, uint16(0x000B), op)
 		}
-		assert.Len(t, requested[0], 7)
+		assert.Len(t, requested[0], 9)
 	}
 }
 
@@ -210,4 +210,30 @@ func TestShutdownStopsPolling(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 
 	assert.Equal(t, after, len(sink.AllMetrics()))
+}
+
+// A fake printer answers both attributes and the receiver emits them.
+func TestPollEmitsUpTimeAndStateMessage(t *testing.T) {
+	p := newFakePrinter(t, append(healthyAttrs(),
+		intAttr("printer-up-time", 120),
+		stringsAttr(0x41, "printer-state-message", "Ready"))...)
+	sink := startReceiver(t, fastConfig(Printer{Name: "lab-a", Endpoint: p.endpoint()}), nil)
+
+	require.Eventually(t, func() bool {
+		return len(pointsFor(sink, "lab-a", "printer.ipp.uptime")) >= 1 &&
+			len(pointsFor(sink, "lab-a", "printer.ipp.state_message")) >= 1
+	}, wait, 10*time.Millisecond)
+}
+
+// An empty message gives up time but no message point.
+func TestPollWithEmptyStateMessageEmitsNoMessagePoint(t *testing.T) {
+	p := newFakePrinter(t, append(healthyAttrs(),
+		intAttr("printer-up-time", 120),
+		stringsAttr(0x41, "printer-state-message", ""))...)
+	sink := startReceiver(t, fastConfig(Printer{Name: "lab-a", Endpoint: p.endpoint()}), nil)
+
+	require.Eventually(t, func() bool {
+		return len(pointsFor(sink, "lab-a", "printer.ipp.uptime")) >= 2
+	}, wait, 10*time.Millisecond)
+	assert.Empty(t, pointsFor(sink, "lab-a", "printer.ipp.state_message"))
 }

@@ -1,0 +1,23 @@
+# provenance: real
+# basis: the line shapes of a server log at log level 3, which writes no milliseconds. Every timestamp, process and thread id, address, port, client number, pipe handle and byte count is invented.
+# cspell:ignore Recieved conections
+[ 4100/ 4208] 2026-01-15 10:00:01 + Incoming rfb connection from 192.0.2.10 to port 5901
+[ 4100/ 4208] 2026-01-15 10:00:01 ! Set socket idle timeout, 0 ms
+[ 4100/ 4208] 2026-01-15 10:00:01 ! Client #2 connected
+[ 4100/14320] 2026-01-15 10:00:01 ! write() function stopped because transport has not been initialized yet.
+[ 4100/14320] 2026-01-15 10:00:01 + Set context switch resolution: 1 ms
+[ 4100/14320] 2026-01-15 10:00:01 + Echo extension request handler created
+[ 4100/14320] 2026-01-15 10:05:30 + Connection from 192.0.2.10 has been closed for client #2
+[ 4100/14320] 2026-01-15 10:05:30 + Echo extension request handler deleted
+[15200/15316] 2026-01-15 10:05:30 ! AnonymousPipe::read() failed (m_hRead = 0000000000000010)
+[15200/15316] 2026-01-15 10:05:30 ! The DesktopServerApplication dispatcher has failed with error: The Pipe's write function failed after ReadFile calling(pipe handle is 0000000000000010, total read 1000000, try to read 1) (The pipe has been ended. (109))
+[15200/15316] 2026-01-15 10:05:30 ! An error has been occurred in the desktop server. Application will be closed.
+[15200/15316] 2026-01-15 10:05:30 + The DesktopServerApplication dispatcher has been stopped
+[ 4100/ 4524] 2026-01-15 10:05:30 ! AnonymousPipe::read() failed (m_hRead = FFFFFFFFFFFFFFFF)
+[ 4100/ 4524] 2026-01-15 10:05:30 ! The Pipe's write function failed after ReadFile calling(pipe handle is 0000000000000100, total read 2000, try to read 1) (The pipe has been ended. (109))
+[ 4100/ 4524] 2026-01-15 10:05:30 ! The DesktopServerApplication dispatcher has failed with error: The ReconnectingChannel::read() function failed.
+[ 4100/ 4524] 2026-01-15 10:05:30 ! onAbnormalDesktopTerminate() called
+[ 4100/ 4524] 2026-01-15 10:05:30 ! Forced closing of pipe conections
+[ 4100/ 4524] 2026-01-15 10:05:30 + The DesktopServerApplication dispatcher has been stopped
+[ 4100/14320] 2026-01-15 10:05:30 + Restore context switch resolution
+[ 4100/ 4630] 2026-01-15 10:05:30 + Connection from 192.0.2.10 has been closed for client #2

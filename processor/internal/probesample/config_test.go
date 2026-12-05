@@ -18,7 +18,7 @@ func TestDefault_MatchesDocumentedDefaults(t *testing.T) {
 	cfg := Default()
 
 	wantPaths := []string{"/healthz", "/health", "/api/health", "/probe", "/api/healthz", "/ready", "/readyz", "/livez"}
-	wantAgents := []string{"kube-probe/", "ELB-HealthChecker/", "HealthProbe", "Amazon-Route53-Health-Check-Service"}
+	wantAgents := []string{"kube-probe/", "ELB-HealthChecker/", "GoogleHC/", "HealthProbe", "Amazon-Route53-Health-Check-Service"}
 	if len(cfg.Paths) != len(wantPaths) || len(cfg.Agents) != len(wantAgents) {
 		t.Fatalf("default lists = %v / %v", cfg.Paths, cfg.Agents)
 	}

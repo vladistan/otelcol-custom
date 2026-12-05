@@ -1,0 +1,1274 @@
+{
+  "cases": [
+    {
+      "at": -17970,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-web",
+            "namespace": "ns-1",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "web-6d5f7c9b8"
+              }
+            ],
+            "uid": "u1"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.60",
+            "podIPs": [
+              {
+                "ip": "192.0.2.60"
+              }
+            ],
+            "startTime": "{{t:-18000}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "pod-web",
+        "k8s.namespace": "ns-1",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u1",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.60",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.60\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "web-6d5f7c9b8",
+        "k8s.pod.start_time": "{{t:-18000}}"
+      },
+      "name": "web-added--17970",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-1",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "pod-web"
+      }
+    },
+    {
+      "at": -14400,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-web",
+            "namespace": "ns-1",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "web-6d5f7c9b8"
+              }
+            ],
+            "uid": "u1"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.60",
+            "podIPs": [
+              {
+                "ip": "192.0.2.60"
+              }
+            ],
+            "startTime": "{{t:-18000}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "pod-web",
+        "k8s.namespace": "ns-1",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u1",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.60",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.60\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "web-6d5f7c9b8",
+        "k8s.pod.start_time": "{{t:-18000}}"
+      },
+      "name": "web-modified--14400",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-1",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "pod-web"
+      }
+    },
+    {
+      "at": -120,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-web",
+            "namespace": "ns-1",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "web-6d5f7c9b8"
+              }
+            ],
+            "uid": "u1"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.60",
+            "podIPs": [
+              {
+                "ip": "192.0.2.60"
+              }
+            ],
+            "startTime": "{{t:-18000}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "pod-web",
+        "k8s.namespace": "ns-1",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u1",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.60",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.60\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "web-6d5f7c9b8",
+        "k8s.pod.start_time": "{{t:-18000}}"
+      },
+      "name": "web-modified--120",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-1",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "pod-web"
+      }
+    },
+    {
+      "at": -21570,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-del",
+            "namespace": "ns-2",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "api-7c9d8f6b5"
+              }
+            ],
+            "uid": "u2"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.61",
+            "podIPs": [
+              {
+                "ip": "192.0.2.61"
+              }
+            ],
+            "startTime": "{{t:-21600}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "pod-del",
+        "k8s.namespace": "ns-2",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u2",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.61",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.61\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "api-7c9d8f6b5",
+        "k8s.pod.start_time": "{{t:-21600}}"
+      },
+      "name": "del-added--21570",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-2",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "pod-del"
+      }
+    },
+    {
+      "at": -10800,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-del",
+            "namespace": "ns-2",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "api-7c9d8f6b5"
+              }
+            ],
+            "uid": "u2"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.61",
+            "podIPs": [
+              {
+                "ip": "192.0.2.61"
+              }
+            ],
+            "startTime": "{{t:-21600}}"
+          }
+        },
+        "type": "DELETED"
+      },
+      "existing": {
+        "k8s.name": "pod-del",
+        "k8s.namespace": "ns-2",
+        "k8s.object.action": "DELETED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u2",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.61",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.61\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "api-7c9d8f6b5",
+        "k8s.pod.start_time": "{{t:-21600}}"
+      },
+      "name": "del-deleted--10800",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-2",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "pod-del"
+      }
+    },
+    {
+      "at": -10675,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-new",
+            "namespace": "ns-2",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "api-5b6c7d8f9"
+              }
+            ],
+            "uid": "u3"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.61",
+            "podIPs": [
+              {
+                "ip": "192.0.2.61"
+              }
+            ],
+            "startTime": "{{t:-10680}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "pod-new",
+        "k8s.namespace": "ns-2",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u3",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.61",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.61\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "api-5b6c7d8f9",
+        "k8s.pod.start_time": "{{t:-10680}}"
+      },
+      "name": "new-added--10675",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-2",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "pod-new"
+      }
+    },
+    {
+      "at": -60,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-new",
+            "namespace": "ns-2",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "name": "api-5b6c7d8f9"
+              }
+            ],
+            "uid": "u3"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.61",
+            "podIPs": [
+              {
+                "ip": "192.0.2.61"
+              }
+            ],
+            "startTime": "{{t:-10680}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "pod-new",
+        "k8s.namespace": "ns-2",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u3",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.61",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.61\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "ReplicaSet",
+        "k8s.pod.owner.name": "api-5b6c7d8f9",
+        "k8s.pod.start_time": "{{t:-10680}}"
+      },
+      "name": "new-modified--60",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-2",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "pod-new"
+      }
+    },
+    {
+      "at": -7190,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-job",
+            "namespace": "ns-3",
+            "ownerReferences": [
+              {
+                "kind": "Job",
+                "name": "batch-1700000"
+              }
+            ],
+            "uid": "u4"
+          },
+          "spec": {
+            "nodeName": "node-3"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.62",
+            "podIPs": [
+              {
+                "ip": "192.0.2.62"
+              }
+            ],
+            "startTime": "{{t:-7200}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "pod-job",
+        "k8s.namespace": "ns-3",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u4",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.62",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.62\"}]",
+        "k8s.pod.node": "node-3",
+        "k8s.pod.owner.kind": "Job",
+        "k8s.pod.owner.name": "batch-1700000",
+        "k8s.pod.start_time": "{{t:-7200}}"
+      },
+      "name": "job-added--7190",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-3",
+        "k8s.node.name": "node-3",
+        "k8s.pod.name": "pod-job"
+      }
+    },
+    {
+      "at": -3600,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-job",
+            "namespace": "ns-3",
+            "ownerReferences": [
+              {
+                "kind": "Job",
+                "name": "batch-1700000"
+              }
+            ],
+            "uid": "u4"
+          },
+          "spec": {
+            "nodeName": "node-3"
+          },
+          "status": {
+            "phase": "Succeeded",
+            "podIP": "192.0.2.62",
+            "podIPs": [
+              {
+                "ip": "192.0.2.62"
+              }
+            ],
+            "startTime": "{{t:-7200}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "pod-job",
+        "k8s.namespace": "ns-3",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Succeeded",
+        "k8s.pod.uid": "u4",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.62",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.62\"}]",
+        "k8s.pod.node": "node-3",
+        "k8s.pod.owner.kind": "Job",
+        "k8s.pod.owner.name": "batch-1700000",
+        "k8s.pod.start_time": "{{t:-7200}}"
+      },
+      "name": "job-modified--3600",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-3",
+        "k8s.node.name": "node-3",
+        "k8s.pod.name": "pod-job"
+      }
+    },
+    {
+      "at": -3000,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-job",
+            "namespace": "ns-3",
+            "ownerReferences": [
+              {
+                "kind": "Job",
+                "name": "batch-1700000"
+              }
+            ],
+            "uid": "u4"
+          },
+          "spec": {
+            "nodeName": "node-3"
+          },
+          "status": {
+            "phase": "Succeeded",
+            "podIP": "192.0.2.62",
+            "podIPs": [
+              {
+                "ip": "192.0.2.62"
+              }
+            ],
+            "startTime": "{{t:-7200}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "pod-job",
+        "k8s.namespace": "ns-3",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Succeeded",
+        "k8s.pod.uid": "u4",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.62",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.62\"}]",
+        "k8s.pod.node": "node-3",
+        "k8s.pod.owner.kind": "Job",
+        "k8s.pod.owner.name": "batch-1700000",
+        "k8s.pod.start_time": "{{t:-7200}}"
+      },
+      "name": "job-modified--3000",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-3",
+        "k8s.node.name": "node-3",
+        "k8s.pod.name": "pod-job"
+      }
+    },
+    {
+      "at": -3590,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-dual",
+            "namespace": "ns-4",
+            "ownerReferences": [
+              {
+                "kind": "StatefulSet",
+                "name": "db"
+              }
+            ],
+            "uid": "u5"
+          },
+          "spec": {
+            "nodeName": "node-4"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.63",
+            "podIPs": [
+              {
+                "ip": "192.0.2.63"
+              },
+              {
+                "ip": "2001:db8::63"
+              }
+            ],
+            "startTime": "{{t:-3600}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "pod-dual",
+        "k8s.namespace": "ns-4",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u5",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.63",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.63\"},{\"ip\":\"2001:db8::63\"}]",
+        "k8s.pod.node": "node-4",
+        "k8s.pod.owner.kind": "StatefulSet",
+        "k8s.pod.owner.name": "db",
+        "k8s.pod.start_time": "{{t:-3600}}"
+      },
+      "name": "dual-added--3590",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-4",
+        "k8s.node.name": "node-4",
+        "k8s.pod.name": "pod-dual"
+      }
+    },
+    {
+      "at": -60,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-dual",
+            "namespace": "ns-4",
+            "ownerReferences": [
+              {
+                "kind": "StatefulSet",
+                "name": "db"
+              }
+            ],
+            "uid": "u5"
+          },
+          "spec": {
+            "nodeName": "node-4"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.63",
+            "podIPs": [
+              {
+                "ip": "192.0.2.63"
+              },
+              {
+                "ip": "2001:db8::63"
+              }
+            ],
+            "startTime": "{{t:-3600}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "pod-dual",
+        "k8s.namespace": "ns-4",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u5",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.63",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.63\"},{\"ip\":\"2001:db8::63\"}]",
+        "k8s.pod.node": "node-4",
+        "k8s.pod.owner.kind": "StatefulSet",
+        "k8s.pod.owner.name": "db",
+        "k8s.pod.start_time": "{{t:-3600}}"
+      },
+      "name": "dual-modified--60",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-4",
+        "k8s.node.name": "node-4",
+        "k8s.pod.name": "pod-dual"
+      }
+    },
+    {
+      "at": -300,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "pod-pending",
+            "namespace": "ns-4",
+            "uid": "u6"
+          },
+          "status": {
+            "phase": "Pending"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "pod-pending",
+        "k8s.namespace": "ns-4",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Pending",
+        "k8s.pod.uid": "u6",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {},
+      "name": "pending-added--300",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "ns-4",
+        "k8s.pod.name": "pod-pending"
+      }
+    },
+    {
+      "at": -14390,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-x",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-x"
+              }
+            ],
+            "uid": "u7"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.64",
+            "podIPs": [
+              {
+                "ip": "192.0.2.64"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "ds-x",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u7",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.64",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.64\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-x",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsx-added--14390",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "ds-x"
+      }
+    },
+    {
+      "at": -7200,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-x",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-x"
+              }
+            ],
+            "uid": "u7"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.64",
+            "podIPs": [
+              {
+                "ip": "192.0.2.64"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "DELETED"
+      },
+      "existing": {
+        "k8s.name": "ds-x",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "DELETED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u7",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.64",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.64\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-x",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsx-deleted--7200",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "ds-x"
+      }
+    },
+    {
+      "at": -14380,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-y",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-y"
+              }
+            ],
+            "uid": "u8"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.64",
+            "podIPs": [
+              {
+                "ip": "192.0.2.64"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "ds-y",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u8",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.64",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.64\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-y",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsy-added--14380",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "ds-y"
+      }
+    },
+    {
+      "at": -7200,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-y",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-y"
+              }
+            ],
+            "uid": "u8"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.64",
+            "podIPs": [
+              {
+                "ip": "192.0.2.64"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "DELETED"
+      },
+      "existing": {
+        "k8s.name": "ds-y",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "DELETED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u8",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.64",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.64\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-y",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsy-deleted--7200",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "ds-y"
+      }
+    },
+    {
+      "at": -14370,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-z",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-z"
+              }
+            ],
+            "uid": "u9"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.64",
+            "podIPs": [
+              {
+                "ip": "192.0.2.64"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "ds-z",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u9",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.64",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.64\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-z",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsz-added--14370",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "ds-z"
+      }
+    },
+    {
+      "at": -60,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-z",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-z"
+              }
+            ],
+            "uid": "u9"
+          },
+          "spec": {
+            "nodeName": "node-1"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.64",
+            "podIPs": [
+              {
+                "ip": "192.0.2.64"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "MODIFIED"
+      },
+      "existing": {
+        "k8s.name": "ds-z",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "MODIFIED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u9",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.64",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.64\"}]",
+        "k8s.pod.node": "node-1",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-z",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsz-modified--60",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-1",
+        "k8s.pod.name": "ds-z"
+      }
+    },
+    {
+      "at": -14390,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-p",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-p"
+              }
+            ],
+            "uid": "u10"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.65",
+            "podIPs": [
+              {
+                "ip": "192.0.2.65"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "ds-p",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u10",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.65",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.65\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-p",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsp-added--14390",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "ds-p"
+      }
+    },
+    {
+      "at": -7200,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-p",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-p"
+              }
+            ],
+            "uid": "u10"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.65",
+            "podIPs": [
+              {
+                "ip": "192.0.2.65"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "DELETED"
+      },
+      "existing": {
+        "k8s.name": "ds-p",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "DELETED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u10",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.65",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.65\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-p",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsp-deleted--7200",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "ds-p"
+      }
+    },
+    {
+      "at": -14380,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-q",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-q"
+              }
+            ],
+            "uid": "u11"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.65",
+            "podIPs": [
+              {
+                "ip": "192.0.2.65"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "ADDED"
+      },
+      "existing": {
+        "k8s.name": "ds-q",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "ADDED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u11",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.65",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.65\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-q",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsq-added--14380",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "ds-q"
+      }
+    },
+    {
+      "at": -7200,
+      "event": {
+        "object": {
+          "metadata": {
+            "name": "ds-q",
+            "namespace": "kube-system",
+            "ownerReferences": [
+              {
+                "kind": "DaemonSet",
+                "name": "ds-q"
+              }
+            ],
+            "uid": "u11"
+          },
+          "spec": {
+            "nodeName": "node-2"
+          },
+          "status": {
+            "phase": "Running",
+            "podIP": "192.0.2.65",
+            "podIPs": [
+              {
+                "ip": "192.0.2.65"
+              }
+            ],
+            "startTime": "{{t:-14400}}"
+          }
+        },
+        "type": "DELETED"
+      },
+      "existing": {
+        "k8s.name": "ds-q",
+        "k8s.namespace": "kube-system",
+        "k8s.object.action": "DELETED",
+        "k8s.pod.phase": "Running",
+        "k8s.pod.uid": "u11",
+        "k8s.resource.name": "pods"
+      },
+      "expect": {
+        "k8s.pod.ip": "192.0.2.65",
+        "k8s.pod.ips": "[{\"ip\":\"192.0.2.65\"}]",
+        "k8s.pod.node": "node-2",
+        "k8s.pod.owner.kind": "DaemonSet",
+        "k8s.pod.owner.name": "ds-q",
+        "k8s.pod.start_time": "{{t:-14400}}"
+      },
+      "name": "dsq-deleted--7200",
+      "resource": {
+        "cloud.provider": "aws",
+        "k8s.cluster.name": "cluster-a",
+        "k8s.namespace.name": "kube-system",
+        "k8s.node.name": "node-2",
+        "k8s.pod.name": "ds-q"
+      }
+    }
+  ]
+}

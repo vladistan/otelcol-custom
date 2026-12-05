@@ -1,0 +1,11 @@
+display_name: TCP State Receiver
+type: tcpstate
+scope_name: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver
+description: |
+  Counts the TCP sockets of the host by state and reports the size, the use
+  and the free part of the ephemeral port range. Linux reads /proc/net/tcp
+  and tcp6; macOS reads the kernel socket list through sysctl.
+status:
+  class: receiver
+  stability:
+    development: [metrics]

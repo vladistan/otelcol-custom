@@ -20,6 +20,8 @@ type Config struct {
 	Timeout time.Duration `mapstructure:"timeout"`
 	// Printers is the static list of printers.
 	Printers []Printer `mapstructure:"printers"`
+	// Identity sets service.name and host.name on every resource sent; both are unset by default.
+	Identity `mapstructure:",squash"`
 }
 
 // Printer is one entry of the printer list.

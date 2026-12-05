@@ -56,14 +56,14 @@ grep -v "filelogreceiver" "$FREEBSD" >"$SCRATCH/missing.yaml"
 expect_exit_code "a component missing from the FreeBSD manifest fails" 1 "$CHECK" "$SCRATCH/missing.yaml" "$STATIC"
 expect_output "the removed filelog is named" "unexpected removal: .*filelogreceiver"
 
-for name in journaldreceiver dockerstatsreceiver k8sattributesprocessor psireceiver ethtoolreceiver pvereceiver snmpreceiver netflowreceiver receivercreator mongodbreceiver mysqlreceiver nginxreceiver postgresqlreceiver rabbitmqreceiver redisreceiver iscsireceiver smartreceiver idracreceiver megaraidreceiver inventoryreceiver ksmreceiver; do
+for name in journaldreceiver journaldprocessor dockerstatsreceiver k8sattributesprocessor psireceiver ethtoolreceiver pvereceiver snmpreceiver netflowreceiver receivercreator mongodbreceiver mysqlreceiver nginxreceiver postgresqlreceiver rabbitmqreceiver redisreceiver iscsireceiver idracreceiver megaraidreceiver inventoryreceiver ksmreceiver tcpstatereceiver; do
 	cp "$FREEBSD" "$SCRATCH/with-$name.yaml"
 	case "$name" in
 	*processor) section=processors ;;
 	*) section=receivers ;;
 	esac
 	case "$name" in
-	pvereceiver | psireceiver | ethtoolreceiver | iscsireceiver | smartreceiver | idracreceiver | megaraidreceiver | inventoryreceiver | ksmreceiver)
+	journaldprocessor | pvereceiver | psireceiver | ethtoolreceiver | iscsireceiver | idracreceiver | megaraidreceiver | inventoryreceiver | ksmreceiver | tcpstatereceiver)
 		module="github.com/vladistan/otelcol-custom/${section%s}/$name v0.0.0"
 		;;
 	*)
@@ -80,15 +80,46 @@ for name in journaldreceiver dockerstatsreceiver k8sattributesprocessor psirecei
 	expect_output "the lost removal of $name is named" "expected removal is missing: .*$name"
 done
 
-# hwschema is the library idrac builds on: its replace line leaves with idrac.
-grep -v "receiver/hwschema" "$STATIC" >"$SCRATCH/static-no-hwschema.yaml"
-expect_exit_code "hwschema no longer removed from static fails" 1 "$CHECK" "$FREEBSD" "$SCRATCH/static-no-hwschema.yaml"
-expect_output "the missing hwschema removal is named" "expected removal is missing: .*hwschema"
+# smart runs on FreeBSD, with the two libraries it builds on.
+for line in "receiver/smartreceiver v0.0.0" "receiver/smartreceiver =>" "receiver/smartdecode =>" "receiver/hwschema =>"; do
+	grep -v "$line" "$FREEBSD" >"$SCRATCH/no-smart.yaml"
+	expect_exit_code "a FreeBSD manifest without '$line' fails" 1 "$CHECK" "$SCRATCH/no-smart.yaml" "$STATIC"
+	expect_output "the missing '$line' is named" "unexpected removal: .*${line%% *}"
+done
 
 # The patched netflow receiver is a local copy: its replace line leaves with the receiver.
 grep -v "netflowreceiver =>" "$STATIC" >"$SCRATCH/static-no-netflow-replace.yaml"
 expect_exit_code "the netflow replace no longer removed from static fails" 1 "$CHECK" "$FREEBSD" "$SCRATCH/static-no-netflow-replace.yaml"
 expect_output "the missing netflow replace removal is named" "expected removal is missing: replace:.*netflowreceiver"
+
+cp "$FREEBSD" "$SCRATCH/with-macmem.yaml"
+printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver v0.0.0" >>"$SCRATCH/with-macmem.yaml"
+expect_exit_code "the macOS-only macmempressurereceiver on the FreeBSD edge fails" 1 "$CHECK" "$SCRATCH/with-macmem.yaml" "$STATIC"
+expect_output "macmempressurereceiver is named as an unexpected addition" "unexpected addition: .*macmempressurereceiver"
+
+if grep -q "tcpstatereceiver is intentionally absent" "$CHECK"; then
+	echo "PASS: the FreeBSD guard states that tcpstatereceiver is intentionally absent"
+else
+	echo "FAIL: the FreeBSD guard does not state that tcpstatereceiver is intentionally absent"
+	failures=$((failures + 1))
+fi
+
+if grep -q "macoslogstreamreceiver is intentionally absent" "$CHECK"; then
+	echo "PASS: the FreeBSD guard states that macoslogstreamreceiver is intentionally absent"
+else
+	echo "FAIL: the FreeBSD guard does not state that macoslogstreamreceiver is intentionally absent"
+	failures=$((failures + 1))
+fi
+
+cp "$FREEBSD" "$SCRATCH/with-logstream.yaml"
+printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver v0.0.0" >>"$SCRATCH/with-logstream.yaml"
+expect_exit_code "the macOS-only macoslogstreamreceiver on the FreeBSD edge fails" 1 "$CHECK" "$SCRATCH/with-logstream.yaml" "$STATIC"
+expect_output "macoslogstreamreceiver is named as an unexpected addition" "unexpected addition: .*macoslogstreamreceiver"
+
+cp "$FREEBSD" "$SCRATCH/with-macthermal.yaml"
+printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macthermalreceiver v0.0.0" >>"$SCRATCH/with-macthermal.yaml"
+expect_exit_code "the macOS-only macthermalreceiver on the FreeBSD edge fails" 1 "$CHECK" "$SCRATCH/with-macthermal.yaml" "$STATIC"
+expect_output "macthermalreceiver is named as an unexpected addition" "unexpected addition: .*macthermalreceiver"
 
 grep -v "hwmonreceiver" "$FREEBSD" >"$SCRATCH/no-hwmon.yaml"
 expect_exit_code "a FreeBSD manifest without hwmon fails" 1 "$CHECK" "$SCRATCH/no-hwmon.yaml" "$STATIC"

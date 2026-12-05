@@ -1,0 +1,25 @@
+loader-empty	cluster-g	ns-g	pod-g	deploy-g	svc-g	node-9			end
+loader-given	cluster-g	ns-g	given-pod	deploy-g	svc-g	node-9			end
+plain-empty-string	cluster-a	ns-1		deploy-a	svc-a	node-1			end
+s1-after-b									end
+s1-at-boundary	cluster-a	ns-1	pod-b	deploy-b	svc-b	node-1			end
+s1-before-all									end
+s1-before-boundary	cluster-a	ns-1	pod-a	deploy-a	svc-a	node-1			end
+s1-in-a	cluster-a	ns-1	pod-a	deploy-a	svc-a	node-1			end
+s1-in-b	cluster-a	ns-1	pod-b	deploy-b	svc-b	node-1			end
+s2-before-start									end
+s2-open-13h	cluster-a	ns-2	pod-c	deploy-c	svc-c	node-2			end
+s2-recent	cluster-a	ns-2	pod-c	deploy-c	svc-c	node-2			end
+s3-old-range									end
+s4-aws-same-address	cluster-a	ns-1	pod-a	deploy-a	svc-a	node-1			end
+s4-gcp-after									end
+s4-gcp-same-address	cluster-g	ns-g	pod-g	deploy-g	svc-g	node-9			end
+s5-gap									end
+s5-node-1	cluster-a					node-1			end
+s5-node-2	cluster-a					node-2			end
+s6-aws-same-address									end
+s6-onprem	cluster-o	ns-o	pod-o	deploy-o	svc-o	node-5			end
+s7-host-v4						host-1			end
+s7-host-v6						host-1			end
+s7-link-local									end
+s8-both-sides	cluster-a	ns-1	pod-a	deploy-a	svc-a	node-1	pod-c	node-2	end

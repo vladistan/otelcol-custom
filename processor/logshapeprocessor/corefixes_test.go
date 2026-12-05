@@ -42,15 +42,15 @@ func gcplbBody(t *testing.T, over map[string]any) string {
 	return lr.Body().Str()
 }
 
-func TestGCPLB_DurationFromEachOfTheThreeNames_GivesTheSameBody(t *testing.T) {
-	want := gcplbBody(t, nil)
-	if !strings.HasSuffix(want, " 40s") {
-		t.Fatalf("the baseline body has no duration: %q", want)
-	}
+func TestGCPLB_DurationAttributes_NeverReachTheBody(t *testing.T) {
+	want := "GET grafana.admin.example.invalid/api/live/ws 101"
 
 	for name, over := range map[string]map[string]any{
-		"http.server.duration": {"http.request.server.duration": nil, "http.server.duration": 40.0},
-		"server.duration":      {"http.request.server.duration": nil, "server.duration": 40.0},
+		"http.request.server.duration": nil,
+		"http.server.duration":         {"http.request.server.duration": nil, "http.server.duration": 40.0},
+		"server.duration":              {"http.request.server.duration": nil, "server.duration": 40.0},
+		"not a number":                 {"http.request.server.duration": "slow"},
+		"no duration":                  {"http.request.server.duration": nil},
 	} {
 		if got := gcplbBody(t, over); got != want {
 			t.Errorf("%s: body = %q, want %q", name, got, want)
@@ -58,44 +58,10 @@ func TestGCPLB_DurationFromEachOfTheThreeNames_GivesTheSameBody(t *testing.T) {
 	}
 }
 
-func TestGCPLB_TwoDurationNames_TheFirstInOrderWins(t *testing.T) {
-	want := gcplbBody(t, nil)
-
-	got := gcplbBody(t, map[string]any{"http.server.duration": 5.0, "server.duration": 9.0})
-	second := gcplbBody(t, map[string]any{"http.request.server.duration": nil, "http.server.duration": 40.0, "server.duration": 9.0})
-
-	if got != want {
-		t.Errorf("body = %q, want %q", got, want)
-	}
-	if second != want {
-		t.Errorf("body with the last two names = %q, want %q", second, want)
-	}
-}
-
-func TestGCPLB_NoDurationName_BodyHasNoDuration(t *testing.T) {
-	with := gcplbBody(t, nil)
-
-	got := gcplbBody(t, map[string]any{"http.request.server.duration": nil})
-
-	if !strings.HasPrefix(with, got+" ") {
-		t.Fatalf("body = %q, want %q without its duration", got, with)
-	}
-}
-
-func TestGCPLB_FirstNameSetIsNotANumber_BodyHasNoDuration(t *testing.T) {
-	with := gcplbBody(t, nil)
-
-	got := gcplbBody(t, map[string]any{"http.request.server.duration": "slow", "http.server.duration": 5.0})
-
-	if !strings.HasPrefix(with, got+" ") {
-		t.Fatalf("body = %q, want %q without its duration", got, with)
-	}
-}
-
 func TestLogrus_ZapServiceKey_GivesServiceNameAndNoLogrusField(t *testing.T) {
-	lr, res := runW4(t, input{body: `{"level":"info","ts":1795129202.123,"caller":"main.go:10","msg":"started","service":"host-sync-bot","version":"1.2"}`})
+	lr, res := runW4(t, input{body: `{"level":"info","ts":1795129202.123,"caller":"main.go:10","msg":"started","service":"dns-sync","version":"1.2"}`})
 
-	if got := attrStr(t, res.Attributes(), "service.name"); got != "host-sync-bot" {
+	if got := attrStr(t, res.Attributes(), "service.name"); got != "dns-sync" {
 		t.Fatalf("service.name = %q", got)
 	}
 	absent(t, lr.Attributes(), "vstan.logrus.service")

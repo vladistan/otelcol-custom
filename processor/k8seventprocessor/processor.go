@@ -125,7 +125,7 @@ func (p *k8sEventProcessor) processLogRecord(lr plog.LogRecord) {
 	if kind == "Event" {
 		p.processEventObject(lr, object)
 	} else {
-		p.processPodObject(lr, object)
+		p.processPodObject(lr, object, watchType(wrapper, hasWrapper))
 	}
 	if p.config.OTTLParity {
 		parity.apply(lr)
@@ -244,8 +244,15 @@ func (p *k8sEventProcessor) processEventObject(lr plog.LogRecord, object pcommon
 	}
 }
 
-func (p *k8sEventProcessor) processPodObject(lr plog.LogRecord, object pcommon.Map) {
+func (p *k8sEventProcessor) processPodObject(lr plog.LogRecord, object pcommon.Map, watchType string) {
 	attrs := lr.Attributes()
+
+	if v, ok := attrs.Get("log.type"); !ok || v.AsString() == "" {
+		attrs.PutStr("log.type", "k8s.pod.spec")
+	}
+	if watchType != "" {
+		attrs.PutStr("k8s.event.type", watchType)
+	}
 
 	var podName, podNamespace, nodeName, phase string
 	var totalRestarts int64
@@ -273,6 +280,9 @@ func (p *k8sEventProcessor) processPodObject(lr plog.LogRecord, object pcommon.M
 		nodeName = getNestedString(spec, "nodeName")
 		if nodeName != "" {
 			attrs.PutStr("k8s.node.name", nodeName)
+		}
+		if image := firstContainerImage(spec); image != "" {
+			attrs.PutStr("k8s.container.image.primary", image)
 		}
 	}
 
@@ -333,7 +343,7 @@ func (p *k8sEventProcessor) processPodObject(lr plog.LogRecord, object pcommon.M
 	}
 
 	// Build human-readable message for Pod
-	// Example: "Pod opentelemetry/otel-main-0: Running (1/1 ready, 0 restarts) on node-4"
+	// Example: "Pod opentelemetry/otel-hub-0: Running (1/1 ready, 0 restarts) on node-4"
 	if p.config.RewriteMessages && podName != "" {
 		var message string
 		if podNamespace != "" {
@@ -360,6 +370,27 @@ func (p *k8sEventProcessor) processPodObject(lr plog.LogRecord, object pcommon.M
 
 		lr.Body().SetStr(message)
 	}
+}
+
+// watchType returns the watch event type (ADDED, MODIFIED, DELETED) held by the wrapper map, or "".
+func watchType(wrapper pcommon.Map, hasWrapper bool) string {
+	if !hasWrapper {
+		return ""
+	}
+	return getNestedString(wrapper, "type")
+}
+
+// firstContainerImage returns the image of the first entry of spec.containers; init containers are not read.
+func firstContainerImage(spec pcommon.Map) string {
+	containers, ok := spec.Get("containers")
+	if !ok || containers.Type() != pcommon.ValueTypeSlice || containers.Slice().Len() == 0 {
+		return ""
+	}
+	first := containers.Slice().At(0)
+	if first.Type() != pcommon.ValueTypeMap {
+		return ""
+	}
+	return getNestedString(first.Map(), "image")
 }
 
 func getNestedString(m pcommon.Map, key string) string {

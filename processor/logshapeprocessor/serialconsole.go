@@ -10,7 +10,9 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
 
+	"github.com/vladistan/otelcol-custom/processor/logshapeprocessor/internal/klog"
 	"github.com/vladistan/otelcol-custom/shape/severity"
 	"github.com/vladistan/otelcol-custom/shape/strip"
 )
@@ -23,15 +25,14 @@ var (
 	jobMark    = regexp.MustCompile(`^\[\s*\*+\s*\].*running`)
 )
 
-// serialConsoleBranch shapes GCE serial console records: the escaped text is unescaped and stripped
-// of ANSI, the host comes from the instance label, and the systemd status marker gives the severity.
-// A record that is only a line break keeps an empty body for a later drop. A node line with a
-// tag[pid] part also gets service.name, process.pid, the level= severity and the msg= body. Escaped
-// quotes of such a line are undone when the record carries the is-text-escaped label, and a klog
-// header gives the severity when no level= is there. A map body with no text key is not claimed.
-type serialConsoleBranch struct{}
+// serialConsoleBranch shapes GCE serial console records: unescaped text without ANSI,
+// host from the instance label, service and severity from the tag[pid] part or the
+// shape of the line. docs/log-shaping.md lists the rules.
+type serialConsoleBranch struct{ klog *klogBranch }
 
-func newSerialConsoleBranch() *serialConsoleBranch { return &serialConsoleBranch{} }
+func newSerialConsoleBranch(cfg KlogConfig) *serialConsoleBranch {
+	return &serialConsoleBranch{klog: newKlogBranch(cfg)}
+}
 
 func (*serialConsoleBranch) name() string { return "serialconsole" }
 
@@ -77,6 +78,10 @@ func taggedBody(text string) string {
 	body := text
 	if m := msgKey.FindStringSubmatch(text); m != nil {
 		body = strings.ReplaceAll(m[1]+m[2], `\"`, `"`)
+		// A wrapped line has no closing quote: keep all that follows msg=".
+		if strings.HasPrefix(m[2], `"`) {
+			body = text[msgKey.FindStringSubmatchIndex(text)[4]+1:]
+		}
 	}
 	return shaEntries.ReplaceAllStringFunc(body, func(run string) string {
 		return fmt.Sprintf("[%d sha256 labels]", len(shaOne.FindAllString(run, -1)))
@@ -132,29 +137,167 @@ func markerLevel(text string) severity.Level {
 	return severity.Level{}
 }
 
-func (*serialConsoleBranch) parse(r *rec) error {
+// shapeKlog hands the text of a tagged line to the klog branch when it starts with a klog header with a
+// valid date. The tag keeps the service and the pid; the raw console text stays in log.record.original.
+func (b *serialConsoleBranch) shapeKlog(r *rec, t serialTagged) bool {
+	if !klogHeader.MatchString(t.text) {
+		return false
+	}
+	info := klog.ParseKlog(t.text)
+	if info == nil {
+		return false
+	}
+	if _, err := b.klog.timestamp(r.lr, info.MonthDay, info.Clock); err != nil {
+		return false
+	}
+	if textEscaped(r.lr.Attributes()) {
+		info.Message = dropEscapes(info.Message)
+		for i := range info.Pairs {
+			info.Pairs[i].Value = dropEscapes(info.Pairs[i].Value)
+		}
+	}
+	raw := r.body
+	num, word := r.lr.SeverityNumber(), r.lr.SeverityText()
+	r.body, r.memo = t.text, info
+	err := b.klog.parse(r)
+	r.body, r.memo = raw, nil
+	if err != nil {
+		return false
+	}
+	if num != plog.SeverityNumberUnspecified || word != "" {
+		r.lr.SetSeverityNumber(num)
+		r.lr.SetSeverityText(word)
+	}
+	a := r.lr.Attributes()
+	a.PutInt("process.pid", t.pid)
+	a.PutStr(originalKey, raw)
+	if host := attrText(a, serialHostLabel); host != "" {
+		r.res.Attributes().PutStr("host.name", host)
+	}
+	return true
+}
+
+func (b *serialConsoleBranch) parse(r *rec) error {
 	text := strip.SerialConsole(r.body)
 	level := markerLevel(text)
 	body := text
 	a := r.lr.Attributes()
 	if t, ok := splitTagged(text); ok {
-		r.res.Attributes().PutStr(serviceKey, t.service)
+		if strings.HasPrefix(t.text, serialportLogMark) {
+			setService(r.res, serialportLogService)
+		}
+		setService(r.res, t.service)
 		a.PutInt("process.pid", t.pid)
 		if textEscaped(a) {
 			t.text = unescapeQuotes(t.text)
+		}
+		if b.shapeKlog(r, t) {
+			return nil
 		}
 		body = taggedBody(t.text)
 		if m := levelKey.FindStringSubmatch(t.text); m != nil {
 			level = wordLevel(m[1])
 		} else if m := klogHeader.FindStringSubmatch(t.text); m != nil {
 			level = wordLevel(klogWord[m[1]])
+		} else if m := dateLevel.FindStringSubmatch(t.text); m != nil {
+			level = wordLevel(m[1])
+		} else if strings.HasPrefix(t.text, serialportLogMark) {
+			level = wordLevel("info")
+		} else if level == (severity.Level{}) && containerd.MatchString(t.text) {
+			level = wordLevel("info")
 		}
+	} else {
+		level = shapeUntagged(r, text, level)
+	}
+	if textEscaped(a) {
+		body = dropEscapes(body)
 	}
 	a.PutStr("log.record.original", r.body)
 	if host := attrText(a, serialHostLabel); host != "" {
 		r.res.Attributes().PutStr("host.name", host)
 	}
-	applyLevel(r.lr, level)
+	if r.lr.SeverityNumber() == plog.SeverityNumberUnspecified && r.lr.SeverityText() == "" {
+		applyLevel(r.lr, level)
+	}
 	r.lr.Body().SetStr(body)
 	return nil
+}
+
+const (
+	serialportLogMark    = "[cloud.kubernetes.monitoring.proto.SerialportLog]"
+	serialportLogService = "serialportlog"
+)
+
+var (
+	dateLevel   = regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\S*\s+(DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL|FATAL)\b`)
+	escapedMark = regexp.MustCompile(`\\+(["'])`)
+	kernelLine  = regexp.MustCompile(`^\[\s*\d+\.\d+\]\s+(?:([\w./@-]+)\[(\d+)\]:)?`)
+	dependMark  = regexp.MustCompile(`^\[\s*DEPEND\s*\]`)
+	systemdLine = regexp.MustCompile(`^(?:\[\s*(?:OK|FAILED|DEPEND|\*+)\s*\]|(?:Starting|Stopping|Mounting|Unmounting|Started|Stopped|Mounted|Unmounted|Reached|Finished) )`)
+	containerd  = regexp.MustCompile(`XXX_(?:unrecognized|sizecache|NoUnkeyedLiteral)|io\.containerd|containerd\.io|module=containerd|TaskIO\{|sha256:[0-9a-f]{64}`)
+	firmware    = regexp.MustCompile(`^(?:PciBus:|InstallProtocolInterface:|BAR\[\d+\]:)`)
+)
+
+// dropEscapes removes the backslashes left before quotes. Text holding JSON keeps them.
+func dropEscapes(s string) string {
+	if strings.Contains(s, `{"`) {
+		return s
+	}
+	return escapedMark.ReplaceAllString(s, "$1")
+}
+
+// setService sets service.name unless the resource has one.
+func setService(res pcommon.Resource, name string) {
+	if attrText(res.Attributes(), serviceKey) == "" {
+		res.Attributes().PutStr(serviceKey, name)
+	}
+}
+
+// shapeUntagged names the service of a line with no tag[pid] and returns its severity.
+func shapeUntagged(r *rec, text string, level severity.Level) severity.Level {
+	if strings.HasPrefix(text, serialportLogMark) {
+		setService(r.res, serialportLogService)
+		return wordLevel("info")
+	}
+	if m := kernelLine.FindStringSubmatch(text); m != nil {
+		service := "kernel"
+		if m[1] != "" {
+			service = m[1]
+			if pid, err := strconv.ParseInt(m[2], 10, 64); err == nil {
+				r.lr.Attributes().PutInt("process.pid", pid)
+			}
+		}
+		setService(r.res, service)
+		return level
+	}
+	if m := dateLevel.FindStringSubmatch(text); m != nil {
+		return wordLevel(m[1])
+	}
+	unset := level == severity.Level{}
+	switch {
+	case systemdLine.MatchString(text):
+		setService(r.res, "systemd")
+		if dependMark.MatchString(text) {
+			return wordLevel("warn")
+		}
+	case containerd.MatchString(text):
+		setService(r.res, "containerd")
+		if m := levelKey.FindStringSubmatch(text); m != nil {
+			return wordLevel(m[1])
+		}
+	case firmware.MatchString(text):
+		setService(r.res, "firmware")
+		return level
+	default:
+		return level
+	}
+	if unset {
+		return wordLevel("info")
+	}
+	return level
+}
+
+// cursorOnly reports a record that holds only the ESC M cursor code.
+func cursorOnly(body string) bool {
+	return strings.TrimSpace(strip.Unescape(body)) == "\x1bM"
 }

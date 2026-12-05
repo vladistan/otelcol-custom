@@ -6,6 +6,9 @@
 # to builder-edge-freebsd.yaml (it runs there) or to REMOVED (it does not).
 # Deriving REMOVED from the static manifest would make the check pass whatever
 # the difference is.
+# The tcpstatereceiver is intentionally absent from the FreeBSD edge: it has no FreeBSD table reader, and its REMOVED entries record that.
+# The macoslogstreamreceiver is intentionally absent from the FreeBSD edge: it reads the macOS unified log.
+# The macOS-only macmempressurereceiver and macthermalreceiver are not listed anywhere here: adding it fails as an unexpected addition.
 # Components are the "gomod:" module paths and the "replace:" left sides.
 #
 # Usage: check-edge-freebsd-manifest.sh [FREEBSD_MANIFEST [STATIC_MANIFEST]]
@@ -23,6 +26,8 @@ readonly CONTRIB="github.com/open-telemetry/opentelemetry-collector-contrib"
 readonly LOCAL="github.com/vladistan/otelcol-custom"
 readonly REMOVED=(
 	"$CONTRIB/receiver/journaldreceiver"
+	"$LOCAL/processor/journaldprocessor"
+	"replace:$LOCAL/processor/journaldprocessor"
 	"$CONTRIB/receiver/dockerstatsreceiver"
 	"$CONTRIB/processor/k8sattributesprocessor"
 	"$LOCAL/receiver/psireceiver"
@@ -44,9 +49,6 @@ readonly REMOVED=(
 	"$CONTRIB/receiver/redisreceiver"
 	"$LOCAL/receiver/iscsireceiver"
 	"replace:$LOCAL/receiver/iscsireceiver"
-	"$LOCAL/receiver/smartreceiver"
-	"replace:$LOCAL/receiver/smartreceiver"
-	"replace:$LOCAL/receiver/smartdecode"
 	"$LOCAL/receiver/idracreceiver"
 	"replace:$LOCAL/receiver/idracreceiver"
 	"$LOCAL/receiver/megaraidreceiver"
@@ -55,7 +57,12 @@ readonly REMOVED=(
 	"replace:$LOCAL/receiver/inventoryreceiver"
 	"$LOCAL/receiver/ksmreceiver"
 	"replace:$LOCAL/receiver/ksmreceiver"
-	"replace:$LOCAL/receiver/hwschema"
+	"$LOCAL/receiver/ipsecreceiver"
+	"replace:$LOCAL/receiver/ipsecreceiver"
+	"$LOCAL/receiver/tcpstatereceiver"
+	"replace:$LOCAL/receiver/tcpstatereceiver"
+	"$LOCAL/processor/thresholdprocessor"
+	"replace:$LOCAL/processor/thresholdprocessor"
 )
 
 die() {

@@ -37,7 +37,7 @@ func loadSerialRows(t *testing.T) []serialRow {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var rows []serialRow
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 1<<20), 1<<20)
@@ -150,13 +150,18 @@ func TestSerialGlue_WrappedLinesReachLogshapeAsWholeLines(t *testing.T) {
 	if len(records) != 48 {
 		t.Fatalf("got %d records, want 48", len(records))
 	}
-	var wholeLabelRuns, tagged int
+	var wholeLabelRuns, tagged, cutEnds int
 	for _, rec := range records {
 		body := rec.Body().Str()
 		if strings.Contains(body, `sha256:`) && !strings.Contains(body, `\r\n`) {
 			// a hash list that stays in a body must hold whole digests only
 			for _, m := range regexp.MustCompile(`sha256:[0-9a-f]+`).FindAllString(body, -1) {
+				// A digest that ends the body is where the console cut the line.
 				if len(m) != len("sha256:")+64 {
+					if strings.HasSuffix(body, m) {
+						cutEnds++
+						continue
+					}
 					t.Errorf("a cut digest reached the body: %q", m)
 				}
 			}
@@ -171,10 +176,67 @@ func TestSerialGlue_WrappedLinesReachLogshapeAsWholeLines(t *testing.T) {
 			t.Errorf("log.record.original keeps an interior fragment end")
 		}
 	}
+	// One fixture line has no continuation: the console cut it inside a digest.
+	if cutEnds != 1 {
+		t.Errorf("bodies ending in a cut digest = %d, want 1", cutEnds)
+	}
 	if wholeLabelRuns == 0 {
 		t.Error("no record summarises its hash list: the joined line did not reach the serialconsole branch whole")
 	}
 	if tagged == 0 {
 		t.Error("no tagged line was shaped with its process id")
+	}
+}
+
+func TestSerialGlue_LongContainerdDumpIsOneContainerdRecord(t *testing.T) {
+	shapeSink := &consumertest.LogsSink{}
+	factory := logshapeprocessor.NewFactory()
+	ctx := context.Background()
+	shape, err := factory.CreateLogs(ctx, processortest.NewNopSettings(factory.Type()), factory.CreateDefaultConfig(), shapeSink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	glue := glueFromReferenceConfig(t, shape)
+	// Invented dump, wrapped twice at more than the glue's 515 characters.
+	long := strings.Repeat("Field:demo ", 50)
+	rows := []string{
+		`2026-12-03T10:00:00+0000 node-a containerd[7]: IO:&TaskIO{` + long + `\r\n`,
+		long + `\r\n`,
+		`XXX_sizecache:0}\r\n`,
+	}
+	for _, text := range rows {
+		if err := glue.ConsumeLogs(ctx, serialLogs(serialRow{Node: "node-a", Text: text})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := glue.Shutdown(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if n := shapeSink.LogRecordCount(); n != 1 {
+		t.Fatalf("records = %d, want 1", n)
+	}
+	rl := shapeSink.AllLogs()[0].ResourceLogs().At(0)
+	service, _ := rl.Resource().Attributes().Get("service.name")
+	severity := rl.ScopeLogs().At(0).LogRecords().At(0).SeverityText()
+	if service.Str() != "containerd" || severity != "INFO" {
+		t.Fatalf("service = %q severity = %q", service.Str(), severity)
+	}
+}
+
+func TestGatewaySample_GluesSerialFragmentsBeforeLogshape(t *testing.T) {
+	gateway := string(readFile(t, configsDir+"/gateway-logshape.yaml"))
+	scrape := string(readFile(t, configsDir+"/scrape.yaml"))
+	block := func(s string) string {
+		_, rest, _ := strings.Cut(s, "\n  logrecombine/serial:\n")
+		rules, _, _ := strings.Cut(rest, "max_timeout:")
+		return rules
+	}
+
+	if block(gateway) == "" || block(gateway) != block(scrape) {
+		t.Error("the gateway sample does not hold the glue rules of scrape.yaml")
+	}
+	if !strings.Contains(gateway, "logrecombine/serial, logshape") {
+		t.Error("the glue does not run before logshape")
 	}
 }

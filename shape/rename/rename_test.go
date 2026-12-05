@@ -225,10 +225,10 @@ func TestDeprecated_ListsTheNamesOfFR989(t *testing.T) {
 }
 
 func TestApplyWith_ExtraRulesExtendTheDefaults(t *testing.T) {
-	m := mapOf(map[string]any{"my.old": "1", "common_name": "tyler"})
+	m := mapOf(map[string]any{"my.old": "1", "common_name": "alice"})
 	ApplyWith(m, []Rule{{From: "my.old", To: "x.custom.new"}})
 	mustStr(t, m, "x.custom.new", "1")
-	mustStr(t, m, "user.name", "tyler")
+	mustStr(t, m, "user.name", "alice")
 }
 
 func TestFileLine_SplitsAFileAndALineNumber(t *testing.T) {

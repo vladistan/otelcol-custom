@@ -11,7 +11,7 @@
       "cisco_seq": "171",
       "client.ip": "192.0.2.39",
       "log.source": "syslog",
-      "message": "171: Dec 16 02:03:21.407: %SYS-6-CLOCKUPDATE: System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by vlad on vty0 (192.0.2.39).",
+      "message": "171: Dec 16 02:03:21.407: %SYS-6-CLOCKUPDATE: System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by netadmin on vty0 (192.0.2.39).",
       "net.host.ip": "::",
       "net.host.name": "::",
       "net.host.port": "4319",
@@ -19,12 +19,12 @@
       "net.peer.name": "switch-b.home.example.com",
       "net.peer.port": "55498",
       "net.transport": "IP.UDP",
-      "original_message": "171: Dec 16 02:03:21.407: %SYS-6-CLOCKUPDATE: System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by vlad on vty0 (192.0.2.39).",
+      "original_message": "171: Dec 16 02:03:21.407: %SYS-6-CLOCKUPDATE: System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by netadmin on vty0 (192.0.2.39).",
       "priority": "190",
       "source.ip": "192.0.2.244"
     },
     "body": {
-      "text": "System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by vlad on vty0 (192.0.2.39)."
+      "text": "System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by netadmin on vty0 (192.0.2.39)."
     },
     "data_stream": {
       "dataset": "generic.otel",

@@ -33,7 +33,7 @@ func TestSyslogIso_TabAfterTheTimestamp_SyslogBranchAloneDoesNotClaim(t *testing
 func TestSyslogIso_SpaceAfterTheTimestamp_IsStillUnwrapped(t *testing.T) {
 	lr, res := runW4(t, input{body: wrapPlainIso})
 
-	w4Body(t, lr, "Accepted publickey for tyler")
+	w4Body(t, lr, "Accepted publickey for alice")
 	if resText(t, res, "host.name") != "nas" || resText(t, res, "service.name") != "sshd" {
 		t.Fatalf("resource = %v", res.Attributes().AsRaw())
 	}

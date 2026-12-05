@@ -33,6 +33,7 @@ type gate struct {
 	srcs        []string
 	keys        []string
 	identifiers []string // syslog identifiers of a journald map body
+	identPrefix []string // prefixes of those identifiers
 }
 
 func (g bodyGate) admits(body string) bool {
@@ -93,6 +94,14 @@ func (g *gate) admits(r *rec, s *seen) bool {
 	if len(g.identifiers) > 0 && slices.Contains(g.identifiers, journalIdent(r.lr)) {
 		return true
 	}
+	if len(g.identPrefix) > 0 {
+		ident := journalIdent(r.lr)
+		for _, p := range g.identPrefix {
+			if strings.HasPrefix(ident, p) {
+				return true
+			}
+		}
+	}
 	for _, k := range g.keys {
 		if _, ok := r.lr.Attributes().Get(k); ok {
 			return true
@@ -138,7 +147,7 @@ func newTable(branches []branch, hints map[string]Hint, cfg *Config) *table {
 }
 
 func (g *gate) mayStart(c int) bool {
-	if g.open || len(g.srcs) > 0 || len(g.keys) > 0 || len(g.identifiers) > 0 {
+	if g.open || len(g.srcs) > 0 || len(g.keys) > 0 || len(g.identifiers) > 0 || len(g.identPrefix) > 0 {
 		return true
 	}
 	for i := range g.bodies {
@@ -221,13 +230,18 @@ func gateFor(name string, cfg *Config) gate {
 	case "oauth2proxy":
 		return body(bodyGate{needs: []string{" - ", " [", `"`}})
 	case "coredns":
-		return body(bodyGate{minLen: 20, needs: []string{" - ", `"`}})
+		return gate{bodies: []bodyGate{
+			{minLen: 20, needs: []string{" - ", `"`}},
+			{first: "[", needs: []string{"] plugin/errors: "}},
+		}}
 	case "gcplb":
 		return gate{srcs: []string{"lb"}}
 	case "awselb":
 		return gate{srcs: []string{"elb"}}
 	case "s3access":
 		return gate{srcs: []string{"s3access"}}
+	case "gcpiap":
+		return gate{srcs: []string{"audit"}}
 	case "gcpaudit":
 		return gate{srcs: []string{"audit"}}
 	case "eksaudit":
@@ -251,7 +265,7 @@ func gateFor(name string, cfg *Config) gate {
 	case "sshd":
 		return gate{identifiers: []string{"sshd"}}
 	case "systemd":
-		return gate{identifiers: []string{"systemd"}}
+		return gate{identifiers: []string{"systemd"}, identPrefix: []string{systemdPrefix}}
 	case "openvpn":
 		return gate{keys: []string{"common_name", "user.name"}}
 	case "pbs":
@@ -287,6 +301,10 @@ func gateFor(name string, cfg *Config) gate {
 		return body(bodyGate{minLen: 6, needs: []string{"[", "]"}})
 	case "autoscaler":
 		return body(bodyGate{first: "{", needs: []string{`"` + autoscalerCountKey + `"`, `"` + autoscalerTargetKey + `"`}})
+	case "macosdiag":
+		return gate{srcs: []string{macosDiagSource}}
+	case "macosunified":
+		return gate{srcs: []string{macosUnifiedSource}}
 	case "springboot":
 		return body(bodyGate{first: digits, minLen: 30, at: []bytePos{{4, '-'}, {7, '-'}}, needs: []string{springbootMarker}})
 	}

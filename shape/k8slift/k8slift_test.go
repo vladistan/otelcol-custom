@@ -29,9 +29,9 @@ func str(t *testing.T, m pcommon.Map, key string) string {
 
 func TestLift_MovesNamespacePodAndNodeIntoTheResource(t *testing.T) {
 	res := raw(t, map[string]any{"cloud.provider": "gcp"})
-	rec := raw(t, map[string]any{"k8s.namespace.name": "billing-sync", "k8s.pod.name": "billing-sync-abc", "k8s.node.name": "node-2", "other": "x"})
+	rec := raw(t, map[string]any{"k8s.namespace.name": "report-sync", "k8s.pod.name": "report-sync-abc", "k8s.node.name": "node-2", "other": "x"})
 	Lift(res, rec)
-	if str(t, res, "k8s.namespace.name") != "billing-sync" || str(t, res, "k8s.pod.name") != "billing-sync-abc" || str(t, res, "k8s.node.name") != "node-2" {
+	if str(t, res, "k8s.namespace.name") != "report-sync" || str(t, res, "k8s.pod.name") != "report-sync-abc" || str(t, res, "k8s.node.name") != "node-2" {
 		t.Fatalf("resource = %v", res.AsRaw())
 	}
 	if _, ok := rec.Get("k8s.pod.name"); ok {
@@ -74,11 +74,11 @@ func TestLift_HostNameComesFromTheNode(t *testing.T) {
 }
 
 func TestParsePodStatus_ReadsTheStatusLine(t *testing.T) {
-	st, ok := ParsePodStatus("Pod billing-sync/billing-sync-gcp-prod-29918700-abcde: Succeeded (0/1 ready) on node-2")
+	st, ok := ParsePodStatus("Pod report-sync/report-sync-nightly-29918700-abcde: Succeeded (0/1 ready) on node-2")
 	if !ok {
 		t.Fatal("not parsed")
 	}
-	if st.Namespace != "billing-sync" || st.Pod != "billing-sync-gcp-prod-29918700-abcde" || st.Phase != "Succeeded" || st.Ready != "0/1" || st.Node != "node-2" {
+	if st.Namespace != "report-sync" || st.Pod != "report-sync-nightly-29918700-abcde" || st.Phase != "Succeeded" || st.Ready != "0/1" || st.Node != "node-2" {
 		t.Fatalf("got %+v", st)
 	}
 	if got := st.Text(); got != "Succeeded (0/1 ready)" {

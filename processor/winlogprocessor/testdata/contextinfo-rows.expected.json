@@ -1,0 +1,71 @@
+[
+  {
+    "attributes": {
+      "log.source": "winlog:Microsoft-Windows-PowerShell/Operational",
+      "winlog.channel": "Microsoft-Windows-PowerShell/Operational",
+      "winlog.context.command_name": "Get-ExampleItem",
+      "winlog.context.host_application": "C:\\Program Files\\ExampleShell\\example.exe -File C:\\example\\task.ps1",
+      "winlog.context.host_name": "ConsoleHost",
+      "winlog.context.script_name": "C:\\example\\task.ps1",
+      "winlog.context.sequence_number": "17",
+      "winlog.context.severity": "Warning",
+      "winlog.context.user": "EXAMPLE\\invented-user",
+      "winlog.event_data.ContextInfo": "        Severity = Warning\r\n        Host Name = ConsoleHost\r\n        Host Application = C:\\Program Files\\ExampleShell\\example.exe -File C:\\example\\task.ps1\r\n        Command Name = Get-ExampleItem\r\n        Script Name = C:\\example\\task.ps1\r\n        User = EXAMPLE\\invented-user\r\n        Sequence Number = 17\r\n",
+      "winlog.event_data.Payload": "Error Message = Invented failure.",
+      "winlog.event_id": 4100,
+      "winlog.provider_name": "Microsoft-Windows-PowerShell",
+      "winlog.record_id": 0
+    },
+    "body": "Error Message = Invented failure. severity=Warning user=EXAMPLE\\invented-user command_name=Get-ExampleItem script_name=C:\\example\\task.ps1",
+    "severity": 13,
+    "severity_text": "WARN"
+  },
+  {
+    "attributes": {
+      "log.source": "winlog:Microsoft-Windows-PowerShell/Operational",
+      "original_message": "<Event><System><EventID>4104</EventID><Level>5</Level></System></Event>",
+      "winlog.channel": "Microsoft-Windows-PowerShell/Operational",
+      "winlog.event_data.ScriptBlockText": "Get-ExampleItem",
+      "winlog.event_id": 4104,
+      "winlog.opcode": "On create calls",
+      "winlog.provider_name": "Microsoft-Windows-PowerShell",
+      "winlog.record_id": 0,
+      "winlog.task": "Execute a Remote Command"
+    },
+    "body": "Creating Scriptblock text (1 of 1):\r\nGet-ExampleItem",
+    "severity": 13,
+    "severity_text": "WARN"
+  },
+  {
+    "attributes": {
+      "log.source": "winlog:Security",
+      "original_message": "<Event><System><EventID>4624</EventID><Level>0</Level></System></Event>",
+      "winlog.channel": "Security",
+      "winlog.event_data.LogonType": "3",
+      "winlog.event_data.TargetUserName": "invented-user",
+      "winlog.event_id": 4624,
+      "winlog.keywords": [
+        "Audit Success"
+      ],
+      "winlog.provider_name": "Microsoft-Windows-Security-Auditing",
+      "winlog.record_id": 0
+    },
+    "body": "An account was successfully logged on.\r\n\r\nSubject:\r\n\tAccount Name:\t\tinvented-user",
+    "severity": 9,
+    "severity_text": "INFO"
+  },
+  {
+    "attributes": {
+      "log.source": "winlog:Application",
+      "original_message": "<Event><System><EventID>10000</EventID><Level>4</Level></System></Event>",
+      "winlog.channel": "Application",
+      "winlog.event_data.RmSessionId": "0",
+      "winlog.event_id": 10000,
+      "winlog.provider_name": "Microsoft-Windows-RestartManager",
+      "winlog.record_id": 0
+    },
+    "body": "Starting session 0 - invented.",
+    "severity": 9,
+    "severity_text": "INFO"
+  }
+]

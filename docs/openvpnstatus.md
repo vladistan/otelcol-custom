@@ -1,7 +1,7 @@
 
 # OpenVPN status receiver
 
-The `openvpnstatus` receiver polls an OpenVPN status file and, for each new snapshot, emits metrics for every connected client. Log records, one per client, are available with `output`. It is in the Linux edge builds only; the Windows edge build does not carry it.
+The `openvpnstatus` receiver polls an OpenVPN status file and, for each new snapshot, emits metrics for every connected client. On every poll it also emits three server metrics, so a server with no client still reports. Log records, one per client, are available with `output`. It is in the Linux edge builds only; the Windows edge build does not carry it.
 
 ## Config
 
@@ -10,6 +10,7 @@ receivers:
   openvpnstatus:
     path: /var/log/openvpn/status.log
     poll_interval: 20s
+    stale_after: 120s
     join_routing_table: false
 ```
 
@@ -17,6 +18,7 @@ receivers:
 |---|---|---|
 | `path` | none, required | The status file the OpenVPN server writes (`status` directive). |
 | `poll_interval` | `20s` | How often the file is read. Must be positive. |
+| `stale_after` | `120s` | The age of the `Updated` line above which `openvpn.server.up` is 0. Must be positive. Keep it above the `status` write interval of the server (20 s by default) and above `poll_interval`. |
 | `join_routing_table` | `false` | Adds `virtual_address` and `last_ref` from the routing table to each log record. It has no effect on metrics. |
 | `output` | unset | Unset, or `metrics`, `logs` or `both`. |
 
@@ -64,7 +66,21 @@ Two sessions of one `user.name` from one IP address, for example clients behind 
 
 The IP address is part of the series. A client that changes its address, such as a roaming laptop, starts new series for all three metrics, and the old ones stop.
 
-A snapshot with no clients emits nothing, so the series of a client that left simply stop.
+A snapshot with no clients sends no client series, so the series of a client that left simply stop.
+
+### Server metrics
+
+A metrics receiver sends these on every poll, including a poll that finds the same snapshot as the one before and a poll that finds no client. The points have no attributes and carry the time of the poll.
+
+| Metric | Type | Unit | Value |
+|---|---|---|---|
+| `openvpn.server.up` | gauge | `1` | 1 when the status file is readable and the age of its `Updated` line is not above `stale_after`; 0 otherwise. |
+| `openvpn.server.clients` | gauge | `{client}` | Client sessions in the file; 0 when no client is connected. Two sessions of one name from one address count twice. |
+| `openvpn.server.status_age` | gauge | `s` | Age of the `Updated` line, in whole seconds, from the clock of the collector host. |
+
+The age is the poll time minus the `Updated` time (the `TIME` epoch in v2 and v3, the local-time text in v1). An `Updated` time in the future gives age 0.
+
+A stale file gives `up` 0, and `clients` and `status_age` still describe its content. A file that is missing, unreadable, larger than 1 MiB, or not a status file gives `up` 0 and no other server metric and no client series. A half-written snapshot and an empty file give no server metrics for that poll; the next poll reads the file whole. The per-client metrics are as described above.
 
 ## Logs
 
@@ -96,11 +112,11 @@ The receiver logs one warning each time the kind of problem changes, not one per
 
 | Input | Result |
 |---|---|
-| File missing or unreadable | Nothing emitted; read again at the next poll. |
+| File missing or unreadable | `openvpn.server.up` 0 on every poll; read again at the next poll. |
 | Empty file | Nothing emitted, no warning. |
-| No `END` line | The whole snapshot is skipped. |
+| No `END` line | The whole snapshot is skipped; no server metrics for that poll. |
 | A row that cannot be parsed, for example a comma in a common name or an address that is not an IP address | That row is skipped; the other clients are emitted. |
 | A v2 or v3 row type the receiver does not know | That row is skipped; the other clients are emitted. |
-| File larger than 1 MiB (1,048,576 bytes) | Not loaded; nothing emitted. A file of exactly 1 MiB is loaded. |
+| File larger than 1 MiB (1,048,576 bytes) | Not loaded; `openvpn.server.up` 0. A file of exactly 1 MiB is loaded. |
 
 A skipped row leaves its client out of the snapshot, so a record count below the client count is possible. The warning is the only signal. The 1 MiB cap is fixed; it stops a `path` that points at a large log from being read into memory.

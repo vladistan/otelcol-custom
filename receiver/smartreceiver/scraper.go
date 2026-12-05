@@ -184,6 +184,8 @@ func (s *scraper) skip(ctx context.Context, d device, err error) {
 		reason = reasonSmartDisabled
 	case errors.Is(err, smartdecode.ErrStandby):
 		reason = reasonStandby
+	case errors.Is(err, smartdecode.ErrPowerModeUnknown):
+		reason = reasonPowerUnknown
 	}
 	s.skipped.Add(ctx, 1, metric.WithAttributes(attribute.String(reasonLabelKey, reason)))
 
@@ -206,7 +208,7 @@ func (s *scraper) skip(ctx context.Context, d device, err error) {
 		if first {
 			s.logger.Warn("Skipped the device for this interval", zap.String("device", d.name), zap.String("reason", reason), zap.Error(err))
 		}
-	case reasonUnsupported, reasonSmartDisabled:
+	case reasonUnsupported, reasonSmartDisabled, reasonPowerUnknown:
 		if first {
 			s.logger.Info("Skipped the device; it gives no SMART data on this path", zap.String("device", d.name), zap.String("reason", reason), zap.Error(err))
 		}

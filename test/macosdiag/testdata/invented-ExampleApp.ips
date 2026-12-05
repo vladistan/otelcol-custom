@@ -1,0 +1,6 @@
+{"app_name":"ExampleApp","timestamp":"2026-11-30 10:15:02.00 -0500","app_version":"1.0","bug_type":"309","os_version":"macOS 14.5 (23F79)","incident_id":"example-incident-1","name":"ExampleApp"}
+{
+  "procName" : "ExampleApp",
+  "exception" : {"codes":"0x0000000000000001, 0x0000000000000000","type":"EXC_BAD_ACCESS","signal":"SIGSEGV","subtype":"KERN_INVALID_ADDRESS at 0x0000000000000000"},
+  "termination" : {"namespace":"SIGNAL","indicator":"Segmentation fault: 11"}
+}

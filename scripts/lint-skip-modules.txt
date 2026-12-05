@@ -1,0 +1,7 @@
+# Nested modules that golangci-lint skips, one path per line relative to
+# tools/otel-collector. Read by lint-changed-modules.sh and the just lint sweep.
+processor/logrecombineprocessor
+processor/resourceversionprocessor
+stanza/operator/transformer/ansistrip
+stanza/operator/transformer/arraytostring
+receiver/awss3receiver

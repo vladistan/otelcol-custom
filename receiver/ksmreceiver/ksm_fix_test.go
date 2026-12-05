@@ -44,21 +44,21 @@ func TestTheScrapeLoopKeepsRunningAfterTheStartContextIsCanceled(t *testing.T) {
 	require.NoError(t, r.Shutdown(context.Background()))
 }
 
-// linuxEdgeManifests are the builder files of the Linux edge and the static Linux edge.
-func linuxEdgeManifests(t *testing.T) (all, edge []string) {
+// linuxEdgeManifests are the builder files of the Linux edge and the static Linux edge, named
+// one by one: the FreeBSD, Windows and macOS edge builds have no ksm receiver.
+var linuxEdgeManifests = []string{"builder-edge-static.yaml", "builder-edge.yaml"}
+
+// allManifests lists every builder file in the collector directory.
+func allManifests(t *testing.T) []string {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join("..", "..", "builder-*.yaml"))
 	require.NoError(t, err)
+	var all []string
 	for _, p := range paths {
-		name := filepath.Base(p)
-		all = append(all, name)
-		if strings.HasPrefix(name, "builder-edge") && !strings.Contains(name, "freebsd") && !strings.Contains(name, "windows") {
-			edge = append(edge, name)
-		}
+		all = append(all, filepath.Base(p))
 	}
 	sort.Strings(all)
-	sort.Strings(edge)
-	return all, edge
+	return all
 }
 
 // receiversListing returns the gomod and replace lines of a manifest that are not comments, with the
@@ -88,11 +88,13 @@ func receiversListing(t *testing.T, name string) (inReceivers, inReplaces bool) 
 }
 
 func TestOnlyTheLinuxEdgeManifestsHaveAKsmGomodLineInTheReceiversSection(t *testing.T) {
-	all, edge := linuxEdgeManifests(t)
-	require.Equal(t, []string{"builder-edge-static.yaml", "builder-edge.yaml"}, edge, "the Linux edge manifests found by glob")
+	all := allManifests(t)
+	for _, name := range linuxEdgeManifests {
+		require.Contains(t, all, name, "the Linux edge manifest exists")
+	}
 
 	for _, name := range all {
-		wantListed := contains(edge, name)
+		wantListed := contains(linuxEdgeManifests, name)
 		receivers, replaces := receiversListing(t, name)
 
 		assert.Equal(t, wantListed, receivers, "%s: gomod line in receivers", name)

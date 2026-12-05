@@ -3,10 +3,13 @@
 # builder-edge-static.yaml only by the REMOVED and ADDED lists below. Extend
 # ADDED when a component is added to the Windows edge (winlogprocessor,
 # windowhistprocessor, gpureceiver, fswatchreceiver, windiskhealthreceiver, sqlserverreceiver, tightvncprocessor). Extend REMOVED when a Linux-only
-# component joins the static edge (journald, psi, containername, kthread, processlifetime, openvpnstatus,
+# component joins the static edge (journald, journald processor, psi, containername, kthread, processlifetime, openvpnstatus,
 # docker_stats, k8sattributes, ethtool, pve, zfskstat, k8s_observer, receiver_creator, the six
 # application receivers, hwmon, iscsi, smart). The decoder and schema modules smartdecode and hwschema are shared with
 # windiskhealthreceiver and stay in both manifests.
+# The tcpstatereceiver is intentionally absent from the Windows edge: it reads /proc or the macOS kernel list, and its REMOVED entries record that.
+# The macoslogstreamreceiver is intentionally absent from the Windows edge: it reads the macOS unified log.
+# The macOS-only macmempressurereceiver and macthermalreceiver are in neither list: listing it here fails as an unexpected addition.
 # Components are the "gomod:" module paths and the "replace:" left sides.
 #
 # Usage: check-edge-windows-manifest.sh [WINDOWS_MANIFEST [STATIC_MANIFEST]]
@@ -24,6 +27,8 @@ readonly CONTRIB="github.com/open-telemetry/opentelemetry-collector-contrib"
 readonly LOCAL="github.com/vladistan/otelcol-custom"
 readonly REMOVED=(
 	"$CONTRIB/receiver/journaldreceiver"
+	"$LOCAL/processor/journaldprocessor"
+	"replace:$LOCAL/processor/journaldprocessor"
 	"$CONTRIB/receiver/prometheusreceiver"
 	"$CONTRIB/receiver/dockerstatsreceiver"
 	"$CONTRIB/receiver/snmpreceiver"
@@ -66,6 +71,10 @@ readonly REMOVED=(
 	"replace:$LOCAL/receiver/megaraidreceiver"
 	"$LOCAL/receiver/ksmreceiver"
 	"replace:$LOCAL/receiver/ksmreceiver"
+	"$LOCAL/receiver/ipsecreceiver"
+	"replace:$LOCAL/receiver/ipsecreceiver"
+	"$LOCAL/receiver/tcpstatereceiver"
+	"replace:$LOCAL/receiver/tcpstatereceiver"
 )
 readonly ADDED=(
 	"$CONTRIB/receiver/windowseventlogreceiver"

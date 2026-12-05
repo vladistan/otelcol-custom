@@ -98,15 +98,23 @@ func (*sshdBranch) parse(r *rec) error {
 
 var systemdFailure = []string{"Failed to ", "Failed with result", "entered failed state"}
 
-// systemdBranch shapes systemd records of a journald map body: the text stays, the service is systemd and
-// a unit failure is an error.
+// systemdPrefix starts the identifier of a systemd helper such as systemd-networkd.
+const systemdPrefix = "systemd-"
+
+// isSystemdIdent reports whether the identifier is systemd or a systemd helper with a name after the prefix.
+func isSystemdIdent(ident string) bool {
+	return ident == "systemd" || (strings.HasPrefix(ident, systemdPrefix) && len(ident) > len(systemdPrefix))
+}
+
+// systemdBranch shapes systemd records of a journald map body: the text stays, the service is the
+// identifier (systemd, systemd-networkd, ...) and a unit failure is an error.
 type systemdBranch struct{}
 
 func newSystemdBranch() *systemdBranch { return &systemdBranch{} }
 
 func (*systemdBranch) name() string { return "systemd" }
 
-func (*systemdBranch) claims(r *rec) bool { return journalIdent(r.lr) == "systemd" }
+func (*systemdBranch) claims(r *rec) bool { return isSystemdIdent(journalIdent(r.lr)) }
 
 func (*systemdBranch) parse(r *rec) error {
 	if r.body == "" {
@@ -116,7 +124,7 @@ func (*systemdBranch) parse(r *rec) error {
 	if containsAny(r.body, systemdFailure) {
 		applyLevel(r.lr, wordLevel("error"))
 	}
-	r.res.Attributes().PutStr("service.name", "systemd")
+	r.res.Attributes().PutStr("service.name", journalIdent(r.lr))
 	r.lr.Body().SetStr(r.body)
 	return nil
 }

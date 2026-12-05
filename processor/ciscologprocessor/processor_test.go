@@ -64,9 +64,9 @@ func TestLogsProcessor_CiscoMnemonic(t *testing.T) {
 	rl := logs.ResourceLogs().AppendEmpty()
 	sl := rl.ScopeLogs().AppendEmpty()
 	lr := sl.LogRecords().AppendEmpty()
-	lr.Attributes().PutStr("original_message", "DownAP-Master: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: Client Association")
+	lr.Attributes().PutStr("original_message", "wlc-example: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: Client Association")
 	lr.Attributes().PutStr("net.peer.name", "wifi-ap.home.example.com")
-	lr.Body().SetStr("<133>DownAP-Master: message")
+	lr.Body().SetStr("<133>wlc-example: message")
 
 	err := processor.ConsumeLogs(context.Background(), logs)
 	require.NoError(t, err)
@@ -100,7 +100,7 @@ func TestLogsProcessor_CiscoMnemonic(t *testing.T) {
 	assert.Equal(t, "APF", serviceName.Str())
 
 	// Check body was cleaned
-	assert.Equal(t, "DownAP-Master: message", resultLR.Body().Str())
+	assert.Equal(t, "wlc-example: message", resultLR.Body().Str())
 }
 
 func TestLogsProcessor_SkipsAlreadyParsed(t *testing.T) {
@@ -506,9 +506,9 @@ func TestLogsProcessor_WLCLog(t *testing.T) {
 	rl := logs.ResourceLogs().AppendEmpty()
 	sl := rl.ScopeLogs().AppendEmpty()
 	lr := sl.LogRecords().AppendEmpty()
-	lr.Attributes().PutStr("original_message", "DownAP-Master: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1.")
+	lr.Attributes().PutStr("original_message", "wlc-example: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1.")
 	lr.Attributes().PutStr("net.peer.name", "wifi-ap.home.example.com")
-	lr.Body().SetStr("DownAP-Master: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1.")
+	lr.Body().SetStr("wlc-example: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1.")
 
 	err := processor.ConsumeLogs(context.Background(), logs)
 	require.NoError(t, err)
@@ -529,7 +529,7 @@ func TestLogsProcessor_WLCLog(t *testing.T) {
 	// Verify WLC-specific attributes
 	apName, found := resultLR.Attributes().Get("wifi.ap.name")
 	assert.True(t, found, "wifi.ap.name should be set")
-	assert.Equal(t, "DownAP-Master", apName.Str())
+	assert.Equal(t, "wlc-example", apName.Str())
 
 	threadName, found := resultLR.Attributes().Get("thread.name")
 	assert.True(t, found, "thread.name should be set")
@@ -545,7 +545,7 @@ func TestLogsProcessor_WLCLog(t *testing.T) {
 
 	clientAP, found := resultLR.Attributes().Get("wifi.client.ap")
 	assert.True(t, found, "wifi.client.ap should be set")
-	assert.Equal(t, "CiscoAP-Down", clientAP.Str())
+	assert.Equal(t, "ap-example", clientAP.Str())
 
 	radio, found := resultLR.Attributes().Get("wifi.radio")
 	assert.True(t, found, "wifi.radio should be set")
@@ -562,5 +562,5 @@ func TestLogsProcessor_WLCLog(t *testing.T) {
 
 	// Verify body was rewritten to clean message
 	assert.Contains(t, resultLR.Body().Str(), "Client Association")
-	assert.NotContains(t, resultLR.Body().Str(), "DownAP-Master:")
+	assert.NotContains(t, resultLR.Body().Str(), "wlc-example:")
 }

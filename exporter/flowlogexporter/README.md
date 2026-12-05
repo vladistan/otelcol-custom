@@ -44,6 +44,10 @@ One delivered batch is one prepared native batch with one append per row and one
 
 The receiver fields without a column (prefix lengths, TTL, IP flags, fragment fields, flow label, observation ids and next hop AS) are dropped.
 
+## Cloud flow logs
+
+With a resource attribute `cloud.provider` of `aws` or `gcp` the exporter maps decoded VPC flow log records instead of NetFlow records. Set `loader` to a value of its own, leave out `routers`, and set `table` to the parity table while the results are compared. Remove the `sending_queue` block so that a failed insert reaches the receiver. The mapping, the name-column grouping and the redelivery token are in `docs/flowlog.md`.
+
 ## Counters
 
 | Counter | Labels | Counts |

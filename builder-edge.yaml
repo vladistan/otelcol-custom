@@ -25,6 +25,7 @@ replaces:
   - github.com/vladistan/otelcol-custom/receiver/pvereceiver => ../../receiver/pvereceiver
   - github.com/vladistan/otelcol-custom/receiver/gpureceiver => ../../receiver/gpureceiver
   - github.com/vladistan/otelcol-custom/receiver/openvpnstatusreceiver => ../../receiver/openvpnstatusreceiver
+  - github.com/vladistan/otelcol-custom/receiver/ipsecreceiver => ../../receiver/ipsecreceiver
   - github.com/vladistan/otelcol-custom/processor/normalizedloadprocessor => ../../processor/normalizedloadprocessor
   - github.com/vladistan/otelcol-custom/processor/resourceversionprocessor => ../../processor/resourceversionprocessor
   - github.com/vladistan/otelcol-custom/processor/logrecombineprocessor => ../../processor/logrecombineprocessor
@@ -41,6 +42,8 @@ replaces:
   - github.com/vladistan/otelcol-custom/stanza/operator/transformer/arraytostring => ../../stanza/operator/transformer/arraytostring
   - github.com/vladistan/otelcol-custom/stanza/operator/transformer/ansistrip => ../../stanza/operator/transformer/ansistrip
   - github.com/vladistan/otelcol-custom/processor/windowhistprocessor => ../../processor/windowhistprocessor
+  - github.com/vladistan/otelcol-custom/processor/thresholdprocessor => ../../processor/thresholdprocessor
+  - github.com/vladistan/otelcol-custom/processor/journaldprocessor => ../../processor/journaldprocessor
   - github.com/vladistan/otelcol-custom/processor/containernameprocessor => ../../processor/containernameprocessor
   - github.com/vladistan/otelcol-custom/processor/kthreadprocessor => ../../processor/kthreadprocessor
   - github.com/vladistan/otelcol-custom/processor/processlifetimeprocessor => ../../processor/processlifetimeprocessor
@@ -52,6 +55,7 @@ replaces:
   - github.com/vladistan/otelcol-custom/receiver/hwschema => ../../receiver/hwschema
   - github.com/vladistan/otelcol-custom/receiver/megaraidreceiver => ../../receiver/megaraidreceiver
   - github.com/vladistan/otelcol-custom/receiver/ksmreceiver => ../../receiver/ksmreceiver
+  - github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver => ../../receiver/tcpstatereceiver
 # =============================================================================
 # Extensions - Minimal set for edge deployments
 # =============================================================================
@@ -120,6 +124,10 @@ receivers:
   - gomod: github.com/vladistan/otelcol-custom/receiver/gpureceiver v0.0.0
   # OpenVPN status file: one log record per connected client
   - gomod: github.com/vladistan/otelcol-custom/receiver/openvpnstatusreceiver v0.0.0
+  # strongSwan IKE and child SA state over vici, with a statusall fallback (Linux only)
+  - gomod: github.com/vladistan/otelcol-custom/receiver/ipsecreceiver v0.0.0
+  # TCP connections by state and ephemeral port use from /proc/net/tcp (Linux and macOS)
+  - gomod: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver v0.0.0
 # =============================================================================
 # Processors - Minimal processing for edge
 # =============================================================================
@@ -154,6 +162,10 @@ processors:
   - gomod: github.com/vladistan/otelcol-custom/processor/logshapeprocessor v0.0.0
   # Window histograms (summarizes sampled metrics into histograms per send window)
   - gomod: github.com/vladistan/otelcol-custom/processor/windowhistprocessor v0.0.0
+  # Threshold (drops process points below a per-metric floor and cgroup pressure duplicates)
+  - gomod: github.com/vladistan/otelcol-custom/processor/thresholdprocessor v0.0.0
+  # Journald (shapes journald records: service, host and container identity, severity from PRIORITY)
+  - gomod: github.com/vladistan/otelcol-custom/processor/journaldprocessor v0.0.0
   # Container name (sets service.name from container.name on Docker journald logs)
   - gomod: github.com/vladistan/otelcol-custom/processor/containernameprocessor v0.0.0
   # Kernel threads (one aggregate per host in place of per-pid process metrics)

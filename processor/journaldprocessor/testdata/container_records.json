@@ -1,0 +1,88 @@
+[
+  {
+    "CONTAINER_ID": "00000000a001",
+    "CONTAINER_ID_FULL": "00000000a0010000000000000000000000000000000000000000000000000000",
+    "CONTAINER_NAME": "example-app",
+    "CONTAINER_TAG": "00000000a001",
+    "IMAGE_NAME": "registry.example.com/team/example-app:1.2.3",
+    "MESSAGE": "GET /health 200",
+    "PRIORITY": "6",
+    "_COMM": "dockerd",
+    "_HOSTNAME": "host-a.example.com",
+    "_MACHINE_ID": "00000000000000000000000000000a01",
+    "_PID": "900",
+    "_RUNTIME_SCOPE": "system",
+    "_SYSTEMD_CGROUP": "/system.slice/docker.service",
+    "_SYSTEMD_UNIT": "docker.service",
+    "_TRANSPORT": "journal"
+  },
+  {
+    "CONTAINER_ID": "00000000b002",
+    "CONTAINER_ID_FULL": "00000000b0020000000000000000000000000000000000000000000000000000",
+    "CONTAINER_NAME": "example-worker",
+    "CONTAINER_TAG": "example-worker-tag",
+    "MESSAGE": "worker started",
+    "PRIORITY": "6",
+    "_COMM": "dockerd",
+    "_HOSTNAME": "host-a.example.com",
+    "_MACHINE_ID": "00000000000000000000000000000a01",
+    "_PID": "900",
+    "_RUNTIME_SCOPE": "system",
+    "_SYSTEMD_CGROUP": "/system.slice/docker.service",
+    "_SYSTEMD_UNIT": "docker.service",
+    "_TRANSPORT": "journal"
+  },
+  {
+    "CONTAINER_ID": "00000000a001",
+    "CONTAINER_NAME": [
+      "example-app"
+    ],
+    "IMAGE_NAME": "registry.example.com/team/example-app:1.2.3",
+    "MESSAGE": [
+      "first line",
+      "second line"
+    ],
+    "PRIORITY": "4",
+    "_COMM": "dockerd",
+    "_HOSTNAME": "host-a.example.com",
+    "_MACHINE_ID": "00000000000000000000000000000a01",
+    "_PID": "900",
+    "_RUNTIME_SCOPE": "system",
+    "_SYSTEMD_CGROUP": "/system.slice/docker.service",
+    "_SYSTEMD_UNIT": "docker.service",
+    "_TRANSPORT": "journal"
+  },
+  {
+    "CONTAINER_ID": "00000000b002",
+    "CONTAINER_NAME": "example-worker",
+    "MESSAGE": [
+      99,
+      97,
+      102,
+      195,
+      169,
+      255
+    ],
+    "PRIORITY": "3",
+    "_COMM": "dockerd",
+    "_HOSTNAME": "host-a.example.com",
+    "_MACHINE_ID": "00000000000000000000000000000a01",
+    "_PID": "900",
+    "_RUNTIME_SCOPE": "system",
+    "_SYSTEMD_CGROUP": "/system.slice/docker.service",
+    "_SYSTEMD_UNIT": "docker.service",
+    "_TRANSPORT": "journal"
+  },
+  {
+    "MESSAGE": "daemon ready",
+    "PRIORITY": "6",
+    "_COMM": "dockerd",
+    "_HOSTNAME": "host-a.example.com",
+    "_MACHINE_ID": "00000000000000000000000000000a01",
+    "_PID": "900",
+    "_RUNTIME_SCOPE": "system",
+    "_SYSTEMD_CGROUP": "/system.slice/docker.service",
+    "_SYSTEMD_UNIT": "docker.service",
+    "_TRANSPORT": "journal"
+  }
+]

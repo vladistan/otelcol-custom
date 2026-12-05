@@ -25,6 +25,37 @@ var extendedResourceFields = []fieldMap{
 	{"_RUNTIME_SCOPE", "container.runtime"},
 }
 
+// containerResourceFields follow the fields above under container_identity, so the container's
+// values win: CONTAINER_NAME over _SYSTEMD_UNIT, the container id over the cgroup path, and
+// CONTAINER_ID_FULL over CONTAINER_ID, IMAGE_NAME over a custom CONTAINER_TAG.
+var containerResourceFields = []fieldMap{
+	{"CONTAINER_ID", "container.id"},
+	{"CONTAINER_ID_FULL", "container.id"},
+	{"CONTAINER_NAME", "container.name"},
+	{"CONTAINER_NAME", "service.name"},
+	{"CONTAINER_TAG", "container.image.name"},
+	{"IMAGE_NAME", "container.image.name"},
+}
+
+// Journal fields the container identity reads beyond the mapped ones.
+const (
+	fieldContainerID     = "CONTAINER_ID"
+	fieldContainerIDFull = "CONTAINER_ID_FULL"
+	fieldContainerTag    = "CONTAINER_TAG"
+	fieldCgroup          = "_SYSTEMD_CGROUP"
+	fieldTransport       = "_TRANSPORT"
+	containerPrefix      = "CONTAINER_"
+)
+
+// Attributes the container identity writes.
+const (
+	attrLogSource         = "log.source"
+	attrJournaldTransport = "journald.transport"
+	attrSystemdCgroup     = "systemd.cgroup"
+	sourceDocker          = "docker"
+	sourceJournald        = "journald"
+)
+
 // extendedLogFields are set on each record, not on the resource.
 var extendedLogFields = []fieldMap{
 	{"_BOOT_ID", "boot.id"},

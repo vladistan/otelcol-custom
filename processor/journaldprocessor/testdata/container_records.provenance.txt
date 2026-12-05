@@ -1,0 +1,2 @@
+# provenance: invented
+# basis: the entries in container_records.json and in container_identity_test.go follow the fields Docker's journald log driver writes; every name, id, image and path is made up. A captured sample replaces them once an operator supplies one.

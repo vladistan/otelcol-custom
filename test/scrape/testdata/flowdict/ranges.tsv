@@ -1,0 +1,9 @@
+aws	192.0.2.10	-18000	-10790	pod-a	deploy-a	svc-a	node-1	end
+aws	192.0.2.10	-10790	-3000	pod-b	deploy-b	svc-b	node-1	end
+aws	192.0.2.11	-72000		pod-c	deploy-c	svc-c	node-2	end
+aws	192.0.2.20	-21600	-13800				node-1	end
+aws	192.0.2.20	-10800					node-2	end
+aws	198.51.100.7	-10800					host-1	end
+aws	2001:db8::7	-10800					host-1	end
+gcp	192.0.2.10	-14400	-6600	pod-g	deploy-g	svc-g	node-9	end
+onprem	203.0.113.5	-7200		pod-o	deploy-o	svc-o	node-5	end

@@ -99,22 +99,27 @@ func clampInt64(v uint64) int64 {
 	return int64(v)
 }
 
-// ident is what every series of one disk carries.
+// ident is what every series of one disk carries. wwn is only a fallback for the id.
 type ident struct {
-	id, name, model, serial, firmware, diskType string
+	id, name, model, serial, firmware, diskType, wwn string
 }
 
+// put writes the labels as printable text. A label with nothing left after
+// the strip is omitted; hw.id falls back to the WWN, then to the device name.
 func (i ident) put(attrs pcommon.Map) {
-	attrs.PutStr(hwschema.AttrID, hwschema.ValidUTF8(i.id))
-	attrs.PutStr(hwschema.AttrName, hwschema.ValidUTF8(i.name))
+	clean := hwschema.PrintableLabel
+	if id := firstNonEmpty(clean(i.id), clean(i.wwn), clean(i.name)); id != "" {
+		attrs.PutStr(hwschema.AttrID, id)
+	}
 	for key, value := range map[string]string{
+		hwschema.AttrName:             i.name,
 		hwschema.AttrModel:            i.model,
 		hwschema.AttrSerialNumber:     i.serial,
 		hwschema.AttrFirmwareVersion:  i.firmware,
 		hwschema.AttrPhysicalDiskType: i.diskType,
 	} {
-		if value != "" {
-			attrs.PutStr(key, hwschema.ValidUTF8(value))
+		if value = clean(value); value != "" {
+			attrs.PutStr(key, value)
 		}
 	}
 }

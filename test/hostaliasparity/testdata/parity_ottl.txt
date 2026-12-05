@@ -1,0 +1,11 @@
+## Item 12 host alias (invented fixture in the generator output shape)
+config:
+  processors:
+    transform/host_alias:
+      error_mode: ignore
+      metric_statements:
+        - context: resource
+          statements:
+            - set(resource.attributes["host.display_name"], "Display Alpha") where resource.attributes["host.name"] == "host-a"
+            - set(resource.attributes["host.display_name"], "Display Bravo Two") where resource.attributes["host.name"] == "host-b.example.net"
+            - set(resource.attributes["host.display_name"], "Display Charlie") where resource.attributes["host.name"] == "host-c"

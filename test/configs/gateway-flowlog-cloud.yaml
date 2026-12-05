@@ -1,0 +1,79 @@
+# Sample config for the cloud VPC flow log pipeline of the gateway image. It is owned by the infra owners:
+# the bucket, queue, account and credential values below are placeholders for review and are replaced in
+# the deployed config. See docs/cloud-flow-ingest.md for the components, the parity week and the live check.
+# It needs the patched aws_s3 receiver (object_attributes), the patched AWS logs encoding (raw_fields) and the
+# patched Google Cloud log entry encoding (vpcflow_extra_fields), all in the gateway build.
+receivers:
+  # AWS: VPC flow log files in Parquet, announced by S3 event notifications through SQS.
+  aws_s3/vpcflow:
+    s3downloader:
+      region: us-east-1
+      s3_bucket: example-vpcflow-aws
+      s3_prefix: AWSLogs/
+    sqs:
+      queue_url: https://sqs.us-east-1.amazonaws.com/111122223333/example-vpcflow-aws
+      region: us-east-1
+    encodings:
+      - extension: aws_logs_encoding/vpcflow
+        suffix: .parquet
+    # adds aws.s3.bucket, aws.s3.key and aws.s3.last_modified to each resource: the exporter writes
+    # source_file and received_at from them and builds the deduplication token from them
+    object_attributes: true
+  # GCP: the hourly copy of the Log Entry lines (one JSON entry per line) of the VPC flow log sink.
+  aws_s3/gcpflow:
+    s3downloader:
+      region: us-east-1
+      s3_bucket: example-vpcflow-gcp
+      s3_prefix: vpc_flows/
+    sqs:
+      queue_url: https://sqs.us-east-1.amazonaws.com/111122223333/example-vpcflow-gcp
+      region: us-east-1
+    encodings:
+      - extension: google_cloud_logentry_encoding/vpcflow
+        suffix: .json
+    object_attributes: true
+processors:
+  # The only processor: it passes each file on unchanged, or refuses it while the heap is over the
+  # limit, and the SQS message then stays in the queue.
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+extensions:
+  aws_logs_encoding/vpcflow:
+    format: vpcflow
+    vpcflow:
+      file_format: parquet
+      raw_fields: true # the four address fields as separate attributes, and the protocol number
+  google_cloud_logentry_encoding/vpcflow:
+    vpcflow_extra_fields: true # the protocol number and the GKE details of each side
+exporters:
+  flowlog/cloud:
+    endpoint: clickhouse.example.invalid:9000
+    username: ${env:FLOWLOG_USERNAME}
+    password: ${env:FLOWLOG_PASSWORD} # an insert-only account; never write the value here
+    password_variable: FLOWLOG_PASSWORD # pragma: allowlist secret
+    database: flowlogs
+    # Parity week: write to a second table of the same DDL as flow_log while the old loaders keep filling
+    # flow_log, and compare the two with sql/flowlogs/checks-cloud-ingest.sql. After seven days without
+    # unexplained differences, change this key to flow_log and stop the old loaders.
+    table: flow_log_parity
+    # a value of its own, so the rows of this component can be told apart from the rows of the loaders
+    loader: flowlog-cloud
+    # No sending queue: a failed insert returns an error to the S3 receiver, which then leaves the SQS
+    # message in the queue, and the file is read again after the visibility timeout.
+    sending_queue:
+      enabled: false
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 120s
+service:
+  extensions: [aws_logs_encoding/vpcflow, google_cloud_logentry_encoding/vpcflow]
+  pipelines:
+    # No batching: one object is one call, so one deduplication token covers one file.
+    logs/flowlog-cloud:
+      receivers: [aws_s3/vpcflow, aws_s3/gcpflow]
+      processors: [memory_limiter]
+      exporters: [flowlog/cloud]

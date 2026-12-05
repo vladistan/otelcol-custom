@@ -25,16 +25,16 @@ func ciscoInput(original, peer, body string) input {
 
 func TestCisco_WLCLine_SetsTheAttributesTheHostAndTheCleanMessage(t *testing.T) {
 	h := newHarness(t, defaultConfig())
-	in := ciscoInput("DownAP-Master: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:01, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1.",
-		"wifi-ap.home.example.com", "<133>DownAP-Master: message")
+	in := ciscoInput("wlc-example: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:01, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1.",
+		"wifi-ap.home.example.com", "<133>wlc-example: message")
 
 	lr, res := h.run(in)
 
 	a := lr.Attributes()
 	for k, want := range map[string]string{
 		"vstan.cisco.facility": "APF", "vstan.cisco.mnemonic": "CLIENT_ASSOCIATE", "vstan.cisco.severity": "5",
-		"vstan.wifi.ap.name": "DownAP-Master", "thread.name": "apfMsConnTask_0", "code.file.path": "apf_80211.c",
-		"vstan.wifi.client.ap": "CiscoAP-Down", "vstan.wifi.radio": "2.4GHz", "vstan.wifi.wlan.id": "1",
+		"vstan.wifi.ap.name": "wlc-example", "thread.name": "apfMsConnTask_0", "code.file.path": "apf_80211.c",
+		"vstan.wifi.client.ap": "ap-example", "vstan.wifi.radio": "2.4GHz", "vstan.wifi.wlan.id": "1",
 	} {
 		if got := attrStr(t, a, k); got != want {
 			t.Errorf("%s = %q, want %q", k, got, want)
@@ -45,7 +45,7 @@ func TestCisco_WLCLine_SetsTheAttributesTheHostAndTheCleanMessage(t *testing.T) 
 	if attrStr(t, res.Attributes(), "host.name") != "wifi-ap.home.example.com" || attrStr(t, res.Attributes(), "service.name") != "APF" {
 		t.Errorf("resource = %v", res.Attributes().AsRaw())
 	}
-	if got, want := lr.Body().Str(), "Client Association 00:00:5e:00:53:01 ap CiscoAP-Down wlan 1 radio 2.4GHz"; got != want {
+	if got, want := lr.Body().Str(), "Client Association 00:00:5e:00:53:01 ap ap-example wlan 1 radio 2.4GHz"; got != want {
 		t.Errorf("body = %q, want %q", got, want)
 	}
 	if got := attrStr(t, a, "client.mac.address"); got != "00:00:5e:00:53:01" {
@@ -327,12 +327,12 @@ func TestCisco_RewriteOff_KeepsTheBodyApartFromThePriorityPrefix(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.Cisco.RewriteMessages = false
 	h := newHarness(t, cfg)
-	in := ciscoInput("DownAP-Master: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: Client Association", "wifi-ap.home.example.com",
-		"<133>DownAP-Master: message")
+	in := ciscoInput("wlc-example: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: Client Association", "wifi-ap.home.example.com",
+		"<133>wlc-example: message")
 
 	lr, _ := h.run(in)
 
-	if lr.Body().Str() != "DownAP-Master: message" {
+	if lr.Body().Str() != "wlc-example: message" {
 		t.Errorf("body = %q", lr.Body().Str())
 	}
 }

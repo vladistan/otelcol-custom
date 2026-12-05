@@ -42,6 +42,9 @@ replaces:
   - github.com/vladistan/otelcol-custom/processor/processlifetimeprocessor => ../../processor/processlifetimeprocessor
   - github.com/vladistan/otelcol-custom/receiver/zfskstatreceiver => ../../receiver/zfskstatreceiver
   - github.com/vladistan/otelcol-custom/receiver/hwmonreceiver => ../../receiver/hwmonreceiver
+  - github.com/vladistan/otelcol-custom/receiver/smartreceiver => ../../receiver/smartreceiver
+  - github.com/vladistan/otelcol-custom/receiver/smartdecode => ../../receiver/smartdecode
+  - github.com/vladistan/otelcol-custom/receiver/hwschema => ../../receiver/hwschema
 # =============================================================================
 # Extensions - Minimal set for edge deployments
 # =============================================================================
@@ -73,6 +76,8 @@ receivers:
   - gomod: github.com/vladistan/otelcol-custom/receiver/zfskstatreceiver v0.0.0
   # Temperature sensors (hw.*) from sysctl on FreeBSD
   - gomod: github.com/vladistan/otelcol-custom/receiver/hwmonreceiver v0.0.0
+  # NVMe and SATA disk health; on FreeBSD amd64 SATA drives through the CAM pass-through
+  - gomod: github.com/vladistan/otelcol-custom/receiver/smartreceiver v0.0.0
 # =============================================================================
 # Processors - Minimal processing for edge
 # =============================================================================

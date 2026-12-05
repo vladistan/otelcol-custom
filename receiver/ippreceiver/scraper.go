@@ -20,12 +20,15 @@ const (
 	metricReachable = "printer.ipp.reachable"
 	metricAccepting = "printer.ipp.accepting_jobs"
 	metricQueued    = "printer.ipp.queued_jobs"
+	metricUpTime    = "printer.ipp.uptime"
+	metricMessage   = "printer.ipp.state_message"
 
 	attrState    = "printer.ipp.state"
 	attrReason   = "printer.ipp.reason"
 	attrSeverity = "printer.ipp.reason.severity"
 	attrMarkName = "printer.ipp.marker.name"
 	attrMarkType = "printer.ipp.marker.type"
+	attrMessage  = "printer.ipp.message"
 
 	reasonNone = "none"
 )
@@ -94,6 +97,8 @@ func printerMetrics(printer string, attrs map[string][]value, now time.Time) pme
 	s.accepting(attrs["printer-is-accepting-jobs"])
 	s.queued(attrs["queued-job-count"])
 	s.markers(attrs["marker-levels"], attrs["marker-names"], attrs["marker-types"])
+	s.upTime(attrs["printer-up-time"])
+	s.stateMessage(attrs["printer-state-message"])
 	return s.metrics()
 }
 
@@ -188,4 +193,31 @@ func (s *series) markers(levels, names, types []value) {
 		}
 		dp.SetDoubleValue(float64(pct) / 100)
 	}
+}
+
+// upTime emits printer-up-time, in seconds, as a gauge; a negative value gives no point.
+func (s *series) upTime(vals []value) {
+	if len(vals) == 0 {
+		return
+	}
+	n, ok := vals[0].asInt()
+	if !ok || n < 0 {
+		return
+	}
+	dp := s.point(metricUpTime, "Seconds since the printer started", "s")
+	dp.SetIntValue(int64(n))
+}
+
+// stateMessage emits 1 with the text in an attribute; an empty message gives no point.
+func (s *series) stateMessage(vals []value) {
+	if len(vals) == 0 {
+		return
+	}
+	text := vals[0].asString()
+	if text == "" {
+		return
+	}
+	dp := s.point(metricMessage, "1 while the printer reports a printer-state-message", "1")
+	dp.Attributes().PutStr(attrMessage, text)
+	dp.SetIntValue(1)
 }

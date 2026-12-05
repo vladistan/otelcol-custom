@@ -105,7 +105,7 @@ func overrideTrailInput(session, eventID string) input {
 
 func TestConsume_ServiceOverrides_ListedName_Replaced(t *testing.T) {
 	cfg := defaultConfig()
-	cfg.ServiceNameOverrides = map[string]string{"TestRole/test-session": "ops-team"}
+	cfg.ServiceNameOverrides = map[string]string{"ssm": "ops-team"}
 	h := newHarness(t, cfg)
 
 	_, res := h.run(overrideTrailInput("test-session", "e1"))
@@ -122,8 +122,8 @@ func TestConsume_ServiceOverrides_UnlistedName_Untouched(t *testing.T) {
 
 	_, res := h.run(overrideTrailInput("test-session", "e1"))
 
-	if got := attrStr(t, res.Attributes(), "service.name"); got != "TestRole/test-session" {
-		t.Fatalf("service.name = %q, want TestRole/test-session", got)
+	if got := attrStr(t, res.Attributes(), "service.name"); got != "ssm" {
+		t.Fatalf("service.name = %q, want ssm", got)
 	}
 }
 
@@ -132,17 +132,18 @@ func TestConsume_ServiceOverrides_NilMap_NoOp(t *testing.T) {
 
 	_, res := h.run(overrideTrailInput("test-session", "e1"))
 
-	if got := attrStr(t, res.Attributes(), "service.name"); got != "TestRole/test-session" {
-		t.Fatalf("service.name = %q, want TestRole/test-session", got)
+	if got := attrStr(t, res.Attributes(), "service.name"); got != "ssm" {
+		t.Fatalf("service.name = %q, want ssm", got)
 	}
 }
 
 func TestConsume_ServiceOverrides_MixedBatch_PerRecord(t *testing.T) {
 	cfg := defaultConfig()
-	cfg.ServiceNameOverrides = map[string]string{"TestRole/test-session": "ops-team"}
+	cfg.ServiceNameOverrides = map[string]string{"ssm": "ops-team"}
 	h := newHarness(t, cfg)
 	ld := overrideTrailInput("test-session", "e1").logs()
 	second := overrideTrailInput("other-session", "e2").logs()
+	second.ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().At(0).Attributes().PutStr("rpc.method", "ec2.amazonaws.com/DescribeInstances")
 	second.ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().At(0).CopyTo(ld.ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().AppendEmpty())
 
 	if err := h.proc.ConsumeLogs(t.Context(), ld); err != nil {
@@ -161,7 +162,7 @@ func TestConsume_ServiceOverrides_MixedBatch_PerRecord(t *testing.T) {
 			}
 		}
 	}
-	if len(got) != 2 || got["e1"] != "ops-team" || got["e2"] != "TestRole/other-session" {
+	if len(got) != 2 || got["e1"] != "ops-team" || got["e2"] != "ec2" {
 		t.Fatalf("per-record services = %v", got)
 	}
 }

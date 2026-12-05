@@ -7,16 +7,18 @@ package logshapeprocessor
 
 import (
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/vladistan/otelcol-custom/processor/logshapeprocessor/internal/charon"
 )
 
-// charonService is the journal unit of the strongSwan starter, with or without the ".service" suffix.
-const charonService = "strongswan-starter"
+// The journal records the charon daemon under the unit of the strongSwan starter; a syslog record names
+// the daemon itself. Both names count with or without the ".service" suffix.
+var charonServices = []string{"strongswan-starter", "charon"}
 
-// charonBranch shapes the lines of the strongSwan charon daemon, which the journal records under the
-// strongswan-starter service. It replaces the charonlog processor; a pipeline runs one of the two.
+// charonBranch shapes the lines of the strongSwan charon daemon: journal records of the strongswan-starter
+// service and syslog records of the charon service. It replaces the charonlog processor; a pipeline runs one of the two.
 type charonBranch struct{}
 
 func newCharonBranch() *charonBranch { return &charonBranch{} }
@@ -25,7 +27,7 @@ func (*charonBranch) name() string { return "charon" }
 
 func (*charonBranch) claims(r *rec) bool {
 	v, ok := r.res.Attributes().Get(serviceKey)
-	if !ok || strings.TrimSuffix(v.Str(), ".service") != charonService {
+	if !ok || !slices.Contains(charonServices, strings.TrimSuffix(v.Str(), ".service")) {
 		return false
 	}
 	info, ok := charon.Parse(r.body)

@@ -5,21 +5,21 @@
         "deprecatedCount": 1,
         "kind": "Event",
         "metadata": {
-          "name": "otel-cluster.18e1a856e40c095e",
+          "name": "otel-kube.2222222222222222",
           "namespace": "opentelemetry"
         },
-        "note": "Scaled down replica set otel-cluster-8676dd6bcc from 1 to 0",
+        "note": "Scaled down replica set otel-kube-4444444444 from 1 to 0",
         "reason": "ScalingReplicaSet",
         "regarding": {
           "kind": "Deployment",
-          "name": "otel-cluster",
+          "name": "otel-kube",
           "namespace": "opentelemetry"
         },
         "type": "Normal"
       },
       "type": "ADDED"
     },
-    "name": "apps-eks-v0 event scaling replica set"
+    "name": "cluster-b event scaling replica set"
   },
   {
     "body": {
@@ -27,11 +27,11 @@
         "kind": "Pod",
         "metadata": {
           "labels": {
-            "app": "docs",
-            "job-name": "worker-29883180"
+            "app": "blog",
+            "job-name": "worker-10000003"
           },
-          "name": "worker-29883180-rngns",
-          "namespace": "docs"
+          "name": "worker-10000003-55555",
+          "namespace": "blog"
         },
         "status": {
           "phase": "Pending"
@@ -39,7 +39,7 @@
       },
       "type": "ADDED"
     },
-    "name": "apps-eks-v0 pod pending job"
+    "name": "cluster-b pod pending job"
   },
   {
     "body": {
@@ -47,14 +47,14 @@
         "deprecatedCount": 1,
         "kind": "Event",
         "metadata": {
-          "name": "otel-cluster.18e1a85bc84e1981",
+          "name": "otel-kube.3333333333333333",
           "namespace": "opentelemetry"
         },
-        "note": "Scaled down replica set otel-cluster-86cf85fc96 from 1 to 0",
+        "note": "Scaled down replica set otel-kube-5555555555 from 1 to 0",
         "reason": "ScalingReplicaSet",
         "regarding": {
           "kind": "Deployment",
-          "name": "otel-cluster",
+          "name": "otel-kube",
           "namespace": "opentelemetry"
         },
         "type": "Normal"
@@ -68,7 +68,7 @@
       "object": {
         "kind": "Pod",
         "metadata": {
-          "name": "coredns-79b94494c7-4g4tb",
+          "name": "coredns-6666666666-66666",
           "namespace": "kube-system"
         },
         "spec": {

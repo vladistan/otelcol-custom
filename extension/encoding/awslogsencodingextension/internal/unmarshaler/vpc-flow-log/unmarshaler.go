@@ -100,6 +100,12 @@ type Config struct {
 	// When defined, this is used for parsing CloudWatch bound VPC flow logs.
 	Format string `mapstructure:"format"`
 
+	// RawFields adds the four address fields as they appear in the record
+	// (srcaddr, dstaddr, pkt-srcaddr, pkt-dstaddr) and the protocol number
+	// as attributes. The merged source and destination attributes stay as
+	// they are. Local patch: off by default.
+	RawFields bool `mapstructure:"raw_fields"`
+
 	// parsedFormat holds the parsed fields from Format.
 	parsedFormat []string
 
@@ -660,7 +666,7 @@ func (v *VPCFlowLogUnmarshaler) handleField(
 
 // handleStringField applies a string value for the given field to resource/record/addr.
 // If the field is not recognized, it returns false.
-func (*VPCFlowLogUnmarshaler) handleStringField(
+func (v *VPCFlowLogUnmarshaler) handleStringField(
 	field string,
 	value string,
 	resourceLogs plog.ResourceLogs,
@@ -674,15 +680,19 @@ func (*VPCFlowLogUnmarshaler) handleStringField(
 	case "srcaddr":
 		// handled later
 		addr.source = value
+		v.putRaw(record, rawSrcAddr, value)
 	case "pkt-srcaddr":
 		// handled later
 		addr.pktSource = value
+		v.putRaw(record, rawPktSrcAddr, value)
 	case "dstaddr":
 		// handled later
 		addr.destination = value
+		v.putRaw(record, rawDstAddr, value)
 	case "pkt-dstaddr":
 		// handled later
 		addr.pktDestination = value
+		v.putRaw(record, rawPktDstAddr, value)
 	case "account-id":
 		resourceLogs.Resource().Attributes().PutStr(string(conventions.CloudAccountIDKey), value)
 	case "vpc-id":
@@ -798,6 +808,9 @@ func (v *VPCFlowLogUnmarshaler) handleInt64Field(
 			return false, fmt.Errorf("protocol number %d does not have a protocol name", protocolNumber)
 		}
 		record.Attributes().PutStr(string(conventions.NetworkProtocolNameKey), protocolNames[protocolNumber])
+		if v.cfg.RawFields {
+			record.Attributes().PutInt(rawProtocol, value)
+		}
 	case "packets":
 		record.Attributes().PutInt("aws.vpc.flow.packets", value)
 	case "bytes":
@@ -829,6 +842,22 @@ func (v *VPCFlowLogUnmarshaler) handleInt64Field(
 		return false, nil
 	}
 	return true, nil
+}
+
+// Attribute names of the raw fields written when Config.RawFields is set.
+const (
+	rawSrcAddr    = "aws.vpc.flow.srcaddr"
+	rawDstAddr    = "aws.vpc.flow.dstaddr"
+	rawPktSrcAddr = "aws.vpc.flow.pkt_srcaddr"
+	rawPktDstAddr = "aws.vpc.flow.pkt_dstaddr"
+	rawProtocol   = "aws.vpc.flow.protocol"
+)
+
+// putRaw writes one raw field as a string attribute when Config.RawFields is set.
+func (v *VPCFlowLogUnmarshaler) putRaw(record plog.LogRecord, key, value string) {
+	if v.cfg.RawFields {
+		record.Attributes().PutStr(key, value)
+	}
 }
 
 // address stores the four fields related to the address

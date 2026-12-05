@@ -54,6 +54,10 @@ if [ "$(cat "$SCRATCH/conn")" = false ]; then pass "connections enabled is false
 expect_grep "filelog reads /var/log/messages" 'include:.*/var/log/messages' "$CONFIG"
 expect_grep "zfskstat uses the sysctl source" '^[[:space:]]+source:[[:space:]]+sysctl' "$CONFIG"
 
+expect_grep "the config has the smart receiver" '^  smart:$' "$CONFIG"
+expect_grep "the metrics pipeline reads smart" 'receivers: \[.*\bsmart\b.*\]' "$CONFIG"
+expect_grep "the docs say smart is in the FreeBSD build" '`smart`.*In the build' "$DOC"
+
 # Release recipes list the asset.
 just -n stage-public-artifacts >"$SCRATCH/stage" 2>&1 || true
 expect_grep "the stage recipe copies the FreeBSD asset" "otelcol-edge-.*-freebsd-amd64" "$SCRATCH/stage"

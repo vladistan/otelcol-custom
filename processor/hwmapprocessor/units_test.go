@@ -21,9 +21,9 @@ func TestUnits_EveryUnitTheMappingTableNeedsLoads(t *testing.T) {
 	}
 }
 
-// The list is closed: a unit the table does not use is added when a table row needs it.
+// An unknown plain unit is refused; a curly-brace unit is always allowed.
 func TestUnits_AUnitOutsideTheListIsRefusedWithTheRuleNamed(t *testing.T) {
-	for _, unit := range []string{"J", "bit/s", "{client}", "%", "cel", "furlongs"} {
+	for _, unit := range []string{"J", "bit/s", "client", "%", "cel", "furlongs", "{}", "{a b}", "{a", "a}"} {
 		r := goodRule("a")
 		r.Unit = unit
 
@@ -32,5 +32,22 @@ func TestUnits_AUnitOutsideTheListIsRefusedWithTheRuleNamed(t *testing.T) {
 		if assert.Error(t, err, unit) {
 			assert.Contains(t, err.Error(), `rule "a"`, unit)
 		}
+	}
+}
+
+func TestUnits_CurlyBraceUnitsPassAndUnknownPlainUnitFails(t *testing.T) {
+	for _, unit := range []string{"{impression}", "{sheet}", "{count}", "{alert}"} {
+		r := goodRule("a")
+		r.Unit = unit
+
+		assert.NoError(t, (&Config{Rules: []Rule{r}}).Validate(), unit)
+	}
+	r := goodRule("a")
+	r.Unit = "impression"
+
+	err := (&Config{Rules: []Rule{r}}).Validate()
+
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), `unknown unit "impression"`)
 	}
 }

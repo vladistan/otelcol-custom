@@ -48,11 +48,11 @@ func TestConsume_CloudTrail_AssumedRoleRecord_ShapesEveryField(t *testing.T) {
 	if got := lr.Body().Str(); got != "ssm:GetParameter /instance-access/mappings/general" {
 		t.Fatalf("body = %q", got)
 	}
-	if lr.SeverityNumber() != plog.SeverityNumberUnspecified || lr.SeverityText() != "" {
-		t.Fatalf("severity = %d %q, want unset", lr.SeverityNumber(), lr.SeverityText())
+	if lr.SeverityNumber() != plog.SeverityNumberInfo || lr.SeverityText() != "INFO" {
+		t.Fatalf("severity = %d %q, want INFO", lr.SeverityNumber(), lr.SeverityText())
 	}
 	r := res.Attributes()
-	if attrStr(t, r, "service.name") != "TestRole/test-session" || attrStr(t, r, "host.name") != "test-ops" ||
+	if attrStr(t, r, "service.name") != "ssm" || attrStr(t, r, "host.name") != "TestRole/test-session" ||
 		attrStr(t, r, "cloud.account.name") != "test-ops" || attrStr(t, r, "cloud.account.id") != cloudTrailTestAccount {
 		t.Fatalf("resource = %v", r.AsRaw())
 	}
@@ -123,14 +123,14 @@ func TestConsume_CloudTrail_ErrorCodes_AccessDeniedIsErrorOthersWarn(t *testing.
 	}
 }
 
-func TestConsume_CloudTrail_EmptyErrorCode_StaysUnset(t *testing.T) {
+func TestConsume_CloudTrail_EmptyErrorCode_GivesInfo(t *testing.T) {
 	h := newHarness(t, cloudTrailConfig())
 	attrs := cloudTrailRoleAttrs()
 	attrs["aws.error.code"] = ""
 
 	lr, _ := h.run(cloudTrailInput(attrs))
 
-	if lr.SeverityNumber() != plog.SeverityNumberUnspecified {
+	if lr.SeverityNumber() != plog.SeverityNumberInfo {
 		t.Fatalf("severity = %d", lr.SeverityNumber())
 	}
 }
@@ -147,28 +147,34 @@ func TestConsume_CloudTrail_CallerByIdentityType_Cases(t *testing.T) {
 		{"saml user name", map[string]any{"aws.principal.type": "SAMLUser", "user.name": "carol"}, "carol"},
 		{"web identity user name", map[string]any{"aws.principal.type": "WebIdentityUser", "user.name": "dave"}, "dave"},
 		{"account gives the alias", map[string]any{"aws.principal.type": "AWSAccount", "aws.user_identity.account_id": cloudTrailTestAccount}, "test-ops"},
-		{"account without alias gives the id", map[string]any{"aws.principal.type": "AWSAccount", "aws.user_identity.account_id": "999988887777"}, "999988887777"},
+		{"account without alias gives the id", map[string]any{"aws.principal.type": "AWSAccount", "aws.user_identity.account_id": "210987654321"}, "210987654321"},
 		{"aws service gives the service", map[string]any{"aws.principal.type": "AWSService", "aws.user_identity.invoked_by": "ssm.amazonaws.com"}, "ssm"},
 		{"aws service keeps AWS Internal text", map[string]any{"aws.principal.type": "AWSService", "aws.user_identity.invoked_by": "AWS Internal"}, "AWS Internal"},
-		{"no type gives cloudtrail", map[string]any{"aws.principal.arn": "arn:aws:iam::111122223333:user/alice"}, "cloudtrail"},
-		{"unknown type gives cloudtrail", map[string]any{"aws.principal.type": "Root", "user.name": "root"}, "cloudtrail"},
+		{"no type gives no host", map[string]any{"aws.principal.arn": "arn:aws:iam::111122223333:user/alice"}, ""},
+		{"unknown type gives no host", map[string]any{"aws.principal.type": "FutureType", "user.name": "x"}, ""},
+		{"root gives root", map[string]any{"aws.principal.type": "Root"}, "root"},
+		{"root ignores user.name", map[string]any{"aws.principal.type": "Root", "user.name": "someone"}, "root"},
 		{"over-long role and session are cut", map[string]any{"aws.principal.type": "AssumedRole", "aws.principal.arn": "arn:aws:sts::111122223333:assumed-role/R/a-very-long-session-name-that-keeps-going"}, "R/a-very-long-session-name-that-"},
 	}
 	for _, c := range cases {
 		h := newHarness(t, cloudTrailConfig())
 		_, res := h.run(cloudTrailInput(c.attrs))
-		if got := attrStr(t, res.Attributes(), "service.name"); got != c.want {
-			t.Errorf("%s: service.name = %q, want %q", c.name, got, c.want)
+		got := ""
+		if v, ok := res.Attributes().Get("host.name"); ok {
+			got = v.Str()
+		}
+		if got != c.want {
+			t.Errorf("%s: host.name = %q, want %q", c.name, got, c.want)
 		}
 	}
 }
 
-func TestConsume_CloudTrail_UnlistedAccount_HostIsIDAndNoAccountName(t *testing.T) {
+func TestConsume_CloudTrail_UnlistedAccount_HostIsThePrincipalAndNoAccountName(t *testing.T) {
 	h := newHarness(t, defaultConfig())
 
 	_, res := h.run(cloudTrailInput(cloudTrailRoleAttrs()))
 
-	if attrStr(t, res.Attributes(), "host.name") != cloudTrailTestAccount {
+	if attrStr(t, res.Attributes(), "host.name") != "TestRole/test-session" {
 		t.Fatalf("resource = %v", res.Attributes().AsRaw())
 	}
 	absent(t, res.Attributes(), "cloud.account.name")
@@ -182,19 +188,22 @@ func TestConsume_CloudTrail_AccountIDOnRecord_IsUsed(t *testing.T) {
 
 	_, res := h.run(in)
 
-	if attrStr(t, res.Attributes(), "host.name") != "test-ops" {
+	if attrStr(t, res.Attributes(), "cloud.account.name") != "test-ops" {
 		t.Fatalf("resource = %v", res.Attributes().AsRaw())
 	}
 }
 
-func TestConsume_CloudTrail_NoAccountID_NoHost(t *testing.T) {
+func TestConsume_CloudTrail_NoAccountID_NoAccountName(t *testing.T) {
 	h := newHarness(t, cloudTrailConfig())
 	in := cloudTrailInput(cloudTrailRoleAttrs())
 	in.resource = map[string]any{}
 
 	_, res := h.run(in)
 
-	absent(t, res.Attributes(), "host.name", "cloud.account.name")
+	absent(t, res.Attributes(), "cloud.account.name")
+	if attrStr(t, res.Attributes(), "host.name") != "TestRole/test-session" {
+		t.Fatalf("resource = %v", res.Attributes().AsRaw())
+	}
 }
 
 func TestConsume_CloudTrail_Malformed_DoesNotPanic(t *testing.T) {
@@ -295,7 +304,7 @@ func TestConsume_CloudTrail_MixedBatch_EachRecordKeepsItsOwnIdentity(t *testing.
 		rec("three", "arn:aws:sts::111122223333:assumed-role/R/carol-session", "111122223333"),
 	})
 
-	wants := []struct{ service, host string }{
+	wants := []struct{ host, account string }{
 		{"R/alice-session", "alias-a"}, {"R/bob-session", "alias-b"}, {"R/carol-session", "alias-a"},
 	}
 	if len(out) != len(wants) {
@@ -303,7 +312,7 @@ func TestConsume_CloudTrail_MixedBatch_EachRecordKeepsItsOwnIdentity(t *testing.
 	}
 	for i, w := range wants {
 		r := out[i].res.Attributes()
-		if attrStr(t, r, "service.name") != w.service || attrStr(t, r, "host.name") != w.host || attrStr(t, r, "cloud.account.name") != w.host {
+		if attrStr(t, r, "service.name") != "ssm" || attrStr(t, r, "host.name") != w.host || attrStr(t, r, "cloud.account.name") != w.account {
 			t.Errorf("record %d: resource %v, want %+v", i, r.AsRaw(), w)
 		}
 	}

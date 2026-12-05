@@ -139,6 +139,71 @@ func TestReadATA_StandbyDiskGetsOnlyCheckPowerMode(t *testing.T) {
 	}
 }
 
+func TestReadATA_PowerModeAllowListDecidesWhetherASmartCommandIsSent(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		powerMode uint8
+		noRegs    bool
+		wantErr   error
+	}{
+		{name: "standby 0x00", powerMode: 0x00, wantErr: ErrStandby},
+		{name: "standby 0x01", powerMode: 0x01, wantErr: ErrStandby},
+		{name: "NV cache spun down 0x40", powerMode: 0x40, wantErr: ErrStandby},
+		{name: "reserved 0x02", powerMode: 0x02, wantErr: ErrPowerModeUnknown},
+		{name: "reserved 0x42", powerMode: 0x42, wantErr: ErrPowerModeUnknown},
+		{name: "unknown 0x7E", powerMode: 0x7E, wantErr: ErrPowerModeUnknown},
+		{name: "unknown 0x84", powerMode: 0x84, wantErr: ErrPowerModeUnknown},
+		{name: "unknown 0xFE", powerMode: 0xFE, wantErr: ErrPowerModeUnknown},
+		{name: "no registers returned", powerMode: 0xFF, noRegs: true, wantErr: ErrPowerModeUnknown},
+		{name: "NV cache spun up 0x41", powerMode: 0x41},
+		{name: "idle 0x80", powerMode: 0x80},
+		{name: "idle_a 0x81", powerMode: 0x81},
+		{name: "idle_b 0x82", powerMode: 0x82},
+		{name: "idle_c 0x83", powerMode: 0x83},
+		{name: "active or idle 0xFF", powerMode: 0xFF},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			disk := healthyDisk()
+			disk.powerMode, disk.noRegs = tc.powerMode, tc.noRegs
+
+			_, err := ReadATA(disk, ATAOptions{SkipIfStandby: true})
+
+			if tc.wantErr == nil {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if want := []uint8{0xE5, 0xEC, 0xD0, 0xD1, 0xDA}; !reflect.DeepEqual(disk.commands(), want) {
+					t.Errorf("commands = %#v, want %#v", disk.commands(), want)
+				}
+				return
+			}
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			}
+			if errors.Is(tc.wantErr, ErrStandby) == errors.Is(err, ErrPowerModeUnknown) {
+				t.Errorf("err = %v matches both skip errors or neither", err)
+			}
+			if want := []uint8{0xE5}; !reflect.DeepEqual(disk.commands(), want) {
+				t.Errorf("commands = %#v, want only CHECK POWER MODE", disk.commands())
+			}
+		})
+	}
+}
+
+func TestReadATA_PowerModeIsNotCheckedWhenSkipIfStandbyIsOff(t *testing.T) {
+	for _, mode := range []uint8{0x00, 0x40, 0x7E} {
+		disk := healthyDisk()
+		disk.powerMode = mode
+
+		if _, err := ReadATA(disk, ATAOptions{}); err != nil {
+			t.Fatalf("power mode %#x: %v", mode, err)
+		}
+		if disk.commands()[0] != 0xEC {
+			t.Errorf("power mode %#x: first command = %#v, want IDENTIFY", mode, disk.commands()[0])
+		}
+	}
+}
+
 func TestReadATA_ActiveDiskIsReadAfterCheckPowerMode(t *testing.T) {
 	disk := healthyDisk()
 

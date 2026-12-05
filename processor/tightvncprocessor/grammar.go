@@ -8,8 +8,12 @@ import (
 	"time"
 )
 
-// stampLen is the width of "YYYY-MM-DD HH:MM:SS:mmm"; the log has a colon, not a dot, before the milliseconds.
-const stampLen = len("2006-01-02 15:04:05:000")
+// Stamp widths: "YYYY-MM-DD HH:MM:SS" and the same with ":mmm". The log has a colon, not a dot, before the
+// milliseconds, and log level 3 leaves them out.
+const (
+	stampLen   = len("2006-01-02 15:04:05")
+	stampMsLen = len("2006-01-02 15:04:05:000")
+)
 
 // line is one parsed log line: "[ pid/ tid] stamp [:] [marker] message".
 type line struct {
@@ -42,9 +46,12 @@ func parseLine(s string) (ln line, ok bool) {
 	if start == i+1 || len(s)-start < stampLen || !isValidStamp(s[start:start+stampLen]) {
 		return ln, false
 	}
-	ln.stamp = s[start : start+stampLen]
-
 	end := start + stampLen
+	if len(s)-start >= stampMsLen && hasMillis(s[end:start+stampMsLen]) {
+		end = start + stampMsLen
+	}
+	ln.stamp = s[start:end]
+
 	rest := skipBlanks(s, end)
 	if rest == end {
 		return ln, false
@@ -83,8 +90,14 @@ func scanInt(s string, i int) (n int64, next int, ok bool) {
 	return n, i, i > start
 }
 
+// hasMillis reports whether s is ":mmm".
+func hasMillis(s string) bool {
+	return s[0] == ':' && isDigit(s[1]) && isDigit(s[2]) && isDigit(s[3])
+}
+
+// isValidStamp checks the fixed-width date and time; the caller checks the milliseconds.
 func isValidStamp(s string) bool {
-	const shape = "dddd-dd-dd dd:dd:dd:ddd"
+	const shape = "dddd-dd-dd dd:dd:dd"
 	for i := 0; i < len(shape); i++ {
 		if shape[i] == 'd' {
 			if !isDigit(s[i]) {
@@ -109,7 +122,10 @@ func parseDigits(s string) int {
 func (ln line) logTime(loc *time.Location) (t time.Time, ok bool) {
 	year, month, day := parseDigits(ln.stamp[0:4]), parseDigits(ln.stamp[5:7]), parseDigits(ln.stamp[8:10])
 	hour, minute, second := parseDigits(ln.stamp[11:13]), parseDigits(ln.stamp[14:16]), parseDigits(ln.stamp[17:19])
-	nanos := parseDigits(ln.stamp[20:23]) * int(time.Millisecond)
+	nanos := 0
+	if len(ln.stamp) == stampMsLen {
+		nanos = parseDigits(ln.stamp[20:23]) * int(time.Millisecond)
+	}
 
 	t = time.Date(year, time.Month(month), day, hour, minute, second, nanos, loc)
 	// Date rolls an impossible time forward (02:30 in a spring-forward gap, month 13) instead of failing.

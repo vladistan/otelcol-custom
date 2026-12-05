@@ -12,6 +12,12 @@ import (
 	"go.opentelemetry.io/collector/pdata/plog"
 )
 
+func serialEscaped(body string) input {
+	in := serialInput(body)
+	in.attrs["gcp.label.is_text_escaped"] = "true"
+	return in
+}
+
 func serialInput(body string) input {
 	return input{
 		body: body,

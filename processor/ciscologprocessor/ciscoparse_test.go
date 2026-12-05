@@ -18,7 +18,7 @@ func TestParseCiscoMnemonic_RealProductionSamples(t *testing.T) {
 		expected *CiscoLogInfo
 	}{
 		{
-			// Doc 1: base-cluster3-48 (Cisco IOS switch)
+			// Doc 1: access-switch-1 (Cisco IOS switch)
 			// testdata/AZsknQ9CPSMYvmTMdYE_.json
 			name:  "switch_macflap",
 			input: "661: *Dec 16 00:36:36.024: %SW_MATM-4-MACFLAP_NOTIF: Host 0000.5e00.5305 in vlan 1 is flapping between port Gi4/0/45 and port Gi4/0/43",
@@ -33,7 +33,7 @@ func TestParseCiscoMnemonic_RealProductionSamples(t *testing.T) {
 			// Doc 2: wifi-ap (Cisco WLC) - currently NOT parsed by OTTL
 			// testdata/AZsk2Q9CPSMYvmRPgIRV.json
 			name:  "wlc_client_associate",
-			input: "DownAP-Master: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1.",
+			input: "wlc-example: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1.",
 			expected: &CiscoLogInfo{
 				Facility:     "APF",
 				Severity:     "5",
@@ -45,7 +45,7 @@ func TestParseCiscoMnemonic_RealProductionSamples(t *testing.T) {
 			// Doc 3: switch-b (Cisco IOS switch)
 			// testdata/AZsk5pCYuuchI90gaOpa.json
 			name:  "switch_clockupdate",
-			input: "171: Dec 16 02:03:21.407: %SYS-6-CLOCKUPDATE: System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by vlad on vty0 (192.0.2.39).",
+			input: "171: Dec 16 02:03:21.407: %SYS-6-CLOCKUPDATE: System clock has been updated from 21:03:21 EST Mon Dec 15 2025 to 21:03:21 EST Mon Dec 15 2025, configured from console by netadmin on vty0 (192.0.2.39).",
 			expected: &CiscoLogInfo{
 				Facility:     "SYS",
 				Severity:     "6",
@@ -434,15 +434,15 @@ func TestExtractAllInterfaceNames(t *testing.T) {
 
 func TestParseWLCLog_RealProductionSample(t *testing.T) {
 	// Real WLC log from wifi-ap.home.example.com
-	input := "DownAP-Master: *apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1."
+	input := "wlc-example: *apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1."
 
 	result := ParseWLCLog(input)
 	assert.NotNil(t, result)
-	assert.Equal(t, "DownAP-Master", result.APName)
+	assert.Equal(t, "wlc-example", result.APName)
 	assert.Equal(t, "apfMsConnTask_0", result.ThreadName)
 	assert.Equal(t, "apf_80211.c", result.CodeFilepath)
 	assert.Equal(t, "13338", result.CodeLineno)
-	assert.Equal(t, "CiscoAP-Down", result.ClientAP)
+	assert.Equal(t, "ap-example", result.ClientAP)
 	assert.Equal(t, "2.4GHz", result.Radio)
 	assert.Equal(t, "1", result.WLANId)
 	// Clean message should have extracted fields removed
@@ -466,23 +466,23 @@ func TestParseWLCLog_FieldExtraction(t *testing.T) {
 	}{
 		{
 			name:         "client_associate",
-			input:        "DownAP-Master: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1.",
-			apName:       "DownAP-Master",
+			input:        "wlc-example: *apfMsConnTask_0: Dec 15 20:49:14.582: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1.",
+			apName:       "wlc-example",
 			threadName:   "apfMsConnTask_0",
 			codeFilepath: "apf_80211.c",
 			codeLineno:   "13338",
-			clientAP:     "CiscoAP-Down",
+			clientAP:     "ap-example",
 			radio:        "2.4GHz",
 			wlanId:       "1",
 		},
 		{
 			name:         "client_deauth",
-			input:        "CiscoAP-Upstairs: *apfMsConnTask_1: Dec 16 01:15:22.123: %APF-6-CLIENT_DEAUTH: apf_auth.c:5432 Client Deauthentication: AP Name: CiscoAP-Upstairs, Radio: 5GHz , WLAN Id: 2.",
-			apName:       "CiscoAP-Upstairs",
+			input:        "ap-example-2: *apfMsConnTask_1: Dec 16 01:15:22.123: %APF-6-CLIENT_DEAUTH: apf_auth.c:5432 Client Deauthentication: AP Name: ap-example-2, Radio: 5GHz , WLAN Id: 2.",
+			apName:       "ap-example-2",
 			threadName:   "apfMsConnTask_1",
 			codeFilepath: "apf_auth.c",
 			codeLineno:   "5432",
-			clientAP:     "CiscoAP-Upstairs",
+			clientAP:     "ap-example-2",
 			radio:        "5GHz",
 			wlanId:       "2",
 		},
@@ -537,7 +537,7 @@ func TestParseWLCLog_NoMatch(t *testing.T) {
 		},
 		{
 			name:  "missing_asterisk",
-			input: "DownAP-Master: apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE:",
+			input: "wlc-example: apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE:",
 		},
 	}
 
@@ -557,7 +557,7 @@ func TestIsWLCLog(t *testing.T) {
 	}{
 		{
 			name:     "wlc_log",
-			input:    "DownAP-Master: *apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE:",
+			input:    "wlc-example: *apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE:",
 			expected: true,
 		},
 		{
@@ -588,7 +588,7 @@ func TestCleanWLCMessage(t *testing.T) {
 	}{
 		{
 			name:     "full_extraction",
-			input:    "Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: CiscoAP-Down, Radio: 2.4GHz , WLAN Id: 1.",
+			input:    "Client Association: Client MAC: 00:00:5e:00:53:08, AP Name: ap-example, Radio: 2.4GHz , WLAN Id: 1.",
 			expected: "Client Association",
 		},
 		{

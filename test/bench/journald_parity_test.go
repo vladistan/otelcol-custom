@@ -25,7 +25,7 @@ import (
 const (
 	gatewayConfig   = "../configs/local-gateway.yaml"
 	journaldFixture = "../../processor/journaldprocessor/testdata/records.json"
-	otelMainText    = "testdata/otel-main-transform-journald.yaml"
+	otelHubText     = "testdata/otel-hub-transform-journald.yaml"
 	ottlBlock       = "transform/journald"
 )
 
@@ -63,20 +63,20 @@ func newOTTL(t testing.TB, sink consumer.Logs) processor.Logs {
 	return newOTTLFromBlock(t, sink, block)
 }
 
-// newOTTLOtelMain builds the block from the text delivered for otel-main.
-func newOTTLOtelMain(t testing.TB, sink consumer.Logs) processor.Logs {
+// newOTTLOtelHub builds the block from the text delivered for otel-hub.
+func newOTTLOtelHub(t testing.TB, sink consumer.Logs) processor.Logs {
 	t.Helper()
-	raw, err := os.ReadFile(otelMainText)
+	raw, err := os.ReadFile(otelHubText)
 	if err != nil {
-		t.Fatalf("read otel-main text: %v", err)
+		t.Fatalf("read otel-hub text: %v", err)
 	}
 	var doc map[string]map[string]any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		t.Fatalf("parse otel-main text: %v", err)
+		t.Fatalf("parse otel-hub text: %v", err)
 	}
 	block, ok := doc[ottlBlock]
 	if !ok {
-		t.Fatalf("%s not found in %s", ottlBlock, otelMainText)
+		t.Fatalf("%s not found in %s", ottlBlock, otelHubText)
 	}
 	return newOTTLFromBlock(t, sink, block)
 }
@@ -248,9 +248,9 @@ func TestJournaldParity_MixedUnits_OnlyD5Differs(t *testing.T) {
 	}
 }
 
-func TestJournaldParity_OtelMainText_EachPriorityMatches(t *testing.T) {
+func TestJournaldParity_OtelHubText_EachPriorityMatches(t *testing.T) {
 	ottlSink, journaldSink := new(consumertest.LogsSink), new(consumertest.LogsSink)
-	ottl, journald := newOTTLOtelMain(t, ottlSink), newJournald(t, journaldSink)
+	ottl, journald := newOTTLOtelHub(t, ottlSink), newJournald(t, journaldSink)
 
 	for _, priority := range []string{"0", "1", "2", "3", "4", "5", "6", "7"} {
 		record := map[string]any{"_HOSTNAME": "host-a.example.com", "PRIORITY": priority, "MESSAGE": "m"}
@@ -259,9 +259,9 @@ func TestJournaldParity_OtelMainText_EachPriorityMatches(t *testing.T) {
 		_, lrJournald := singleRecord(t, runThrough(t, journald, journaldSink, batchOf(t, record)))
 
 		if priority == "5" {
-			// PRIORITY 5: the otel-main block has no rule for it, while journaldprocessor maps it to INFO. The difference is intended.
+			// PRIORITY 5: the otel-hub block has no rule for it, while journaldprocessor maps it to INFO. The difference is intended.
 			if lrOTTL.SeverityNumber() != plog.SeverityNumberUnspecified || lrOTTL.SeverityText() != "" {
-				t.Errorf("PRIORITY 5: otel-main OTTL gave %v/%q, expected the block to leave it unset",
+				t.Errorf("PRIORITY 5: otel-hub OTTL gave %v/%q, expected the block to leave it unset",
 					lrOTTL.SeverityNumber(), lrOTTL.SeverityText())
 			}
 			if lrJournald.SeverityNumber() != plog.SeverityNumberInfo || lrJournald.SeverityText() != "INFO" {
@@ -270,7 +270,7 @@ func TestJournaldParity_OtelMainText_EachPriorityMatches(t *testing.T) {
 			continue
 		}
 		if lrJournald.SeverityNumber() != lrOTTL.SeverityNumber() || lrJournald.SeverityText() != lrOTTL.SeverityText() {
-			t.Errorf("PRIORITY %s: journald %v/%q, otel-main OTTL %v/%q", priority,
+			t.Errorf("PRIORITY %s: journald %v/%q, otel-hub OTTL %v/%q", priority,
 				lrJournald.SeverityNumber(), lrJournald.SeverityText(), lrOTTL.SeverityNumber(), lrOTTL.SeverityText())
 		}
 	}

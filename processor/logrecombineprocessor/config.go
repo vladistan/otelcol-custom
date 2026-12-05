@@ -103,6 +103,12 @@ type Config struct {
 	// MaxTextSize is the size in bytes at which a glued sequence is passed on. Glue mode only.
 	// Default: 65536
 	MaxTextSize int `mapstructure:"max_text_size"`
+
+	// TracebackJoin joins the continuation lines of a Python traceback or a Go stack trace into
+	// the record they belong to (see trace.go). The stream is the buffer key. The joined record
+	// takes the severity of the ERROR record before it, and the trace goes to exception.stacktrace.
+	// Needs max_text_size. Default: false (off, records pass as they arrive)
+	TracebackJoin bool `mapstructure:"traceback_join"`
 }
 
 var _ component.Config = (*Config)(nil)
@@ -129,6 +135,9 @@ func (cfg *Config) Validate() error {
 	}
 	if cfg.MaxSources <= 0 {
 		return errors.New("max_sources must be positive")
+	}
+	if cfg.TracebackJoin && cfg.MaxTextSize <= 0 {
+		return errors.New("max_text_size must be positive when traceback_join is on")
 	}
 	return cfg.validateGlue()
 }

@@ -16,7 +16,7 @@ const (
 	wrapSmartd5424 = "1 2026-11-20T00:03:18.148343+01:00 nas smartd 1517 - - Device: /dev/sda [SAT], 2 Currently unreadable (pending) sectors"
 	wrapSSMIso     = "2026-11-20T00:03:18.148343+01:00 docker-host amazon-ssm-agent[1517]: " + ssmWarn
 	wrapSSM3164    = "Nov 20 00:03:18 docker-host amazon-ssm-agent[1517]: " + ssmWarn
-	wrapPlainIso   = "2026-11-20T00:03:18.148343+01:00 nas sshd[12]: Accepted publickey for tyler"
+	wrapPlainIso   = "2026-11-20T00:03:18.148343+01:00 nas sshd[12]: Accepted publickey for alice"
 )
 
 func resText(t *testing.T, res pcommon.Resource, key string) string {
@@ -63,7 +63,7 @@ func TestSyslogUnwrap_Rfc3164WrapperAroundAnAgentLine_GivesTheInnerParse(t *test
 func TestSyslogUnwrap_IsoWrapperAroundPlainText_GivesHostServicePidAndTime(t *testing.T) {
 	lr, res := runW4(t, input{body: wrapPlainIso})
 
-	w4Body(t, lr, "Accepted publickey for tyler")
+	w4Body(t, lr, "Accepted publickey for alice")
 	w4Severity(t, lr, plog.SeverityNumberUnspecified, "")
 	w4Time(t, lr, time.Date(2026, 11, 19, 23, 3, 18, 148343000, time.UTC))
 	if resText(t, res, "host.name") != "nas" || resText(t, res, "service.name") != "sshd" {

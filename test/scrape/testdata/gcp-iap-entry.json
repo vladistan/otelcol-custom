@@ -1,0 +1,31 @@
+{
+  "_note": "invented",
+  "logName": "projects/proj-example/logs/cloudaudit.googleapis.com%2Fdata_access",
+  "protoPayload": {
+    "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+    "authenticationInfo": {
+      "principalEmail": "alice@example.com"
+    },
+    "authorizationInfo": [
+      {
+        "granted": true,
+        "permission": "iap.tunnelInstances.accessViaIAP",
+        "resource": "projects/proj-example/iap_tcp/locations/us-central1/destGroups/group-1"
+      }
+    ],
+    "methodName": "AuthorizeUser",
+    "requestMetadata": {
+      "callerIp": "192.0.2.20"
+    },
+    "resourceName": "projects/proj-example/iap_tcp/locations/us-central1/destGroups/group-1",
+    "serviceName": "iap.googleapis.com"
+  },
+  "resource": {
+    "labels": {
+      "project_id": "proj-example"
+    },
+    "type": "gce_instance"
+  },
+  "severity": "INFO",
+  "timestamp": "2026-10-25T10:00:04Z"
+}

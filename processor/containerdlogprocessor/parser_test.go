@@ -20,7 +20,7 @@ func TestIsContainerdLog(t *testing.T) {
 		},
 		{
 			name:     "Valid info log",
-			body:     `time="2025-12-20T00:36:52.452501259Z" level=info msg="shim disconnected" id=655b77c4cc5f58bc3077cf504c9949194e359bc3595ba38024e707cf944ff187 namespace=moby`,
+			body:     `time="2025-12-20T00:36:52.452501259Z" level=info msg="shim disconnected" id=1111111111111111111111111111111111111111111111111111111111111111 namespace=moby`,
 			expected: true,
 		},
 		{
@@ -72,30 +72,30 @@ func TestParseContainerdLog(t *testing.T) {
 		},
 		{
 			name:              "shim disconnected",
-			body:              `time="2025-12-20T00:36:52.452501259Z" level=info msg="shim disconnected" id=655b77c4cc5f58bc3077cf504c9949194e359bc3595ba38024e707cf944ff187 namespace=moby`,
+			body:              `time="2025-12-20T00:36:52.452501259Z" level=info msg="shim disconnected" id=1111111111111111111111111111111111111111111111111111111111111111 namespace=moby`,
 			expectedLevel:     "info",
 			expectedMessage:   "shim disconnected",
-			expectedContainer: "655b77c4cc5f58bc3077cf504c9949194e359bc3595ba38024e707cf944ff187", // pragma: allowlist secret
+			expectedContainer: "1111111111111111111111111111111111111111111111111111111111111111", // pragma: allowlist secret
 			expectedNamespace: "moby",
-			expectedCleanMsg:  "containerd: shim disconnect 655b77c4cc5f",
+			expectedCleanMsg:  "containerd: shim disconnect 111111111111",
 		},
 		{
 			name:              "container event discarded - deleted",
-			body:              `time="2026-01-02T04:18:04.077043798Z" level=info msg="container event discarded" container=42620fadf6482c2b4dd79d34b4a58a0f21d15c89b55b2c5147315cb75af7649c type=CONTAINER_DELETED_EVENT`,
+			body:              `time="2026-01-02T04:18:04.077043798Z" level=info msg="container event discarded" container=2222222222222222222222222222222222222222222222222222222222222222 type=CONTAINER_DELETED_EVENT`,
 			expectedLevel:     "info",
 			expectedMessage:   "container event discarded",
-			expectedContainer: "42620fadf6482c2b4dd79d34b4a58a0f21d15c89b55b2c5147315cb75af7649c", // pragma: allowlist secret
+			expectedContainer: "2222222222222222222222222222222222222222222222222222222222222222", // pragma: allowlist secret
 			expectedEventType: "CONTAINER_DELETED_EVENT",
-			expectedCleanMsg:  "containerd: container deleted 42620fadf648",
+			expectedCleanMsg:  "containerd: container deleted 222222222222",
 		},
 		{
 			name:              "container event discarded - stopped",
-			body:              `time="2026-01-02T04:17:37.966197690Z" level=info msg="container event discarded" container=9339379c86cbeb245df1b8f8a76d6b83c2c7c9a24685b5769cb986aa0690c918 type=CONTAINER_STOPPED_EVENT`,
+			body:              `time="2026-01-02T04:17:37.966197690Z" level=info msg="container event discarded" container=3333333333333333333333333333333333333333333333333333333333333333 type=CONTAINER_STOPPED_EVENT`,
 			expectedLevel:     "info",
 			expectedMessage:   "container event discarded",
-			expectedContainer: "9339379c86cbeb245df1b8f8a76d6b83c2c7c9a24685b5769cb986aa0690c918", // pragma: allowlist secret
+			expectedContainer: "3333333333333333333333333333333333333333333333333333333333333333", // pragma: allowlist secret
 			expectedEventType: "CONTAINER_STOPPED_EVENT",
-			expectedCleanMsg:  "containerd: container stopped 9339379c86cb",
+			expectedCleanMsg:  "containerd: container stopped 333333333333",
 		},
 		{
 			name:             "PullImage",
@@ -107,11 +107,11 @@ func TestParseContainerdLog(t *testing.T) {
 		},
 		{
 			name:              "StopPodSandbox",
-			body:              `time="2026-01-02T04:13:04.033593647Z" level=info msg="StopPodSandbox for \"42620fadf6482c2b4dd79d34b4a58a0f21d15c89b55b2c5147315cb75af7649c\""`,
+			body:              `time="2026-01-02T04:13:04.033593647Z" level=info msg="StopPodSandbox for \"2222222222222222222222222222222222222222222222222222222222222222\""`,
 			expectedLevel:     "info",
-			expectedMessage:   `StopPodSandbox for "42620fadf6482c2b4dd79d34b4a58a0f21d15c89b55b2c5147315cb75af7649c"`, // pragma: allowlist secret
-			expectedContainer: "42620fadf6482c2b4dd79d34b4a58a0f21d15c89b55b2c5147315cb75af7649c",                      // pragma: allowlist secret
-			expectedCleanMsg:  "containerd: stopping sandbox 42620fadf648",
+			expectedMessage:   `StopPodSandbox for "2222222222222222222222222222222222222222222222222222222222222222"`, // pragma: allowlist secret
+			expectedContainer: "2222222222222222222222222222222222222222222222222222222222222222",                      // pragma: allowlist secret
+			expectedCleanMsg:  "containerd: stopping sandbox 222222222222",
 		},
 		{
 			name:             "context deadline exceeded",
@@ -138,28 +138,28 @@ func TestParseContainerdLog(t *testing.T) {
 		},
 		{
 			name:              "connecting to shim",
-			body:              `time="2025-12-20T00:41:42.524282418Z" level=info msg="connecting to shim e1c6cbcbde986dfa415b036f728ca00725a979b696308d9eb326c9c20f26f45b" address="unix:///run/containerd/s/7944451131eb098c4a1ba29a3e1c6c20483b85e0730e1307177dc969ea4b53c1" namespace=moby protocol=ttrpc version=3`,
+			body:              `time="2025-12-20T00:41:42.524282418Z" level=info msg="connecting to shim 4444444444444444444444444444444444444444444444444444444444444444" address="unix:///run/containerd/s/5555555555555555555555555555555555555555555555555555555555555555" namespace=moby protocol=ttrpc version=3`,
 			expectedLevel:     "info",
-			expectedMessage:   "connecting to shim e1c6cbcbde986dfa415b036f728ca00725a979b696308d9eb326c9c20f26f45b",
+			expectedMessage:   "connecting to shim 4444444444444444444444444444444444444444444444444444444444444444",
 			expectedNamespace: "moby",
-			expectedCleanMsg:  "containerd: shim connect e1c6cbcbde98",
+			expectedCleanMsg:  "containerd: shim connect 444444444444",
 		},
 		{
 			name:              "RemoveContainer",
-			body:              `time="2025-12-20T00:00:52.501220351Z" level=info msg="RemoveContainer for \"08f69bc3705d43d218f8572290f40a159b2cf30c48013bdc254f68a8bc6b24be\""`,
+			body:              `time="2025-12-20T00:00:52.501220351Z" level=info msg="RemoveContainer for \"6666666666666666666666666666666666666666666666666666666666666666\""`,
 			expectedLevel:     "info",
-			expectedMessage:   `RemoveContainer for "08f69bc3705d43d218f8572290f40a159b2cf30c48013bdc254f68a8bc6b24be"`, // pragma: allowlist secret
-			expectedContainer: "08f69bc3705d43d218f8572290f40a159b2cf30c48013bdc254f68a8bc6b24be",                       // pragma: allowlist secret
-			expectedCleanMsg:  "containerd: removing container 08f69bc3705d",
+			expectedMessage:   `RemoveContainer for "6666666666666666666666666666666666666666666666666666666666666666"`, // pragma: allowlist secret
+			expectedContainer: "6666666666666666666666666666666666666666666666666666666666666666",                       // pragma: allowlist secret
+			expectedCleanMsg:  "containerd: removing container 666666666666",
 		},
 		{
 			name:              "get state error",
-			body:              `time="2025-12-20T03:13:14.782287509Z" level=error msg="get state for 015cfab2e6abc99ca03ba3155d428dd6c095fd1994f1adcc603d08f563ed85c4" error="context deadline exceeded"`,
+			body:              `time="2025-12-20T03:13:14.782287509Z" level=error msg="get state for 7777777777777777777777777777777777777777777777777777777777777777" error="context deadline exceeded"`,
 			expectedLevel:     "error",
-			expectedMessage:   "get state for 015cfab2e6abc99ca03ba3155d428dd6c095fd1994f1adcc603d08f563ed85c4",
-			expectedContainer: "015cfab2e6abc99ca03ba3155d428dd6c095fd1994f1adcc603d08f563ed85c4", // pragma: allowlist secret
+			expectedMessage:   "get state for 7777777777777777777777777777777777777777777777777777777777777777",
+			expectedContainer: "7777777777777777777777777777777777777777777777777777777777777777", // pragma: allowlist secret
 			expectedError:     "context deadline exceeded",
-			expectedCleanMsg:  "containerd: get state 015cfab2e6ab failed: context deadline exceeded",
+			expectedCleanMsg:  "containerd: get state 777777777777 failed: context deadline exceeded",
 		},
 	}
 
@@ -204,7 +204,7 @@ func TestShortID(t *testing.T) {
 		id       string
 		expected string
 	}{
-		{"655b77c4cc5f58bc3077cf504c9949194e359bc3595ba38024e707cf944ff187", "655b77c4cc5f"}, // pragma: allowlist secret
+		{"1111111111111111111111111111111111111111111111111111111111111111", "111111111111"}, // pragma: allowlist secret
 		{"short", "short"},
 		{"123456789012", "123456789012"},  // pragma: allowlist secret
 		{"1234567890123", "123456789012"}, // pragma: allowlist secret
@@ -223,7 +223,7 @@ func TestIsContainerID(t *testing.T) {
 		id       string
 		expected bool
 	}{
-		{"655b77c4cc5f58bc3077cf504c9949194e359bc3595ba38024e707cf944ff187", true}, // pragma: allowlist secret
+		{"1111111111111111111111111111111111111111111111111111111111111111", true}, // pragma: allowlist secret
 		{"abcdef123456", true}, // pragma: allowlist secret
 		{"short", false},
 		{"not-hex-value", false},
@@ -250,21 +250,21 @@ func TestParsePodSandboxMetadata(t *testing.T) {
 	}{
 		{
 			name:                 "RunPodSandbox with PodSandboxMetadata",
-			body:                 `time="2026-01-02T04:36:01.085444170Z" level=info msg="RunPodSandbox for &PodSandboxMetadata{Name:otel-main-0,Uid:ad2d65a1-447b-403b-a2b0-7bf583c60863,Namespace:opentelemetry,Attempt:0,}"`,
-			expectedPodName:      "otel-main-0",
-			expectedPodUID:       "ad2d65a1-447b-403b-a2b0-7bf583c60863",
+			body:                 `time="2026-01-02T04:36:01.085444170Z" level=info msg="RunPodSandbox for &PodSandboxMetadata{Name:otel-hub-0,Uid:00000000-1111-4222-8333-444444444444,Namespace:opentelemetry,Attempt:0,}"`,
+			expectedPodName:      "otel-hub-0",
+			expectedPodUID:       "00000000-1111-4222-8333-444444444444",
 			expectedPodNamespace: "opentelemetry",
 			expectedPodAttempt:   "0",
-			expectedCleanMsg:     "containerd: sandbox otel-main-0 (opentelemetry)",
+			expectedCleanMsg:     "containerd: sandbox otel-hub-0 (opentelemetry)",
 		},
 		{
 			name:                 "RunPodSandbox returns sandbox id",
-			body:                 `time="2026-01-02T04:36:01.143798046Z" level=info msg="RunPodSandbox for &PodSandboxMetadata{Name:otel-main-0,Uid:ad2d65a1-447b-403b-a2b0-7bf583c60863,Namespace:opentelemetry,Attempt:0,} returns sandbox id \"d7fffcf9b01c4cd55cef9839e2fa7a28e3e4b9f3f1e36e39af0dce9583dc15a3\""`,
-			expectedPodName:      "otel-main-0",
-			expectedPodUID:       "ad2d65a1-447b-403b-a2b0-7bf583c60863",
+			body:                 `time="2026-01-02T04:36:01.143798046Z" level=info msg="RunPodSandbox for &PodSandboxMetadata{Name:otel-hub-0,Uid:00000000-1111-4222-8333-444444444444,Namespace:opentelemetry,Attempt:0,} returns sandbox id \"0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123\""`,
+			expectedPodName:      "otel-hub-0",
+			expectedPodUID:       "00000000-1111-4222-8333-444444444444",
 			expectedPodNamespace: "opentelemetry",
 			expectedPodAttempt:   "0",
-			expectedCleanMsg:     "containerd: sandbox otel-main-0 (opentelemetry) -> d7fffcf9b01c",
+			expectedCleanMsg:     "containerd: sandbox otel-hub-0 (opentelemetry) -> 0123456789ab",
 		},
 	}
 
@@ -305,17 +305,17 @@ func TestParseContainerMetadata(t *testing.T) {
 	}{
 		{
 			name:                     "CreateContainer with ContainerMetadata",
-			body:                     `time="2026-01-02T04:36:01.298477797Z" level=info msg="CreateContainer within sandbox \"d7fffcf9b01c4cd55cef9839e2fa7a28e3e4b9f3f1e36e39af0dce9583dc15a3\" for &ContainerMetadata{Name:otel-main,Attempt:0,}"`,
-			expectedContainerName:    "otel-main",
+			body:                     `time="2026-01-02T04:36:01.298477797Z" level=info msg="CreateContainer within sandbox \"0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123\" for &ContainerMetadata{Name:otel-hub,Attempt:0,}"`,
+			expectedContainerName:    "otel-hub",
 			expectedContainerAttempt: "0",
-			expectedCleanMsg:         "containerd: create otel-main (d7fffcf9b01c)",
+			expectedCleanMsg:         "containerd: create otel-hub (0123456789ab)",
 		},
 		{
 			name:                     "CreateContainer with both Pod and Container metadata",
-			body:                     `time="2026-01-02T04:36:01.298477797Z" level=info msg="CreateContainer within sandbox \"d7fffcf9b01c4cd55cef9839e2fa7a28e3e4b9f3f1e36e39af0dce9583dc15a3\" for container &ContainerMetadata{Name:init-fs,Attempt:0,} within &PodSandboxMetadata{Name:otel-main-0,Uid:ad2d65a1-447b-403b-a2b0-7bf583c60863,Namespace:opentelemetry,Attempt:0,}"`,
+			body:                     `time="2026-01-02T04:36:01.298477797Z" level=info msg="CreateContainer within sandbox \"0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123\" for container &ContainerMetadata{Name:init-fs,Attempt:0,} within &PodSandboxMetadata{Name:otel-hub-0,Uid:00000000-1111-4222-8333-444444444444,Namespace:opentelemetry,Attempt:0,}"`,
 			expectedContainerName:    "init-fs",
 			expectedContainerAttempt: "0",
-			expectedCleanMsg:         "containerd: create init-fs in otel-main-0 (d7fffcf9b01c)",
+			expectedCleanMsg:         "containerd: create init-fs in otel-hub-0 (0123456789ab)",
 		},
 	}
 
@@ -341,18 +341,18 @@ func TestParseContainerMetadata(t *testing.T) {
 }
 
 func TestStartContainer(t *testing.T) {
-	body := `time="2026-01-02T04:36:01.500000000Z" level=info msg="StartContainer for \"d7fffcf9b01c4cd55cef9839e2fa7a28e3e4b9f3f1e36e39af0dce9583dc15a3\""`
+	body := `time="2026-01-02T04:36:01.500000000Z" level=info msg="StartContainer for \"0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123\""`
 	result := ParseContainerdLog(body)
 
 	if result == nil {
 		t.Fatalf("ParseContainerdLog(%q) = nil, want non-nil", body)
 	}
 
-	if result.ContainerID != "d7fffcf9b01c4cd55cef9839e2fa7a28e3e4b9f3f1e36e39af0dce9583dc15a3" { // pragma: allowlist secret
-		t.Errorf("ContainerID = %q, want %q", result.ContainerID, "d7fffcf9b01c4cd55cef9839e2fa7a28e3e4b9f3f1e36e39af0dce9583dc15a3") // pragma: allowlist secret
+	if result.ContainerID != "0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123" { // pragma: allowlist secret
+		t.Errorf("ContainerID = %q, want %q", result.ContainerID, "0123456789ab0123456789ab0123456789ab0123456789ab0123456789ab0123") // pragma: allowlist secret
 	}
 
-	expectedCleanMsg := "containerd: start d7fffcf9b01c"
+	expectedCleanMsg := "containerd: start 0123456789ab"
 	if result.CleanMsg != expectedCleanMsg {
 		t.Errorf("CleanMsg = %q, want %q", result.CleanMsg, expectedCleanMsg)
 	}

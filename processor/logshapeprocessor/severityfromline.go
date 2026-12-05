@@ -5,6 +5,7 @@ package logshapeprocessor
 
 import (
 	"regexp"
+	"strings"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
@@ -53,4 +54,17 @@ func (p *shapeProcessor) levelFromLine(res pcommon.Resource, lr plog.LogRecord) 
 	if l := lineLevel(line); l.Number != 0 {
 		applyLevel(lr, l)
 	}
+}
+
+// normalizeSeverityText upper-cases a non-empty severity text, then changes WARNING to WARN.
+func normalizeSeverityText(lr plog.LogRecord) {
+	t := lr.SeverityText()
+	if t == "" {
+		return
+	}
+	t = strings.ToUpper(t)
+	if t == "WARNING" {
+		t = "WARN"
+	}
+	lr.SetSeverityText(t)
 }

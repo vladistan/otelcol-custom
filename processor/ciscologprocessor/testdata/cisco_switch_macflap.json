@@ -17,7 +17,7 @@
       "net.host.name": "::",
       "net.host.port": "4319",
       "net.peer.ip": "192.0.2.239",
-      "net.peer.name": "base-cluster3-48.home.example.com",
+      "net.peer.name": "access-switch-1.home.example.com",
       "net.peer.port": "1027",
       "net.transport": "IP.UDP",
       "original_message": "661: *Dec 16 00:36:36.024: %SW_MATM-4-MACFLAP_NOTIF: Host 0000.5e00.5305 in vlan 1 is flapping between port Gi4/0/45 and port Gi4/0/43",
@@ -36,7 +36,7 @@
     "resource": {
       "attributes": {
         "collector.gateway.version": "0.1.21",
-        "host.name": "base-cluster3-48.home.example.com",
+        "host.name": "access-switch-1.home.example.com",
         "service.name": "SW_MATM"
       }
     },

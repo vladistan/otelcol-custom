@@ -385,6 +385,16 @@
     }
   },
   {
+    "body": "unable to parse \"max 0\" as a uint from Cgroup file \"/sys/fs/cgroup/demo/hugetlb.1GB.events\"",
+    "severity": 17,
+    "severity_text": "ERROR",
+    "scope": "",
+    "resource": {},
+    "attributes": {
+      "log.record.original": "time=\"2026-12-05T10:00:00.000000000Z\" level=error msg=\"unable to parse \\\"max 0\\\" as a uint from Cgroup file \\\"/sys/fs/cgroup/demo/hugetlb.1GB.events\\\"\""
+    }
+  },
+  {
     "body": "New connection from 127.0.0.1:36468 on port 1883.",
     "severity": 0,
     "severity_text": "",
@@ -1136,7 +1146,7 @@
     }
   },
   {
-    "body": "Client Association 02:00:5e:00:00:01 ap CiscoAP-Down wlan 1 radio 2.4GHz",
+    "body": "Client Association 02:00:5e:00:00:01 ap ap-example wlan 1 radio 2.4GHz",
     "severity": 9,
     "severity_text": "INFO",
     "scope": "",
@@ -1151,8 +1161,8 @@
       "vstan.cisco.facility": "APF",
       "vstan.cisco.mnemonic": "CLIENT_ASSOCIATE",
       "vstan.cisco.severity": "5",
-      "vstan.wifi.ap.name": "DownAP-Master",
-      "vstan.wifi.client.ap": "CiscoAP-Down",
+      "vstan.wifi.ap.name": "wlc-example",
+      "vstan.wifi.client.ap": "ap-example",
       "vstan.wifi.radio": "2.4GHz",
       "vstan.wifi.wlan.id": "1"
     }
@@ -1173,7 +1183,7 @@
       "vstan.cisco.facility": "APF",
       "vstan.cisco.mnemonic": "ASSOCREQ_PROC_FAILED",
       "vstan.cisco.severity": "3",
-      "vstan.wifi.ap.name": "DownAP-Master",
+      "vstan.wifi.ap.name": "wlc-example",
       "vstan.wifi.ssid": "ExampleNet",
       "vstan.wifi.wlan.id": "1"
     }
@@ -1194,11 +1204,11 @@
       "vstan.cisco.facility": "APF",
       "vstan.cisco.mnemonic": "CHECK_SUPP_RATES_FAILED",
       "vstan.cisco.severity": "3",
-      "vstan.wifi.ap.name": "DownAP-Master"
+      "vstan.wifi.ap.name": "wlc-example"
     }
   },
   {
-    "body": "Client Deauthentication ap CiscoAP-Down wlan 2 radio 5GHz",
+    "body": "Client Deauthentication ap ap-example wlan 2 radio 5GHz",
     "severity": 13,
     "severity_text": "WARN",
     "scope": "",
@@ -1212,8 +1222,8 @@
       "vstan.cisco.facility": "APF",
       "vstan.cisco.mnemonic": "CLIENT_DEAUTH",
       "vstan.cisco.severity": "6",
-      "vstan.wifi.ap.name": "DownAP-Master",
-      "vstan.wifi.client.ap": "CiscoAP-Down",
+      "vstan.wifi.ap.name": "wlc-example",
+      "vstan.wifi.client.ap": "ap-example",
       "vstan.wifi.radio": "5GHz",
       "vstan.wifi.wlan.id": "2"
     }

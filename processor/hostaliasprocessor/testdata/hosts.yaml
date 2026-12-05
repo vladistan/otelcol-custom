@@ -1,0 +1,7 @@
+# Host name to display name. Keys match host.name exactly, case included.
+- host: node-a.example.net
+  display_name: Alpha Node
+- host: node-b.example.net
+  display_name: Bravo
+- host: node-c
+  display_name: Charlie Storage Box

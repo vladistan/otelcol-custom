@@ -1,0 +1,138 @@
+[
+  {
+    "body": "example-daemon: connection to 192.0.2.10 failed with 61",
+    "severity": 17,
+    "severity_text": "ERROR",
+    "scope": "",
+    "resource": {
+      "service.name": "example-daemon"
+    },
+    "attributes": {
+      "boot.id": "00000000-0000-0000-0000-00000000000c",
+      "log.source": "macos.unified",
+      "macos.category": "network",
+      "macos.event_type": "logEvent",
+      "macos.sender.path": "/usr/lib/libexample.dylib",
+      "macos.subsystem": "org.example.app",
+      "macos.trace_id": "1234567890123",
+      "process.executable.name": "example-daemon",
+      "process.executable.path": "/usr/libexec/example-daemon",
+      "process.pid": 123,
+      "thread.id": 4242,
+      "user.id": "0"
+    }
+  },
+  {
+    "body": "assertion failed in ExampleModule",
+    "severity": 21,
+    "severity_text": "FATAL",
+    "scope": "",
+    "resource": {
+      "service.name": "Example App"
+    },
+    "attributes": {
+      "boot.id": "00000000-0000-0000-0000-00000000000c",
+      "log.source": "macos.unified",
+      "macos.activity_id": "1289",
+      "macos.category": "crash",
+      "macos.event_type": "logEvent",
+      "macos.sender.path": "/Applications/Example App.app/Contents/MacOS/Example App",
+      "macos.subsystem": "org.example.reporter",
+      "macos.trace_id": "9876543210",
+      "process.executable.name": "Example App",
+      "process.executable.path": "/Applications/Example App.app/Contents/MacOS/Example App",
+      "process.pid": 456,
+      "thread.id": 777,
+      "user.id": "501"
+    }
+  },
+  {
+    "body": "cache size %d",
+    "severity": 5,
+    "severity_text": "DEBUG",
+    "scope": "",
+    "resource": {
+      "service.name": "example-daemon"
+    },
+    "attributes": {
+      "boot.id": "00000000-0000-0000-0000-00000000000c",
+      "log.source": "macos.unified",
+      "macos.event_type": "logEvent",
+      "macos.trace_id": "0",
+      "process.executable.name": "example-daemon",
+      "process.executable.path": "/usr/libexec/example-daemon",
+      "process.pid": 123,
+      "thread.id": 9,
+      "user.id": "501"
+    }
+  },
+  {
+    "body": "ADDRINUSE: BSD wildcard with non-wild",
+    "severity": 17,
+    "severity_text": "ERROR",
+    "scope": "",
+    "resource": {
+      "service.name": "example-listener"
+    },
+    "attributes": {
+      "boot.id": "00000000-0000-0000-0000-00000000000c",
+      "log.source": "macos.unified",
+      "macos.category": "socket",
+      "macos.event_type": "logEvent",
+      "macos.sender.path": "/usr/lib/libexample.dylib",
+      "macos.subsystem": "org.example.listener",
+      "macos.trace_id": "5555555555",
+      "process.executable.name": "example-listener",
+      "process.executable.path": "/usr/libexec/example-listener",
+      "process.pid": 321,
+      "thread.id": 5150,
+      "user.id": "0"
+    }
+  },
+  {
+    "body": "ADDRINUSE: BSD wildcard with non-wild",
+    "severity": 17,
+    "severity_text": "ERROR",
+    "scope": "",
+    "resource": {
+      "service.name": "example-listener"
+    },
+    "attributes": {
+      "boot.id": "00000000-0000-0000-0000-00000000000c",
+      "log.source": "macos.unified",
+      "macos.category": "socket",
+      "macos.event_type": "logEvent",
+      "macos.sender.path": "/usr/lib/libexample.dylib",
+      "macos.subsystem": "org.example.listener",
+      "macos.trace_id": "5555555555",
+      "process.executable.name": "example-listener",
+      "process.executable.path": "/usr/libexec/example-listener",
+      "process.pid": 321,
+      "thread.id": 5150,
+      "user.id": "0"
+    }
+  },
+  {
+    "body": "ADDRINUSE: BSD wildcard with non-wild",
+    "severity": 17,
+    "severity_text": "ERROR",
+    "scope": "",
+    "resource": {
+      "service.name": "example-listener"
+    },
+    "attributes": {
+      "boot.id": "00000000-0000-0000-0000-00000000000c",
+      "log.source": "macos.unified",
+      "macos.category": "socket",
+      "macos.event_type": "logEvent",
+      "macos.sender.path": "/usr/lib/libexample.dylib",
+      "macos.subsystem": "org.example.listener",
+      "macos.trace_id": "5555555555",
+      "process.executable.name": "example-listener",
+      "process.executable.path": "/usr/libexec/example-listener",
+      "process.pid": 321,
+      "thread.id": 5150,
+      "user.id": "0"
+    }
+  }
+]

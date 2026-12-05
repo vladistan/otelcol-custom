@@ -348,7 +348,7 @@ processors:
       filesystem: {scrape_interval: 15m, send_interval: 15m}
 exporters:
   otlp_http:
-    endpoint: http://otel-main.example.invalid:4318
+    endpoint: http://otel-hub.example.invalid:4318
     compression: gzip
     retry_on_failure:
       enabled: true
@@ -384,7 +384,7 @@ service:
             exporter:
               otlp:
                 protocol: http/protobuf
-                endpoint: http://otel-main.example.invalid:4318
+                endpoint: http://otel-hub.example.invalid:4318
   pipelines:
     metrics:
       receivers: [host_metrics, host_metrics/filesystem, windowsperfcounters]

@@ -11,10 +11,10 @@ import (
 // branchNames lists every branch in detector order: the first branch that claims a record wins.
 var branchNames = []string{
 	"flow", "klog", "uvicorn", "pylogger", "collector", "mongod", "gcpjson", "tracing", "pino", "springboot", "logrus", "postgres", "redis", "nginx", "sentry", "cisco", "vpnscript", "serialconsole", "syslog",
-	"influx", "oauth2proxy", "coredns", "gcplb", "awselb", "s3access", "gcpaudit", "eksaudit", "cloudtrail",
+	"influx", "oauth2proxy", "coredns", "gcplb", "awselb", "s3access", "gcpiap", "gcpaudit", "eksaudit", "cloudtrail",
 	"rabbitmq", "mosquitto", "stallcheck", "kaudit", "smartd", "gocd", "cron", "sshd", "systemd", "openvpn", "pbs", "pve",
 	"logfmt", "clickhouse", "calico", "ssmagent", "litellm", "stderrhint",
-	"lldpd", "k8s", "charon", "autoscaler",
+	"lldpd", "k8s", "charon", "autoscaler", "macosdiag", "macosunified",
 }
 
 // rec is the record a branch reads and writes. parse works on a copy, so a
@@ -101,6 +101,8 @@ func newBranches(cfg *Config) ([]branch, error) {
 			out = append(out, newAWSELBBranch(cfg.AccountAliases))
 		case "s3access":
 			out = append(out, newS3AccessBranch(cfg.AccountAliases))
+		case "gcpiap":
+			out = append(out, newGCPIAPBranch(cfg.AccountAliases))
 		case "gcpaudit":
 			out = append(out, newGCPAuditBranch(cfg.AccountAliases))
 		case "eksaudit":
@@ -132,7 +134,7 @@ func newBranches(cfg *Config) ([]branch, error) {
 		case "pve":
 			out = append(out, newPVEBranch())
 		case "serialconsole":
-			out = append(out, newSerialConsoleBranch())
+			out = append(out, newSerialConsoleBranch(cfg.Klog))
 		case "logfmt":
 			out = append(out, newLogfmtBranch())
 		case "clickhouse":
@@ -153,6 +155,10 @@ func newBranches(cfg *Config) ([]branch, error) {
 			out = append(out, newCharonBranch())
 		case "autoscaler":
 			out = append(out, newAutoscalerBranch())
+		case "macosdiag":
+			out = append(out, newMacOSDiagBranch(cfg.MacOSDiag))
+		case "macosunified":
+			out = append(out, newMacOSUnifiedBranch(cfg.MacOSUnified))
 		case "springboot":
 			out = append(out, newSpringBootBranch())
 		}

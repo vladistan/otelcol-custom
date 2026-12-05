@@ -35,11 +35,15 @@ var (
 	klogPattern = regexp.MustCompile(`^(I|W|E|F)(\d{4})\s+(\d{2}:\d{2}:\d{2}\.\d+)\s+(\d+)\s+([^:]+):(\d+)\]\s*(.*)$`)
 
 	// Pattern to extract structured key="value" or key=value pairs
-	klogStructuredPattern = regexp.MustCompile(`(\w+)=(?:"([^"]*)"|(\S+))`)
+	klogStructuredPattern = regexp.MustCompile(`([\w./-]+)=(?:"((?:[^"\\]|\\.)*)"|(\S+))`)
 
 	// Pattern to extract quoted message at start: "Message" followed by key=value
-	klogQuotedMsgPattern = regexp.MustCompile(`^"([^"]+)"\s*(.*)$`)
+	klogQuotedMsgPattern = regexp.MustCompile(`^"((?:[^"\\]|\\.)+)"\s*(.*)$`)
 )
+
+func onlyPairs(s string) bool {
+	return strings.TrimSpace(klogStructuredPattern.ReplaceAllString(s, "")) == ""
+}
 
 // QuickCheck is the part of IsKlog that needs no regular expression: a level letter and four digits.
 func QuickCheck(body string) bool {
@@ -94,7 +98,8 @@ func ParseKlog(body string) *KlogInfo {
 	}
 
 	// Check for structured logging format: "Message" key="value"
-	if quotedMatch := klogQuotedMsgPattern.FindStringSubmatch(info.Message); quotedMatch != nil {
+	// A remainder that is not all pairs leaves the message whole, so no text is lost.
+	if quotedMatch := klogQuotedMsgPattern.FindStringSubmatch(info.Message); quotedMatch != nil && onlyPairs(quotedMatch[2]) {
 		info.Message = quotedMatch[1]
 		remainder := quotedMatch[2]
 

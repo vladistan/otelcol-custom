@@ -86,6 +86,16 @@
     }
   },
   {
+    "body": "unable to parse \"max 0\" as a uint from Cgroup file \"/sys/fs/cgroup/demo/hugetlb.1GB.events\"",
+    "severity": 17,
+    "severity_text": "ERROR",
+    "scope": "",
+    "resource": {},
+    "attributes": {
+      "log.record.original": "time=\"2026-12-05T10:00:00.000000000Z\" level=error msg=\"unable to parse \\\"max 0\\\" as a uint from Cgroup file \\\"/sys/fs/cgroup/demo/hugetlb.1GB.events\\\"\""
+    }
+  },
+  {
     "body": "started",
     "severity": 9,
     "severity_text": "INFO",

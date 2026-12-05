@@ -40,6 +40,17 @@ This extension unmarshalls logs encoded in formats produced by AWS services.
 > are stored in ClickHouse. The type and the config keys do not change. Diff against upstream:
 > `internal/unmarshaler/cloudtraillog/unmarshaler.go` gains two types, two struct fields and two blocks in
 > `setLogAttributes`; the new file is `internal/unmarshaler/cloudtraillog/identity_center_test.go`.
+>
+> **Local patch for VPC flow raw fields.** The `vpcflow` format has a new option, `vpcflow.raw_fields` (default
+> `false`). When it is `true`, each record also gets the four address fields as the log wrote them,
+> `aws.vpc.flow.srcaddr`, `aws.vpc.flow.dstaddr`, `aws.vpc.flow.pkt_srcaddr` and `aws.vpc.flow.pkt_dstaddr`, and the
+> protocol number as the integer `aws.vpc.flow.protocol`. The merged `source.address`, `destination.address` and
+> `network.local.address` do not change. A field the log wrote as `-` is left out. A NODATA or SKIPDATA line still
+> gives a record with its status, interface and start, and no address. Plain text, CloudWatch JSON and Parquet input
+> use the same code. With the option off the output is the upstream output. Diff against upstream:
+> `internal/unmarshaler/vpc-flow-log/unmarshaler.go` gains the `RawFields` field and five attribute writes; the new
+> files are `internal/unmarshaler/vpc-flow-log/raw_fields_test.go`, `raw_fields_config_test.go` and
+> `testdata/config_raw_fields.yaml`.
 
 This extension unmarshals logs encoded in formats produced by AWS services, including:
  - [Amazon CloudWatch Logs Subscription Filters](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/SubscriptionFilters.html).

@@ -1,0 +1,144 @@
+// Copyright 2026 V-Lad
+// SPDX-License-Identifier: Apache-2.0
+
+// Package gatewayparity compares three gateway OTTL blocks with the logshape rules that replace them:
+// the syslog host fallback, the cron mail filter and the container name from the Kubernetes name.
+package gatewayparity
+
+import (
+	"context"
+	"testing"
+
+	"go.opentelemetry.io/collector/pdata/plog"
+
+	"github.com/vladistan/otelcol-custom/processor/logshapeprocessor"
+	"github.com/vladistan/otelcol-custom/test/ottlparity"
+)
+
+// INVENTED inputs throughout: names are made up.
+func newLogs(res map[string]any, attrs map[string]any, body string) plog.Logs {
+	ld := plog.NewLogs()
+	rl := ld.ResourceLogs().AppendEmpty()
+	_ = rl.Resource().Attributes().FromRaw(res)
+	lr := rl.ScopeLogs().AppendEmpty().LogRecords().AppendEmpty()
+	lr.Body().SetStr(body)
+	_ = lr.Attributes().FromRaw(attrs)
+	return ld
+}
+
+func shape(t *testing.T, mutate func(*logshapeprocessor.Config)) ottlparity.LogsProcessor {
+	t.Helper()
+	f := logshapeprocessor.NewFactory()
+	cfg := f.CreateDefaultConfig()
+	if mutate != nil {
+		mutate(cfg.(*logshapeprocessor.Config))
+	}
+	return ottlparity.ComponentLogs(f, cfg)
+}
+
+func diff(t *testing.T, oldP, newP ottlparity.LogsProcessor, in plog.Logs, approved []string) {
+	t.Helper()
+	diffs, err := ottlparity.Compare(context.Background(), oldP, newP, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ottlparity.Check(t, diffs, approved)
+}
+
+// The statement as the gateway ran it (group b of the OTTL inventory).
+const hostStatement = `set(resource.attributes["host.name"], attributes["net.peer.name"]) where attributes["net.peer.name"] != nil and (resource.attributes["host.name"] == nil or resource.attributes["host.name"] == "" or IsMatch(resource.attributes["host.name"], ":$"))`
+
+func TestParity_SyslogHostFromPeer(t *testing.T) {
+	oldP, err := ottlparity.OTTLTransformLogs(hostStatement)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The syslog branch also tags and gives a level to the unparsed record; only host.name must match.
+	rec := "resource[0].scope[0].record[0]"
+	approved := []string{rec + ".attr.log.source", rec + ".attr.log.record.original", rec + ".attr.vstan.syslog.parse_error", rec + ".severity", rec + ".severity_number"}
+	for _, host := range []any{nil, "", "sshd:", "relay-1"} {
+		res := map[string]any{}
+		if host != nil {
+			res["host.name"] = host
+		}
+		in := newLogs(res, map[string]any{"priority": "13", "net.peer.name": "peer-a.example.test"}, "not a syslog line")
+		diff(t, oldP, shape(t, nil), in, approved)
+	}
+}
+
+// The condition of the gateway filter that dropped the firewall cron mail lines (condition text as
+// run; the peer address is the documentation address 192.0.2.7). The harness filter drops the
+// records the condition matches, so the test compares which records each side keeps.
+//
+// Approved difference: the option does not look at net.peer.ip. It is meant to run only in the
+// pipeline of the firewall, so a record of another peer with the same text is dropped by the option
+// and kept by the filter.
+const cronCondition = `attributes["net.peer.ip"] == "192.0.2.7" and (IsMatch(body, "MAIL \\(mailed .* bytes of output but got status") or body == ")")`
+
+func kept(t *testing.T, p ottlparity.LogsProcessor, in plog.Logs) bool {
+	t.Helper()
+	out, err := p(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.LogRecordCount() > 0
+}
+
+// INVENTED bodies in the shapes cron writes. The tagged forms are what the shaper claims; the
+// untagged forms are the same text without the "cron: " tag, from the service /usr/sbin/cron.
+func TestParity_CronMailDrop(t *testing.T) {
+	oldP, err := ottlparity.OTTLFilterLogs(cronCondition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const mail = "(root) MAIL (mailed 12 bytes of output but got status 0x0001)"
+	cases := []struct {
+		name         string
+		peer, body   string
+		svc          string // service.name; empty means /usr/sbin/cron
+		oldKept, new bool   // new: kept with the option on
+		reason       string
+	}{
+		{"mail form", "192.0.2.7", "cron: " + mail, "", false, false, ""},
+		{"mail form without tag", "192.0.2.7", mail, "", false, false, ""},
+		{"lone paren", "192.0.2.7", "cron: )", "", true, false, "difference: the filter compares the whole body, the option reads the text after the tag"},
+		{"lone paren without tag", "192.0.2.7", ")", "", false, false, ""},
+		{"mail form other peer", "192.0.2.8", "cron: " + mail, "", true, false, "approved: the option does not check net.peer.ip"},
+		{"lone paren other peer", "192.0.2.8", ")", "", true, false, "approved: the option does not check net.peer.ip"},
+		{"mail form other service", "192.0.2.7", mail, "sshd", false, true, "difference: the filter ignores the service, the option needs a cron service for an untagged line"},
+		{"ordinary cron line", "192.0.2.7", "cron: (root) CMD (/usr/local/bin/job.sh)", "", true, true, ""},
+		{"other mail text", "192.0.2.7", "cron: (root) MAIL (mailed to root)", "", true, true, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			svc := c.svc
+			if svc == "" {
+				svc = "/usr/sbin/cron"
+			}
+			in := func() plog.Logs {
+				return newLogs(map[string]any{"service.name": svc}, map[string]any{"net.peer.ip": c.peer}, c.body)
+			}
+			if got := kept(t, oldP, in()); got != c.oldKept {
+				t.Errorf("filter kept = %v, want %v", got, c.oldKept)
+			}
+			if got := kept(t, shape(t, func(cfg *logshapeprocessor.Config) { cfg.Cron.Drop = true }), in()); got != c.new {
+				t.Errorf("option on kept = %v, want %v", got, c.new)
+			}
+			if !kept(t, shape(t, nil), in()) {
+				t.Error("option off dropped the record")
+			}
+		})
+	}
+}
+
+const containerStatement = `set(resource.attributes["container.name"], resource.attributes["k8s.container.name"]) where resource.attributes["k8s.container.name"] != nil`
+
+func TestParity_ContainerNameFromK8sName(t *testing.T) {
+	oldP, err := ottlparity.OTTLTransformLogs(containerStatement)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, res := range []map[string]any{{"k8s.container.name": "web"}, {"k8s.pod.name": "pod-1"}} {
+		diff(t, oldP, shape(t, nil), newLogs(res, nil, "plain text"), nil)
+	}
+}

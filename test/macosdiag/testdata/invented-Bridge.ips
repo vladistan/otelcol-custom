@@ -1,0 +1,2 @@
+{"bug_type": "210", "os_version": "Bridge OS 9.9 (00A0000)", "timestamp": "2026-12-02 13:26:29.00 -0500", "incident_id": "example-incident-2"}
+{"bug_type": "210", "product": "ExampleBridge1,1", "build": "Bridge OS 9.9 (00A0000)", "macOSPanicString": "Panic(CPU 7, time 1000): NMIPI for unresponsive processor: TLB flush timeout, TLB state:0x0\nx0: 0x0000000000000000  x1: 0x0000000000000001\nBacktrace (CPU 7):\n0x0000000000000000"}

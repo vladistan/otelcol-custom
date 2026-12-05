@@ -193,3 +193,37 @@ func TestFailedPollEmitsOnlyReachableZero(t *testing.T) {
 	assert.Equal(t, "printer", got[0].attrs["hw.type"])
 	assert.Equal(t, "lab-a", got[0].attrs["hw.name"])
 }
+
+// The up time is a gauge in seconds.
+func TestUpTimeIsAGaugeInSeconds(t *testing.T) {
+	got := named(scrapeOf(t, append(healthyAttrs(), intAttr("printer-up-time", 86400))...), "printer.ipp.uptime")
+
+	require.Len(t, got, 1)
+	assert.Equal(t, 86400.0, got[0].value)
+	assert.Equal(t, "s", got[0].unit)
+}
+
+// The state message text is an attribute of a series of value 1.
+func TestStateMessageTextIsAnAttribute(t *testing.T) {
+	got := named(scrapeOf(t, append(healthyAttrs(), stringsAttr(0x41, "printer-state-message", "Sleeping"))...),
+		"printer.ipp.state_message")
+
+	require.Len(t, got, 1)
+	assert.Equal(t, 1.0, got[0].value)
+	assert.Equal(t, "Sleeping", got[0].attrs["printer.ipp.message"])
+}
+
+// An empty state message gives no point.
+func TestEmptyStateMessageGivesNoPoint(t *testing.T) {
+	got := scrapeOf(t, append(healthyAttrs(), stringsAttr(0x41, "printer-state-message", ""))...)
+
+	assert.Empty(t, named(got, "printer.ipp.state_message"))
+}
+
+// A printer that leaves both attributes out gives no series for them.
+func TestMissingUpTimeAndMessageGiveNoSeries(t *testing.T) {
+	got := scrapeOf(t, healthyAttrs()...)
+
+	assert.Empty(t, named(got, "printer.ipp.uptime"))
+	assert.Empty(t, named(got, "printer.ipp.state_message"))
+}

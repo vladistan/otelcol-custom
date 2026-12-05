@@ -187,4 +187,24 @@ expect_exit_code "local without baselines is an error" 2 \
 	env GOMOD_BASELINES="$SCRATCH/empty-baselines" GOMOD_LOCAL_ROOT="$SCRATCH/tree" "$CHECK" local
 expect_output "local without baselines message" "no baselines in"
 
+# A fresh checkout has no build/ directory. The stub go makes only the last
+# directory of the output path, as OCB does, and needs no network.
+mkdir -p "$SCRATCH/fresh/scripts" "$SCRATCH/stub"
+cp "$CHECK" "$SCRATCH/fresh/scripts/"
+printf 'dist:\n  output_path: ./build/gateway\n' >"$SCRATCH/fresh/builder-gateway.yaml"
+cat >"$SCRATCH/stub/go" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$1" = run ] || exec "$REAL_GO" "$@"
+out="$(awk '$1 == "output_path:" { print $2 }' "$4")"
+mkdir "$out"
+cp "$STUB_GOMOD" "$out/go.mod"
+EOF
+chmod +x "$SCRATCH/stub/go"
+REAL_GO="$(command -v go)"
+expect_exit_code "generating works on a tree with no build/ directory" 0 \
+	env PATH="$SCRATCH/stub:$PATH" REAL_GO="$REAL_GO" STUB_GOMOD="$SCRATCH/same.mod" \
+	OCB_VERSION=0.0.0 GOMOD_BASELINES="$BASELINES" "$SCRATCH/fresh/scripts/check-gomod-graph.sh" gateway
+expect_output "the fresh tree run compares the generated go.mod" "no version change: gateway"
+
 [ "$failures" -eq 0 ]

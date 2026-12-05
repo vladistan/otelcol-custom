@@ -45,7 +45,6 @@ receivers:
             attributes:
               disk.io.direction: write
   windows_event_log/disk:
-    channel: System
     start_at: end
     storage: file_storage
     raw: false
@@ -66,7 +65,7 @@ processors:
     spike_limit_mib: 30
 exporters:
   otlp_http:
-    endpoint: http://otel-main.example.invalid:4318
+    endpoint: http://otel-hub.example.invalid:4318
     compression: gzip
 service:
   extensions: [file_storage]

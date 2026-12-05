@@ -58,6 +58,8 @@ type Config struct {
 
 	Resources ResourcesConfig `mapstructure:"resources"`
 	Guests    GuestsConfig    `mapstructure:"guests"`
+	// Identity sets service.name and host.name on every resource sent; both are unset by default.
+	Identity `mapstructure:",squash"`
 }
 
 var _ component.Config = (*Config)(nil)

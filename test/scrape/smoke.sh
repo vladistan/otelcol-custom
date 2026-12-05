@@ -82,7 +82,7 @@ fake_id="smoke-fake-id"
 fake_val="smoke-fake-val"
 docker run -d --name "$NAME" -p 127.0.0.1::13133 \
 	-v "$work":/etc/otel:ro \
-	-e OTEL_MAIN_OTLP_ENDPOINT=http://otel-main.example:4318 \
+	-e OTEL_MAIN_OTLP_ENDPOINT=http://otel-hub.example:4318 \
 	-e AUTH0_SQS_URL=https://sqs.eu-central-1.amazonaws.com/111122223333/auth0 \
 	-e AUTH0_SQS_REGION=eu-central-1 \
 	-e AWS_ACCESS_KEY_ID="$fake_id" -e AWS_SECRET_ACCESS_KEY="$fake_val" \

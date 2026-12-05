@@ -1,0 +1,100 @@
+# macOS edge (darwin/amd64): the components that build and run on macOS. It
+# reads crash reports with filelog, the unified log with the local
+# macos_log_stream receiver (one `log stream` child) and host metrics with
+# hostmetrics, memory pressure with the local macmempressure receiver (two
+# sysctl reads, no root), TCP socket state with the local tcpstate receiver
+# (sysctl, no root) and fan speed, temperature and power with the local
+# macthermal receiver (SMC through IOKit, so this build runs with CGO on).
+# None of the Linux-only receivers (psi, ethtool, smart, hwmon,
+# ksm, zfskstat, ipmi, iscsi, megaraid, pve, gpu, journald) is listed.
+# scripts/check-edge-darwin-manifest.sh enforces the list.
+dist:
+  name: otelcol-edge
+  description: Edge collector for macOS hosts
+  output_path: ./build/edge-darwin
+  # dist is generated only; the entrypoint with Sentry init is injected and compiled afterwards
+  skip_compilation: true
+# =============================================================================
+# Replaces - Local module overrides for custom components
+# =============================================================================
+replaces:
+  # Pin sentry-go to the version cmd/otelcol-custom compiles against. The builder
+  # compiles before the entrypoint is copied in; unpinned it takes the newest release.
+  - github.com/getsentry/sentry-go => github.com/getsentry/sentry-go v0.29.1
+  # Contrib file_storage with a local patch: a buffer file is checked in a child process, and a corrupt one is
+  # renamed to <name>.corrupt-<date> and recreated
+  - github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage => ../../extension/storage/filestorage
+  # Custom components from this repository (paths relative to build/edge-darwin/ directory)
+  - github.com/vladistan/otelcol-custom/processor/normalizedloadprocessor => ../../processor/normalizedloadprocessor
+  - github.com/vladistan/otelcol-custom/processor/resourceversionprocessor => ../../processor/resourceversionprocessor
+  - github.com/vladistan/otelcol-custom/processor/logrecombineprocessor => ../../processor/logrecombineprocessor
+  - github.com/vladistan/otelcol-custom/processor/logshapeprocessor => ../../processor/logshapeprocessor
+  - github.com/vladistan/otelcol-custom/processor/sourcetagprocessor => ../../processor/sourcetagprocessor
+  # Memory pressure from sysctl; darwin only, no other manifest lists it
+  - github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver => ../../receiver/macmempressurereceiver
+  - github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver => ../../receiver/tcpstatereceiver
+  # Unified log from one `log stream` child; darwin only, no other manifest lists it
+  - github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver => ../../receiver/macoslogstreamreceiver
+  # Fan speed, CPU temperature and power from the SMC; darwin only, no other manifest lists it
+  - github.com/vladistan/otelcol-custom/receiver/macthermalreceiver => ../../receiver/macthermalreceiver
+  - github.com/vladistan/otelcol-custom/shape/multiline => ../../shape/multiline
+  - github.com/vladistan/otelcol-custom/shape/severity => ../../shape/severity
+  - github.com/vladistan/otelcol-custom/shape/strip => ../../shape/strip
+  - github.com/vladistan/otelcol-custom/shape/body => ../../shape/body
+  - github.com/vladistan/otelcol-custom/shape/httpaccess => ../../shape/httpaccess
+  - github.com/vladistan/otelcol-custom/shape/k8slift => ../../shape/k8slift
+  - github.com/vladistan/otelcol-custom/shape/principal => ../../shape/principal
+  - github.com/vladistan/otelcol-custom/shape/rename => ../../shape/rename
+  # Custom stanza operators (for log processing pipelines)
+  - github.com/vladistan/otelcol-custom/stanza/operator/transformer/arraytostring => ../../stanza/operator/transformer/arraytostring
+  - github.com/vladistan/otelcol-custom/stanza/operator/transformer/ansistrip => ../../stanza/operator/transformer/ansistrip
+# =============================================================================
+# Extensions
+# =============================================================================
+extensions:
+  # Health check endpoint for monitoring and launchd
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.164.1
+  # Persistent queue storage for sending_queue resilience (survives restarts)
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.164.1
+# =============================================================================
+# Receivers
+# =============================================================================
+receivers:
+  # Crash reports (.ips, .diag, .panic, .crash)
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.164.1
+  # Host metrics (cpu, load, memory, paging, disk, filesystem, network, processes)
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.164.1
+  # Unified log from one long-running `log stream` child, with a `log show` backfill
+  - gomod: github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver v0.0.0
+  # Memory pressure level and available percent from two sysctl values; replaces system.memory.utilization on the Mac
+  - gomod: github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver v0.0.0
+  # TCP connections by state and ephemeral port use from the kernel socket list (sysctl, no root)
+  - gomod: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver v0.0.0
+  # Fan speed, CPU temperature, package power and thermal level; reads the SMC through IOKit with cgo
+  - gomod: github.com/vladistan/otelcol-custom/receiver/macthermalreceiver v0.0.0
+# =============================================================================
+# Processors - platform neutral only
+# =============================================================================
+processors:
+  # --- Core ---
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.164.0
+  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.164.0
+  # --- Resource ---
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.164.1
+  # --- Transform ---
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.164.1
+  # --- Custom (local) ---
+  - gomod: github.com/vladistan/otelcol-custom/processor/normalizedloadprocessor v0.0.0
+  - gomod: github.com/vladistan/otelcol-custom/processor/resourceversionprocessor v0.0.0
+  - gomod: github.com/vladistan/otelcol-custom/processor/logrecombineprocessor v0.0.0
+  - gomod: github.com/vladistan/otelcol-custom/processor/logshapeprocessor v0.0.0
+  - gomod: github.com/vladistan/otelcol-custom/processor/sourcetagprocessor v0.0.0
+# =============================================================================
+# Exporters - Forward to the gateway
+# =============================================================================
+exporters:
+  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.164.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.164.0

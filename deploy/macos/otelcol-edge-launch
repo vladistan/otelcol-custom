@@ -1,0 +1,86 @@
+#!/bin/sh
+# Starts the macOS edge collector for the LaunchDaemon.
+# Warns once per unreadable report folder and rotates the collector log.
+# OTELCOL_EDGE_BIN, _CONFIG and _REPORT_DIRS override the defaults.
+# OTELCOL_EDGE_LOG, _LOG_MAX_BYTES, _LOG_KEEP and _LOG_CHECK_SECS set the rotation.
+
+note() {
+	echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $1 otelcol-edge-launch: $2" >&2
+}
+
+# whole_number NAME VALUE DEFAULT MIN prints VALUE, else DEFAULT with a WARN.
+whole_number() {
+	case "$2" in
+	'' | *[!0-9]*) ;;
+	*) [ "$2" -ge "$4" ] && { echo "$2"; return 0; } ;;
+	esac
+	note WARN "$1 is \"$2\", not a whole number of at least $4; using $3"
+	echo "$3"
+}
+
+bin="${OTELCOL_EDGE_BIN:-/usr/local/bin/otelcol-edge}"
+config="${OTELCOL_EDGE_CONFIG:-/usr/local/etc/otelcol-edge/config.yaml}"
+dirs="${OTELCOL_EDGE_REPORT_DIRS:-/Library/Logs/DiagnosticReports /Users/*/Library/Logs/DiagnosticReports}"
+log="${OTELCOL_EDGE_LOG:-/var/log/otelcol-edge.log}"
+log_max=$(whole_number OTELCOL_EDGE_LOG_MAX_BYTES "${OTELCOL_EDGE_LOG_MAX_BYTES-10485760}" 10485760 1)
+log_keep=$(whole_number OTELCOL_EDGE_LOG_KEEP "${OTELCOL_EDGE_LOG_KEEP-5}" 5 1)
+log_secs=$(whole_number OTELCOL_EDGE_LOG_CHECK_SECS "${OTELCOL_EDGE_LOG_CHECK_SECS-3600}" 3600 1)
+
+# Over the limit: gzips a copy as log.1.gz, then empties the log in place.
+# Any failed step leaves the log as it is, and a WARN says so.
+rotate_log() {
+	[ -f "$log" ] || return 0
+	size=$(wc -c <"$log" | tr -d ' ')
+	[ "$size" -gt "$log_max" ] || return 0
+	if ! gzip -c <"$log" >"$log.new.gz"; then
+		rm -f "$log.new.gz"
+		note WARN "cannot compress $log; it is left as it is"
+		return 0
+	fi
+	i=$((log_keep - 1))
+	while [ "$i" -ge 1 ]; do
+		if [ -f "$log.$i.gz" ] && ! mv -f "$log.$i.gz" "$log.$((i + 1)).gz"; then
+			rm -f "$log.new.gz"
+			note WARN "cannot move $log.$i.gz; $log is left as it is"
+			return 0
+		fi
+		i=$((i - 1))
+	done
+	if ! mv -f "$log.new.gz" "$log.1.gz"; then
+		rm -f "$log.new.gz"
+		note WARN "cannot store $log.1.gz; $log is left as it is"
+		return 0
+	fi
+	if ! : >"$log"; then
+		note WARN "cannot empty $log; the next check archives it again"
+		return 0
+	fi
+	note INFO "rotated $log (was $size bytes)"
+}
+
+# Checks the size every log_secs; ends when the process $1 ends.
+rotate_loop() {
+	parent=$1
+	tick=10
+	[ "$log_secs" -lt "$tick" ] && tick=$log_secs
+	waited=0
+	while kill -0 "$parent" 2>/dev/null; do
+		sleep "$tick"
+		waited=$((waited + tick))
+		if [ "$waited" -ge "$log_secs" ]; then
+			waited=0
+			rotate_log
+		fi
+	done
+}
+
+for dir in $dirs; do
+	[ -d "$dir" ] || continue
+	if ! ls "$dir" >/dev/null 2>&1; then
+		note WARN "cannot read $dir; the collector skips it"
+	fi
+done
+
+# exec keeps the process id, so the loop watches the collector itself.
+rotate_loop "$$" &
+exec "$bin" --config="$config"

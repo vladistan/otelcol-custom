@@ -33,10 +33,14 @@ func assumedRoleAttrs(method, session, issuer string) map[string]any {
 func cloudTrailRun(t *testing.T, attrs map[string]any) (plog.LogRecord, string) {
 	t.Helper()
 	lr, res := newHarness(t, cloudTrailConfig()).run(cloudTrailInput(attrs))
-	return lr, attrStr(t, res.Attributes(), "service.name")
+	host := ""
+	if v, ok := res.Attributes().Get("host.name"); ok {
+		host = v.Str()
+	}
+	return lr, host
 }
 
-func TestCloudTrail_EveryEvent_GivesTheCallerOfAnAssumeRoleEvent(t *testing.T) {
+func TestCloudTrail_EveryEvent_GivesTheSameHostAsAnAssumeRoleEvent(t *testing.T) {
 	for name, c := range map[string]struct {
 		identity map[string]any
 		want     string
@@ -48,7 +52,7 @@ func TestCloudTrail_EveryEvent_GivesTheCallerOfAnAssumeRoleEvent(t *testing.T) {
 		"WebIdentityUser":    {map[string]any{"aws.principal.type": "WebIdentityUser", "user.name": "test-user"}, "test-user"},
 		"IAMUser":            {map[string]any{"aws.principal.type": "IAMUser", "user.name": "test-user"}, "test-user"},
 		"IdentityCenterUser": {map[string]any{"aws.principal.type": "IdentityCenterUser", "user.id": identityCenterGUID}, identityCenterGUID},
-		"no type":            {map[string]any{}, "cloudtrail"},
+		"no type":            {map[string]any{}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for _, method := range []string{describeCall, assumeRoleEvent} {
@@ -61,42 +65,42 @@ func TestCloudTrail_EveryEvent_GivesTheCallerOfAnAssumeRoleEvent(t *testing.T) {
 				_, service := cloudTrailRun(t, attrs)
 
 				if service != c.want {
-					t.Fatalf("%s: service.name = %q, want %q", method, service, c.want)
+					t.Fatalf("%s: host.name = %q, want %q", method, service, c.want)
 				}
 			}
 		})
 	}
 }
 
-func TestCloudTrail_AssumedRole_MachineSession_CallerIsTheIssuerRoleName(t *testing.T) {
+func TestCloudTrail_AssumedRole_MachineSession_HostIsTheIssuerRoleName(t *testing.T) {
 	_, service := cloudTrailRun(t, assumedRoleAttrs(describeCall, machineSession, sessionIssuer))
 
 	if service != sessionIssuer {
-		t.Fatalf("service.name = %q", service)
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
-func TestCloudTrail_AssumedRole_ReadableSession_CallerIsRoleAndSession(t *testing.T) {
+func TestCloudTrail_AssumedRole_ReadableSession_HostIsRoleAndSession(t *testing.T) {
 	_, service := cloudTrailRun(t, assumedRoleAttrs(describeCall, "test-session", sessionIssuer))
 
 	if service != sessionIssuer+"/test-session" {
-		t.Fatalf("service.name = %q", service)
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
-func TestCloudTrail_AssumedRole_MachineSessionAndNoIssuerName_CallerIsTheRoleOfThePrincipalARN(t *testing.T) {
+func TestCloudTrail_AssumedRole_MachineSessionAndNoIssuerName_HostIsTheRoleOfThePrincipalARN(t *testing.T) {
 	_, service := cloudTrailRun(t, assumedRoleAttrs(describeCall, machineSession, ""))
 
 	if service != "TestRole" {
-		t.Fatalf("service.name = %q", service)
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
-func TestCloudTrail_AssumedRole_NeitherIssuerNameNorPrincipalARN_CallerIsCloudtrail(t *testing.T) {
+func TestCloudTrail_AssumedRole_NeitherIssuerNameNorPrincipalARN_GivesNoHost(t *testing.T) {
 	_, service := cloudTrailRun(t, map[string]any{"rpc.method": describeCall, "aws.principal.type": "AssumedRole"})
 
-	if service != "cloudtrail" {
-		t.Fatalf("service.name = %q", service)
+	if service != "" {
+		t.Fatalf("host.name = %q", service)
 	}
 }
 
@@ -113,7 +117,7 @@ func TestCloudTrail_SessionName_IsMachineGeneratedWhenItIsTenOrMoreDigits(t *tes
 			_, service := cloudTrailRun(t, assumedRoleAttrs(describeCall, session, "TestRole"))
 
 			if service != want {
-				t.Fatalf("service.name = %q, want %q", service, want)
+				t.Fatalf("host.name = %q, want %q", service, want)
 			}
 		})
 	}
@@ -170,7 +174,7 @@ func TestCloudTrail_ReadableSession_GivesNoSessionNameAttribute(t *testing.T) {
 	}
 }
 
-func TestCloudTrail_OneHundredNumericSessionsOfOneRole_GiveOneServiceName(t *testing.T) {
+func TestCloudTrail_OneHundredNumericSessionsOfOneRole_GiveOneHostName(t *testing.T) {
 	services := map[string]bool{}
 	for i := range 100 {
 		session := fmt.Sprintf("%d", 1700000000000000000+int64(i)*7919)

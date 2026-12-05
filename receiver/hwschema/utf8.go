@@ -5,6 +5,7 @@ package hwschema
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -44,4 +45,18 @@ func firstInvalid(s string) int {
 		i += size
 	}
 	return -1
+}
+
+// PrintableLabel returns s with NUL, every other control character and U+FFFD
+// removed wherever they sit (invalid UTF-8 bytes become U+FFFD first, so they go
+// too), then trimmed of spaces. An identify string with such bytes would
+// otherwise reach a label. The result is empty when nothing printable is left.
+func PrintableLabel(s string) string {
+	clean := strings.Map(func(r rune) rune {
+		if r == utf8.RuneError || unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, ValidUTF8(s))
+	return strings.TrimSpace(clean)
 }

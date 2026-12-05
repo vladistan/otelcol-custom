@@ -1,9 +1,9 @@
 # Disk health with the `smart` receiver
 
 The `smart` receiver reads the health data of NVMe and SATA disks from the collector process and emits
-`hw.*` metrics. It is in the Linux edge and the static Linux edge builds only. It sends `SG_IO` and NVMe
-admin ioctls itself, one disk at a time, with `golang.org/x/sys/unix`: no `smartctl`, no external
-command, no cgo.
+`hw.*` metrics. It is in the Linux edge, static Linux edge and FreeBSD edge builds; on
+FreeBSD amd64 it reads SATA drives (see [FreeBSD](#freebsd)). On Linux it sends `SG_IO` and NVMe admin
+ioctls itself, one disk at a time, with `golang.org/x/sys/unix`: no `smartctl`, no external command, no cgo.
 
 ```yaml
 receivers:
@@ -41,6 +41,66 @@ The commands are fixed and read only:
 
 Every command passes an allow list before it is sent. SMART ENABLE, DISABLE, AUTOSAVE and the off-line
 tests are not on it, and the receiver never switches SMART on: a disk with SMART off is skipped.
+
+### Power mode
+
+With `skip_if_standby` on, CHECK POWER MODE goes first, and a SATA disk gets a SMART command only when
+its answer is on this list. The receiver never wakes a disk to read it.
+
+| Answer (sector count register) | Meaning | Action |
+|---|---|---|
+| `0x00`, `0x01` | standby | No further command; skip with reason `standby` |
+| `0x40` | NV cache, spun down | No further command; skip with reason `standby` |
+| `0x41` | NV cache, spun up | Read |
+| `0x80` to `0x83` | idle | Read |
+| `0xFF` | active or idle | Read |
+| any other value, or no registers in the answer | unknown | No further command; skip with reason `unknown_power_mode` |
+
+With `skip_if_standby` off, no CHECK POWER MODE is sent and every disk is read, as before.
+
+## FreeBSD
+
+On FreeBSD 13 amd64 the receiver reads SATA drives through the CAM pass-through, from the collector
+process and with no external command. The keys, the metric names and the attributes are those of Linux.
+
+- Discovery lists `/dev` and keeps the whole `ada` drives. Partitions, pass devices and every other name
+  are left out. An `nvme` controller is found and counted as skipped with reason `unsupported`: the
+  receiver does not read NVMe drives on FreeBSD yet.
+- For each drive the receiver asks `/dev/xpt0` for its pass device with `CAMGETPASSTHRU`, opens the pass
+  device, and sends each command as one `CAMIOCOMMAND`. The commands are the six SATA commands of the
+  table below and no other. The allow list checks a request when it is built, and a second check compares
+  every byte of the request with the command it names right before the ioctl.
+- With `skip_if_standby` on, CHECK POWER MODE goes first, and a drive gets a SMART command only when its
+  answer is on the [power mode list](#power-mode). A drive in standby, or with an answer the list does
+  not name, gets no other command.
+- Each request carries `command_timeout` as its CAM timeout, with no retry and no error recovery. A drive
+  that does not answer is skipped with reason `timeout`, and the other drives are still read.
+- The process needs root, or a user with read and write access to `/dev/xpt0` and the `passN` devices.
+- A FreeBSD host that sends the SNMP drive temperature sends the native `hw.temperature` as well. Both
+  stay until the SNMP rule is removed.
+- The request layout is the one of the amd64 kernel. The receiver does not build for another architecture
+  on FreeBSD.
+
+The six commands, all read only:
+
+| Command | ATA opcode | Feature | Reads | On real hardware |
+|---|---|---|---|---|
+| CHECK POWER MODE | `0xE5` | none | Power state, in the sector count register | proved on real hardware |
+| IDENTIFY DEVICE | `0xEC` | none | Model, serial number, firmware, capacity, SMART flags | proved on real hardware |
+| SMART READ DATA | `0xB0` | `0xD0` | The 512-byte attribute table | proved on real hardware |
+| SMART READ THRESHOLDS | `0xB0` | `0xD1` | The 512-byte threshold table | not yet proved |
+| SMART RETURN STATUS | `0xB0` | `0xDA` | The health flag, in the LBA mid and high registers | not yet proved |
+| READ LOG EXT | `0x2F` (48-bit) | none | Device Statistics log, temperature page; sent only when the attribute table has neither attribute 190 nor 194 | not yet proved |
+
+A read-only run on one FreeBSD 13.1 SATA drive proved the first three. The other three are not yet proved
+on hardware, and the check below covers them.
+
+To check a drive by hand on a host with a SATA drive, run `camcontrol powermode ada0`, start the
+collector with `skip_if_standby: true` and a short `collection_interval`, and run the command again. The
+power state is the same before and after. A drive in standby shows no `hw.*` series and counts one skip
+with reason `standby`; `dmesg` shows no new CAM, timeout or port reset line. A drive that is read must
+show `hw.status` and `hw.temperature`, which confirms READ THRESHOLDS and RETURN STATUS (and READ LOG EXT
+for a drive with no temperature attribute).
 
 ## Metrics
 
@@ -85,7 +145,7 @@ What the SATA numbers assume. Vendors differ, and the receiver does not know the
   sum of its namespaces in `/sys/class/nvme`; with neither, the series is left out.
 
 The receiver also records `otelcol_smart_devices_skipped` with the attribute `reason`: `timeout`,
-`unsupported`, `smart_disabled`, `standby`, `permission` or `error`.
+`unsupported`, `smart_disabled`, `standby`, `unknown_power_mode`, `permission` or `error`.
 
 ## Privileges
 
@@ -134,7 +194,8 @@ host with many disks.
 - **USB bridges that refuse the SAT command**, and virtual disks (`virtio_blk`, VMware): skipped as
   `unsupported`.
 - **A disk in standby**, with `skip_if_standby` on: CHECK POWER MODE runs, no SMART command follows, and
-  the skip is counted with reason `standby`.
+  the skip is counted with reason `standby`. A disk whose answer is not on the
+  [power mode list](#power-mode) is left alone the same way, with reason `unknown_power_mode`.
 
 A command that does not finish in `command_timeout` skips that disk for the interval and counts reason
 `timeout`. More disks than `max_devices` logs one warning, and the first `max_devices` are read.

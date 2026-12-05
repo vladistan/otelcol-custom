@@ -143,6 +143,20 @@ func TestKeptProbe_EachAgentPrefixOnOtherPath_IsRelabelled(t *testing.T) {
 	}
 }
 
+func TestGoogleLoadBalancerChecker_DroppedAtRatioZeroUnlessStatusIsAnError(t *testing.T) {
+	for status, wantKept := range map[int]int{200: 0, 404: 1, 503: 1} {
+		t.Run(itoa(status), func(t *testing.T) {
+			p, sink := start(t, withRatio(0), seeded())
+
+			consume(t, p, logRecord(shapes[0], status, "/", "GoogleHC/1.0"))
+
+			if got := sink.LogRecordCount(); got != wantKept {
+				t.Errorf("records kept = %d, want %d", got, wantKept)
+			}
+		})
+	}
+}
+
 func TestProbePathWithQuery_IsClassified(t *testing.T) {
 	p, sink := start(t, withRatio(0), seeded())
 

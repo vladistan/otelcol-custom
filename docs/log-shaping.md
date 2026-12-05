@@ -75,10 +75,11 @@ The detector tries the branches in this order. The first one that claims a recor
 | `syslog` | a record with a syslog line in `message`, a `priority`, or a syslog-shaped body; a wrapped line is shaped again by the branch that claims the inner text | `syslogprocessor` |
 | `influx` | an InfluxDB `[httpd]` access line | none |
 | `oauth2proxy` | an oauth2-proxy access line (client, user, time, upstream, method, path, status, size, duration) | none |
-| `coredns` | a CoreDNS query log line | none |
-| `gcplb` | a record with `log.source` `lb`; the body duration comes from `http.request.server.duration`, then `http.server.duration`, then `server.duration` | none |
+| `coredns` | a CoreDNS query log line, or a `[LEVEL] plugin/errors: ` line of coredns or node-cache | none |
+| `gcplb` | a record with `log.source` `lb`; the body host comes from `server.address`, then `url.domain` | none |
 | `awselb` | a record with `log.source` `elb` | none |
 | `s3access` | a record with `log.source` `s3access` and an empty body | none |
+| `gcpiap` | a record with `log.source` `audit`, service `iap.googleapis.com` and a resource attribute `cloud.resource_id` that ends with `%2Fdata_access`, unless an entry of `gcp.audit.authorization` has a `permission_type` other than `DATA_READ`; it runs before `gcpaudit` | none |
 | `gcpaudit` | a record with `log.source` `audit` | none |
 | `eksaudit` | a record with `log.source` `eks` whose body is a Kubernetes audit event (JSON with `verb` or `auditID`); other `eks` lines pass through | none |
 | `cloudtrail` | a record with `log.source` `cloudtrail` | none |
@@ -87,10 +88,10 @@ The detector tries the branches in this order. The first one that claims a recor
 | `stallcheck` | the stall-check job line `published StallMinutes=2`, with or without the container runtime prefix | none |
 | `kaudit` | a kernel audit line that carries an AppArmor decision; spaces and line ends around the line are ignored | none |
 | `smartd` | a smartd line (`Device: /dev/ada3, text`) | none |
-| `gocd` | GoCD Java wrapper lines (`jvm 1 \| time LEVEL [thread] Class:line - text`), one or several in a record | none |
+| `gocd` | GoCD Java wrapper lines (`jvm 1 \| time LEVEL [thread] Class:line - text`), one or several in a record; the class may be an inner class (`Outer$Inner`) | none |
 | `cron` | a body that starts with `cron: `, or a journald map body whose `SYSLOG_IDENTIFIER` is `CRON`; the tag or the identifier becomes the service | none |
 | `sshd` | a journald map body whose `SYSLOG_IDENTIFIER` is `sshd`; a map without the identifier is not claimed | none |
-| `systemd` | a journald map body whose `SYSLOG_IDENTIFIER` is `systemd`; a map without the identifier is not claimed | none |
+| `systemd` | a journald map body whose `SYSLOG_IDENTIFIER` is `systemd` or starts with `systemd-` (`systemd-networkd`, `systemd-udevd`, `systemd-logind`); a map without the identifier is not claimed | none |
 | `openvpn` | an `openvpnstatus` record with an empty body, a user, a `bytes_received` and a `bytes_sent` | none |
 | `pbs` | a Proxmox Backup Server task log line in a file named by the task id, or a journald map body whose `SYSLOG_IDENTIFIER` is `proxmox-backup-proxy`, `proxmox-backup-api` or `proxmox-backup` (the file name wins when a record has both) | none |
 | `pve` | a whole Proxmox VE task log in one record, ending in a `TASK` result line | none |
@@ -99,12 +100,14 @@ The detector tries the branches in this order. The first one that claims a recor
 | `clickhouse` | a ClickHouse server line (`2026.11.19 23:01:21.644520 [ 17 ] {} <Information> Logger: text`) | none |
 | `calico` | a calico node line (`2026-11-19 22:53:59.699 [INFO][73] felix/summary.go 100: text`) | none |
 | `ssmagent` | an amazon-ssm-agent line (`2026-11-19 23:00:14.0871 WARN Component text`) | none |
-| `litellm` | a litellm proxy line (`23:01:21 - LiteLLM Proxy:INFO: file.py:12 - text`), with or without colour codes | none |
+| `litellm` | a litellm proxy line (`23:01:21 - LiteLLM Proxy:INFO: file.py:12 - text`), with or without colour codes; the component name may have several words (`LiteLLM`, `LiteLLM Router`) | none |
 | `stderrhint` | the last text branch: a journal record of a container (`log.source` `journal`, `container.*` in the resource) with the severity ERROR that no branch found a level for | none |
 | `lldpd` | an lldpd neighbour record, a JSON body with `interface`, `chassis_id` and `port_id` | none |
 | `k8s` | a Kubernetes pod status line, an event as a JSON object (the `note` of the event, else its `message`) or as `k8s.event.*` attributes, or a record with Kubernetes lift keys | none |
-| `charon` | a strongSwan charon line (`07[IKE] <conn\|2> text`) of a record whose resource `service.name` is `strongswan-starter` | `charonlogprocessor` |
+| `charon` | a strongSwan charon line (`07[IKE] <conn\|2> text`) of a record whose resource `service.name` is `strongswan-starter` or `charon` | `charonlogprocessor` |
 | `autoscaler` | a cluster autoscaler status row, a JSON body whose `status` has `autoscaledNodesCount` and `autoscaledNodesTarget` | none |
+| `macosdiag` | a macOS crash report, one record per report file, of a record whose `log.source` is `macos.diag` | none |
+| `macosunified` | a macOS unified log line, the ndjson object the `macos_log_stream` receiver gives, of a record whose `log.source` is `macos.unified` | none |
 
 A branch claims by the shape of the line. The old per-service filters are gone.
 
@@ -252,14 +255,14 @@ body:  The copy operation was completed successfully
 sev:   INFO
 attrs: vstan.cisco.facility=COPY  vstan.cisco.mnemonic=TRAP  vstan.cisco.severity=N  log.record.original=(the line)
 
-in:    DownAP-Master: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:01, AP Name: ap-01, Radio: 2.4GHz , WLAN Id: 1.
+in:    wlc-example: *apfMsConnTask_0: Dec 16 00:00:44.695: %APF-5-CLIENT_ASSOCIATE: apf_80211.c:13338 Client Association: Client MAC: 00:00:5e:00:53:01, AP Name: ap-01, Radio: 2.4GHz , WLAN Id: 1.
 body:  Client Association 00:00:5e:00:53:01 ap ap-01 wlan 1 radio 2.4GHz
 sev:   INFO
 attrs: client.mac.address=00:00:5e:00:53:01  code.file.path=apf_80211.c  code.line.number=13338  thread.name=apfMsConnTask_0
-       vstan.cisco.facility=APF  vstan.cisco.mnemonic=CLIENT_ASSOCIATE  vstan.cisco.severity=5  vstan.wifi.ap.name=DownAP-Master
+       vstan.cisco.facility=APF  vstan.cisco.mnemonic=CLIENT_ASSOCIATE  vstan.cisco.severity=5  vstan.wifi.ap.name=wlc-example
        vstan.wifi.client.ap=ap-01  vstan.wifi.radio=2.4GHz  vstan.wifi.wlan.id=1
 
-in:    DownAP-Master: *apfMsConnTask_1: Dec 16 00:01:12.331: %APF-3-ASSOCREQ_PROC_FAILED: apf_80211.c:5120 Failed to process association request: Client MAC: 00-00-5E-00-53-01, WLAN: 1, SSID: ExampleNet.
+in:    wlc-example: *apfMsConnTask_1: Dec 16 00:01:12.331: %APF-3-ASSOCREQ_PROC_FAILED: apf_80211.c:5120 Failed to process association request: Client MAC: 00-00-5E-00-53-01, WLAN: 1, SSID: ExampleNet.
 body:  Failed to process association request 00:00:5e:00:53:01 wlan 1 ssid ExampleNet
 attrs: client.mac.address=00:00:5e:00:53:01  vstan.wifi.wlan.id=1  vstan.wifi.ssid=ExampleNet  (and the cisco, code and thread attributes as above)
 ```
@@ -287,6 +290,8 @@ body:  Accepted publickey for deploy
 sev:   unset
 attrs: log.source=syslog  process.pid=42  vstan.syslog.parse_error=true   (resource: host.name=alpha, service.name=sshd)
 ```
+
+When `syslog.set_hostname` is on, a record whose `host.name` is missing, empty or ends in a colon takes `net.peer.name`. A host name that is set and does not end in a colon is kept. No peer name leaves the host as it was.
 
 **`influx`**
 
@@ -320,7 +325,9 @@ attrs: client.address=198.51.100.42  client.port=56818  dns.question.name=exampl
        vstan.dns.response_code=REFUSED  vstan.dns.duration=7.0318e-05
 ```
 
-**`gcplb`** builds the body from the request attributes. `account_aliases` names the account: every project id with an entry gets that name as `cloud.account.name`, an entry whose name equals the id included, and a project with no entry gets the project id as its name. A row with no project id gets no name.
+A `plugin/errors` line, for example `[ERROR] plugin/errors: 2 7.2.0.192.in-addr.arpa. PTR: read udp 192.0.2.10:44123->192.0.2.53:53: i/o timeout` (also `tcp` and the `AAAA` form), is claimed by its prefix: the body is the text after the level bracket, `ERROR` gives ERROR, `WARNING` gives WARN, `INFO` gives INFO, and any other level leaves the severity unset. The line names no client, so the branch sets none and leaves `client.ip` as the source row set it, a reversed query name or a socket address. Other plugin lines (`plugin/reload`, `plugin/forward`) pass unchanged.
+
+**`gcplb`** builds the body `<method> <server.address><url.path> <status>`, for example `GET grafana.example.org/api/live/ws 101`. A query string never reaches the body, whether it sits in `url.path` or in `url.query`, and the request duration is not in the body. `service.name` is the backend service without the `k8s1-<hash>` parts, and the branch sets no namespace attribute. Status 5xx gives ERROR, 4xx gives WARN and every other status gives INFO. The `healthprobe` processor samples the load balancer health checks (agent `GoogleHC/`) and keeps every 4xx and 5xx row. `account_aliases` names the account: every project id with an entry gets that name as `cloud.account.name`, an entry whose name equals the id included, and a project with no entry gets the project id as its name. A row with no project id gets no name.
 
 ```text
 in:    log.source=lb  http.request.method=get  http.response.status_code=404  url.domain=grafana.example.org  url.path=/missing
@@ -354,6 +361,19 @@ sev:   INFO
 attrs: client.address=192.0.2.7 (from source.address)  the other input attributes   (resource: host.name=example-bucket  service.name=backup-sync)
 ```
 
+**`gcpiap`**
+
+```text
+in:    log.source=audit  user.email=alice@example.com  gcp.audit.service.name=iap.googleapis.com  gcp.audit.method.name=AuthorizeUser
+       gcp.audit.resource.name=projects/proj-example/iap_tcp/locations/us-central1/destGroups/group-1
+       (resource: gcp.label.project_id=proj-example  cloud.resource_id=cloudaudit.googleapis.com%2Fdata_access)
+body:  alice@example.com AuthorizeUser projects/proj-example/iap_tcp/locations/us-central1/destGroups/group-1
+sev:   INFO
+attrs: the input attributes, unchanged   (resource: host.name=proj-example  cloud.account.name=proj-example  service.name=alice)
+```
+
+`user.email` is the audit principal email, which the Google log entry decoder already writes; the branch only reads it. A non-zero `rpc.status_code` (or `rpc.response.status_code`) appends the status name to the body and sets ERROR; otherwise a record with no severity gets INFO and one that has a severity keeps it. The body keeps the last two method elements. `host.name`, `cloud.account.name` and `service.name` follow `gcpaudit`. The branch claims by the IAP data-access log name, which the decoder writes to the resource attribute `cloud.resource_id`. The decoder does not tell `DATA_READ` from other data-access permission types, so the branch accepts every IAP data-access record unless an authorization entry carries a `permission_type` other than `DATA_READ`. An IAP record of the activity, system event or policy log, a record with no `cloud.resource_id`, and every record of another service pass to `gcpaudit` as before.
+
 **`gcpaudit`**
 
 ```text
@@ -383,13 +403,15 @@ attrs: http.request.method=UPDATE  http.response.status_code=409  vstan.audit.le
 in:    log.source=cloudtrail  rpc.method=ssm.amazonaws.com/GetParameter  aws.principal.type=AssumedRole  aws.principal.arn=arn:aws:sts::111122223333:assumed-role/TestRole/test-session
        aws.request.parameters={"name":"/example/mappings/general"}   (resource: cloud.account.id=111122223333)
 body:  ssm:GetParameter /example/mappings/general
-sev:   unset (ERROR for `aws.error.code` AccessDenied, WARN for any other error code)
-attrs: the input attributes, unchanged   (resource: host.name=111122223333  service.name=TestRole/test-session)
+sev:   INFO (ERROR for `aws.error.code` AccessDenied, WARN for any other error code)
+attrs: the input attributes, unchanged   (resource: service.name=ssm  host.name=TestRole/test-session)
 ```
 
-An AssumeRole body is `sts:AssumeRole <role> <session>`: the role name in full, the requested session name, else the session of the assumed role user in the response (an EC2 session gives the instance id). An S3 body is `s3:GetObject <bucket>/<key>`; a key over 40 characters is cut in the middle with `..`. `service.name` follows `aws.user_identity.type` (or `aws.principal.type`) for every event, not only AssumeRole (`secretsmanager:DescribeSecret` gets the same caller): AWSService gives the invoking service (`ssm`, or `AWS Internal` when the record says so), AssumedRole gives `<issuer role>/<session>`, AWSAccount gives the account alias or id, SAMLUser, WebIdentityUser and IAMUser give `user.name`. A missing or other type gives `cloudtrail`. A session name of ten or more digits (a timestamp that a program wrote) is machine-generated: it differs on every call, so it is left out of `service.name` and out of the AssumeRole body, and it is kept in `aws.user_identity.session_name`. An AssumedRole caller with such a session gets the issuer role name, else the role of `aws.principal.arn`, else `cloudtrail`; a shorter digit name or a name with letters stays readable. On an AssumeRole record, `accessKeyId` and `sessionToken` in the `credentials` block of `aws.response.elements` become `[REDACTED]`. Records already stored keep their values.
+An AssumeRole body is `sts:AssumeRole <role> <session>`: the role name in full, the requested session name, else the session of the assumed role user in the response (an EC2 session gives the instance id). An S3 body is `s3:GetObject <bucket>/<key>`; a key over 40 characters is cut in the middle with `..`. `service.name` is the text before the first dot of the event source (`ec2.amazonaws.com` gives `ec2`, `example.org` gives `example`), and `cloudtrail` when the row has no source. `host.name` is the calling principal, which follows `aws.user_identity.type` (or `aws.principal.type`) for every event, not only AssumeRole (`secretsmanager:DescribeSecret` gets the same principal), and is not set when the row names none: AWSService gives the invoking service (`ssm`, or `AWS Internal` when the record says so), AssumedRole gives `<issuer role>/<session>`, AWSAccount gives the account alias or id, SAMLUser, WebIdentityUser and IAMUser give `user.name`, and an account Root gives `root`. A missing or other type gives no principal. A session name of ten or more digits (a timestamp that a program wrote) is machine-generated: it differs on every call, so it is left out of `host.name` and out of the AssumeRole body, and it is kept in `aws.user_identity.session_name`. An AssumedRole principal with such a session is the issuer role name, else the role of `aws.principal.arn`, else none; a shorter digit name or a name with letters stays readable. On an AssumeRole record, `accessKeyId` and `sessionToken` in the `credentials` block of `aws.response.elements` become `[REDACTED]`. Records already stored keep their values.
 
-An IdentityCenterUser row is a seventh caller type. The patched decoder of the scrape image writes `user.id` (the user GUID from `onBehalfOf`) and, for a sign-in event, `aws.service_event.role_name` and `aws.service_event.account_id` (the target account). `service.name` is the name that `user_aliases` gives the GUID, else the whole GUID; a row with no `user.id` gives `cloudtrail`.
+**Migration from 0.3.19.** The `cloudtrail` output differs from 0.3.19 in four ways. `service.name` is the short service of the event source and no longer the calling principal. `host.name` is the calling principal and no longer the account (the account stays in `cloud.account.id`, and in `cloud.account.name` when it has an alias). A row with no `aws.error.code` has severity INFO where it was unset. A Root principal has `host.name` `root` where 0.3.19 gave the account. Severity for `AccessDenied` (ERROR) and for any other error code (WARN) is as before. A query that reads the principal from `service.name` reads `host.name` now, and a query that reads the account from `host.name` reads `cloud.account.id`.
+
+An IdentityCenterUser row is a seventh caller type. The patched decoder of the scrape image writes `user.id` (the user GUID from `onBehalfOf`) and, for a sign-in event, `aws.service_event.role_name` and `aws.service_event.account_id` (the target account). `host.name` is the name that `user_aliases` gives the GUID, else the whole GUID; a row with no `user.id` sets no `host.name`.
 
 ```text
 in:    log.source=cloudtrail  rpc.method=sso.amazonaws.com/GetRoleCredentials  aws.principal.type=IdentityCenterUser
@@ -465,7 +487,9 @@ attrs: (resource: service.name=cron)
 
 A journald record of the identifier `CRON` with no tag keeps its text and gets the service `cron`.
 
-**`sshd`** and **`systemd`** read the identifier from the journald map body (`SYSLOG_IDENTIFIER`) and claim nothing without it. The shaped text goes back into the map under its key.
+With `cron.drop` on, a record is dropped and counted in `otelcol_logshape_sampled_out` with the format `cron` when its text matches `MAIL \(mailed .* bytes of output but got status` or is exactly `)`, and either the `cron` branch claimed it or its `service.name` is `/usr/sbin/cron` or ends in `cron` (case-sensitive). The service is read from the resource, else from the record attributes, after the `syslog` branch has set it from the app name; the text is the body after the syslog unwrap, so an untagged syslog row of the cron service is dropped and the same text from another service is kept. Other `MAIL` lines are kept. With it off (the default) nothing is dropped. The option does not look at `net.peer.ip`; run it only in the pipeline of the firewall whose cron cannot mail job output.
+
+**`sshd`** and **`systemd`** read the identifier from the journald map body (`SYSLOG_IDENTIFIER`) and claim nothing without it. `systemd` also claims an identifier that starts with `systemd-` and keeps it as `service.name`, so `systemd-networkd` stays `systemd-networkd`. The shaped text goes back into the map under its key.
 
 ```text
 in:    sshd[1201]: Failed password for invalid user admin from 192.0.2.77 port 40022 ssh2
@@ -529,7 +553,9 @@ sev:   INFO
 attrs: process.pid=2957  (resource: service.name=gcfsd-v2)
 ```
 
-When the record carries the label `gcp.label.is_text_escaped` (as `true` or the text `true`), the escaped quotes of a node line are undone before `level=` and `msg=` are read, up to three layers (`\"` and `\\\"` both become `"`), so `msg=\"example message\"` gives the body `example message`. Quotes inside a quoted value stay as the value wrote them. A record without the label is read as written. A node line whose text starts with a klog header (`I1123 02:00:02.000000 1234 server.go:55] ...`) takes its severity from the first letter (`I`, `W`, `E` or `F`) when no `level=` is there. A record whose body is a map with no `text` or `MESSAGE` string passes unchanged.
+When the record carries the label `gcp.label.is_text_escaped` (as `true` or the text `true`), the escaped quotes of a node line are undone before `level=` and `msg=` are read, up to three layers (`\"` and `\\\"` both become `"`), so `msg=\"example message\"` gives the body `example message`. Backslashes still left before quotes are then removed from the Body (see below). A record without the label is read as written. A node line whose text starts with a klog header with a valid date (`I1123 02:00:02.000000 1234 server.go:55] ...`) goes to the `klog` branch: the Body loses the header, `code.file.path` and `code.line.number` carry the source position, the record time is the klog time, and the severity comes from the first letter (`I`, `W`, `E` or `F`). `service.name` and `process.pid` stay as the tag set them. A klog look-alike with no valid date (month 13, for example) is not handed over: its text keeps the `serialconsole` shape and the severity of the first letter. A record whose body is a map with no `text` or `MESSAGE` string passes unchanged.
+
+A line with no `tag[pid]` part gets `service.name` from its shape: a kernel uptime line gives its program and `process.pid`, or `kernel`; a systemd progress line gives `systemd`: one that starts with the marker `[ OK ]`, `[FAILED]`, `[DEPEND]` or a running job marker of asterisks such as `[***]`, or with the verb `Starting`, `Stopping`, `Mounting`, `Unmounting`, `Started`, `Stopped`, `Mounted`, `Unmounted`, `Reached` or `Finished` followed by a space (`[FAILED]` ERROR, `[DEPEND]` WARN, a running job WARN, else INFO); a containerd dump line gives `containerd` (INFO unless a `level=` word says else); a PCI or EFI driver line gives `firmware`, with no severity. Other lines keep no `service.name`. A `[cloud.kubernetes.monitoring.proto.SerialportLog]` line gives `serialportlog` and INFO. A tagged line that starts with a date, a time and a level word takes that severity. A record that is only the `ESC M` cursor code is dropped. A `service.name` or severity the record already has is kept. With `gcp.label.is_text_escaped`, backslashes left before quotes are removed from the Body, except in text that holds JSON.
 
 **`logfmt`**
 
@@ -609,7 +635,7 @@ sev:   WARN
 attrs: (resource: host.name=node-b  k8s.namespace.name=team-a  k8s.pod.name=web-1  service.name=Pod/web-1)
 ```
 
-**`charon`** claims a strongSwan charon line of a record whose resource `service.name` is `strongswan-starter` (with or without the `.service` suffix). Any other service, or a line of that service that is not a charon line, passes to the other branches.
+**`charon`** claims a strongSwan charon line of a record whose resource `service.name` is `strongswan-starter` (a journal record) or `charon` (a syslog record), with or without the `.service` suffix. Any other service, or a line of that service that is not a charon line, passes to the other branches.
 
 ```text
 in:    13[IKE] <vpn-client|82> CHILD_SA vpn-client{3} closed
@@ -639,6 +665,25 @@ attrs: vstan.autoscaler.nodes=3  vstan.autoscaler.target=5  log.record.original=
 ```
 
 A row whose count differs from its target is always kept. A row whose count equals its target is sampled: the branch keeps the share set in `autoscaler.keep_ratio` (default `0.2`) and drops the rest. `otelcol_logshape_sampled_out` counts the dropped rows, so the rows out plus that count equal the rows in.
+
+**`macosdiag`** claims a record whose `log.source` is `macos.diag`: the text of one macOS report file (`.ips`, `.crash`, `.diag` or `.panic`), as the macOS edge collector reads it. The kind comes from the file extension in `log.file.name` (else `log.file.path`), and without one from the text. The Body is `<name> <label>, <OS>, <time>` and `: <detail>` when the report has one: the label is `bug_type <n>` for an `.ips` file and the kind otherwise; the detail is the exception type and signal (`.ips`, `.crash`), the event (`.diag`) or the panic string (`.panic`). An `.ips` file with a valid header line and no valid JSON body still gets the summary without the detail. Text of no known layout is left as it was and `otelcol_logshape_parse_failed` counts it. `process.executable.name`, `os.description`, `macos.report.kind` and `macos.report.bug_type` are set when known, the report time becomes the record time when it parses, and the severity is ERROR for a crash or panic and WARN for a `.diag`. The report text is kept in `log.record.original`, cut at `macosdiag.original_max_bytes` on a character boundary; a cut sets `log.record.original.truncated` to `true`. Any `.ips` whose body has a non-empty string `macOSPanicString` also gets `macos.panic.summary`, the first line of that string (a leading byte order mark and surrounding white space removed) cut at `macosdiag.panic_summary_max_bytes` on a character boundary; `macos.panic.cpu` (an integer), the `N` of `Panic(CPU N,` on that line, when present; and `macos.panic.kind`, only when the text after `): ` holds a known phrase (case-insensitive): `NMIPI for unresponsive processor: TLB flush timeout` gives `nmipi_tlb_flush_timeout`, `watchdog timeout` gives `watchdog_timeout` and `Kernel trap at` gives `kernel_trap`. This holds for a Bridge OS panic report and for a macOS kernel panic report alike. A panic string whose first line is blank (empty, or only spaces or tabs) is unusable. A Bridge OS report (`os_version` starting exactly with `Bridge OS`, in that case) without a usable panic string, because its body is not JSON or `macOSPanicString` is missing, empty, blank on the first line or not a string, is left unchanged and `otelcol_logshape_parse_failed` counts it. Other `.ips` reports are unaffected: a `macOSPanicString` of another type only means no panic attributes, and the exception detail stays. A resource with no `service.name` gets `process.executable.name`; a report with no process name gives the file name before `_YYYY-MM-DD-HHMMSS_` (`rsync_2026-01-02-170843_host.diag` gives `rsync`), and any other file name leaves it unset.
+
+```text
+in:    {"app_name":"ExampleApp","timestamp":"2026-11-30 10:15:02.00 -0500","bug_type":"309","os_version":"macOS 14.5 (23F79)",...}  (header line of an .ips file, then the JSON body)
+body:  ExampleApp bug_type 309, macOS 14.5 (23F79), 2026-11-30 10:15:02.00 -0500: EXC_BAD_ACCESS (SIGSEGV)
+sev:   ERROR
+attrs: process.executable.name=ExampleApp  macos.report.kind=ips  macos.report.bug_type=309  os.description=macOS 14.5 (23F79)  log.record.original=(the report)
+```
+
+**`macosunified`** claims a record whose `log.source` is `macos.unified` and whose Body is the JSON object the `macos_log_stream` receiver writes for one unified log line. The Body becomes `eventMessage`, or `formatString` when `eventMessage` is empty, cut at `macosunified.message_max_bytes` on a character boundary; a cut sets `macos.message.truncated` to `true`. The record time becomes `timestamp` with its offset (a fraction of any length, or none, is read); a time that does not parse leaves the record time as it was. The severity follows `messageType`: `Error` is ERROR, `Fault` is FATAL, `Default` and `Info` are INFO, `Debug` is DEBUG, and any other value leaves the severity unset. These attributes are set when the field has a value: `process.pid`, `process.executable.path`, `process.executable.name` (the last path element), `thread.id`, `user.id` (a string), `macos.subsystem`, `macos.category`, `macos.event_type`, `macos.sender.path`, `macos.activity_id` (only when not 0, a string), `macos.trace_id` (a string) and `boot.id`. The `backtrace`, the image ids, the program counter, `machTimestamp`, the `formatString` of a record that has a message and the raw JSON are not kept. A Body that is not JSON, or a record with neither `eventMessage` nor `formatString`, is left as it was, `otelcol_logshape_parse_failed` counts it with the format `macosunified`, and the processor logs the first such record of the process at WARN. The branch does not drop or sample records. A resource with no `service.name` gets `process.executable.name`.
+
+```text
+in:    {"messageType":"Error","eventMessage":"example-daemon: connection to 192.0.2.10 failed with 61","timestamp":"2026-12-01 23:36:01.016401-0500","processID":123,"processImagePath":"/usr/libexec/example-daemon","subsystem":"org.example.app","backtrace":{...},...}
+body:  example-daemon: connection to 192.0.2.10 failed with 61
+sev:   ERROR
+time:  2026-12-02 04:36:01.016401 UTC
+attrs: process.pid=123  process.executable.path=/usr/libexec/example-daemon  process.executable.name=example-daemon  macos.subsystem=org.example.app  ...
+```
 
 **`springboot`** claims a Spring Boot console line by its shape: a date and clock, a level of `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR` or `FATAL`, a numeric pid, `---`, one or two bracketed items and the logger before a colon. It reads three forms: the Spring Boot 3 form with an ISO time and a zone (`Z` or an offset), the older form with a space and no zone, and the 3.4 form with an application bracket before the thread. A time with no zone is read as UTC. A line with the shape but a level outside the six or a pid that is not a number is not claimed and is not counted as a parse failure.
 
@@ -723,6 +768,18 @@ A line that a standalone row interrupts (a console line in the middle of a hash 
 | `otelcol_logrecombine_uid_not_rising` | Records whose uid did not rise above the previous one of their node. |
 | `otelcol_logrecombine_empty_dropped` | Empty records dropped after the glue. |
 
+### Python traceback in `full_message`
+
+After the branches ran, a record whose `full_message` attribute holds `Traceback (most recent call last):` gets `exception.stacktrace`: the text of `full_message` from the first marker on, so a prefix before the marker is left out. `full_message` is not changed, the name `stack_trace` is never written, and a record without the marker is not touched. The rule runs for every record, so it also applies to `uvicorn` and `litellm` records, and it replaces a value that a branch put in `exception.stacktrace`.
+
+A `uvicorn` access line, also from a litellm container, gets the body `METHOD path status` (for example `POST /chat/completions 200`) with `rewrite_messages` on, which is the default. The `litellm` branch shapes the proxy's own log lines and sets no HTTP body. A litellm journal record whose `full_message` holds the proxy line and a traceback keeps the body of the first line and gets `exception.stacktrace` from the marker on.
+
+The edge container parsers for PostgreSQL, GoCD, litellm access lines and litellm proxy lines are covered by the `postgres`, `gocd`, `uvicorn` and `litellm` branches. The branches write the same facts under OpenTelemetry names (`process.pid`, `thread.name`, `code.function.name`, `code.line.number`, `code.file.path`, `client.port` as a number). Two results differ on purpose: a 4xx or 5xx access line gets the severity of its status, and an access line with a query string gets the body `METHOD path query status` and a separate `url.query`.
+
+### Joining traceback lines
+
+A traceback or a Go stack trace that arrives as one record per line is joined by `logrecombine` with `traceback_join: true` (see the README). The joined record keeps its header line as the body, takes the severity of the ERROR record before it in the same stream and holds the trace in `exception.stacktrace`. With the option off the records pass as they arrive.
+
 ## Configuration
 
 ```yaml
@@ -750,13 +807,19 @@ Code holds every default. A scalar in the configuration replaces it, a list exte
 | `branches` | list | every branch | The branches that may claim a record. An unknown name fails validation. |
 | `hints` | map of branch to `{service, scope, source}` | none | Narrows a branch to records from one service, scope or source. Every field that is set must match. A hint for an unknown branch fails validation. |
 | `account_aliases` | map | none | Cloud account or project id to a display name, for the load balancer, bucket, audit and CloudTrail branches. The audit and `gcplb` branches set `cloud.account.name` for every GCP project: the alias of an entry (an identity entry included), or the project id when it has no entry. The AWS branches set it only for an account with an entry. An empty id or alias fails validation. |
+| `aws_default_account_id` | string | none | The `cloud.account.id` of CloudTrail, load balancer, S3 access and Lambda records that arrive with none, for example `<your-account-id>`. It is set on the resource before the branches run, so `account_aliases` applies to it. A resource whose records are not all of those sources, or where any record carries its own id, is left unchanged. Keep the id in the config only. |
 | `user_aliases` | map | none | Identity Center user GUID to a name, for the caller (`service.name`) of CloudTrail events. An empty GUID or name fails validation and the message names the entry. |
 | `wlan_ssids` | map | none | WLAN id to SSID, for APF wireless controller lines that name the WLAN but not the SSID. The SSID of the line wins over the map. An empty id or SSID, or an id that is not a number, fails validation and the message names the entry. |
 | `gcp_lb_error_values` | list | `unsupported_method`, `invalid_http2_request_content_length` | Load balancer status details that raise a record to WARN. The list extends the built-in one. |
 | `service_name_overrides` | map | none | A service name a branch derived, to the name that replaces it. A name not in the map is untouched and an empty derived name is never overridden. Only `service.name` on the resource changes. It applies to every branch. |
 | `k8s.static_pod_nodes` | list | none | Extends the node names that static pods are known to run on. |
 | `autoscaler.keep_ratio` | float | `0.2` | The share of autoscaler rows with a count equal to the target that is kept, from 0 to 1. A value outside that range fails validation. Rows with unequal count and target are always kept. |
+| `macosdiag.original_max_bytes` | int | `16384` | The most bytes of a macOS report kept in `log.record.original`; a longer report is cut on a character boundary and gets `log.record.original.truncated`. A value below 1 fails validation. |
+| `macosdiag.panic_summary_max_bytes` | int | `256` | The most bytes of the first panic line kept in `macos.panic.summary`; a longer line is cut on a character boundary. A value below 1 fails validation. |
+| `macosunified.message_max_bytes` | int | `2048` | The most bytes of a macOS unified log message kept in the Body; a longer message is cut on a character boundary and gets `macos.message.truncated`. A value below 1 fails validation. |
+| `cron.drop` | bool | `false` | Drops cron-claimed records, and records of a service named `/usr/sbin/cron` or ending in `cron`, whose text matches `MAIL \(mailed .* bytes of output but got status` or is a lone `)`. Off drops nothing. |
 | `severity_from_line.services` | list | none | The `service.name` values whose records arrive with severity 0. A listed record with no severity takes the level token of its line; a record with a severity keeps it. An empty entry fails validation and the message names its position. |
+| `normalize_severity_text` | bool | `false` | Upper-cases a non-empty `severity_text` of every record, then changes `WARNING` to `WARN`. An empty text and the severity number are untouched. It runs after the branches, so it also covers a text a branch or `severity_from_line` set. |
 | `klog.year` | int | `0` | The year of the line; `0` takes it from the record time (klog lines carry month and day only). |
 | `klog.static_pod_prefixes` | list | `kube-apiserver-`, `kube-controller-manager-`, `kube-scheduler-`, `etcd-` | Static pod name prefixes used to infer the node from the pod name. The list extends the built-in one. |
 | `klog.level_overrides` | map | `I`, `W`, `E`, `F` to a level word | Replaces the level of a klog letter. An unknown level word fails validation. |
@@ -781,13 +844,17 @@ Code holds every default. A scalar in the configuration replaces it, a list exte
 
 The Windows event summaries, the `dn_contractions` list and the `fswatch` `roots` keys (`name`, `exclude`) are not options of this processor. They are described in [windows-edge.md](windows-edge.md).
 
+## Container name
+
+A resource with a non-empty `k8s.container.name` also gets `container.name` with the same value. This runs for every record, before the branches, and has no option. A resource without it is unchanged.
+
 ## Counters
 
 | Metric | Attribute | Meaning |
 |---|---|---|
 | `otelcol_logshape_unmatched` | `source` (`log.source`, or `none`) | Records no branch claimed. |
 | `otelcol_logshape_parse_failed` | `format` (the branch) | Records a branch claimed and could not parse, including a recovered panic. |
-| `otelcol_logshape_sampled_out` | `format` (the branch) | Records a branch sampled out and dropped. Only `autoscaler` rows with a count equal to the target. |
+| `otelcol_logshape_sampled_out` | `format` (the branch) | Records a branch dropped: `autoscaler` rows with a count equal to the target, and with `cron.drop` on the `cron` mail records. |
 
 All three are counters of records. The processor adds the counts of one batch at the end of the batch.
 
@@ -830,6 +897,7 @@ Rename table (`shape/rename`): `file.size_final` to `file.size`; `real_address` 
 - SeverityText and SeverityNumber come from one table, so they always agree.
 - HTTP access lines: 5xx is ERROR, 4xx is WARN, the rest INFO.
 - Level sources: the uvicorn prefix, `[LEVEL]` tags, logfmt `level=`, klog I, W, E and F, PostgreSQL LOG, WARNING and ERROR, Redis `.`, `-`, `*` and `#`, logrus, zap and slog `level`.
+- With `normalize_severity_text` on, the text of every record is upper case and `WARNING` is `WARN`, whichever branch set it. The number does not change.
 - A service listed in `severity_from_line.services` that sends records with severity 0 gets the level of the line, whichever branch claimed the record or none did. The step runs after the branches, so a severity a branch set is kept. It reads `log.record.original` when a branch kept the raw line, else the body.
   - The level is read from a `level=`, `lvl=` or `severity=` value, from a word in brackets or parentheses such as `[WARN]` or `(crit)`, or from the first word of the line, after a leading timestamp if there is one.
   - The first of these in the line decides. A first word that is not a level word is skipped, but a `level=` value or a bracketed word outside the level table, such as `level=chatty`, leaves the severity unset.
@@ -871,6 +939,168 @@ The CHANGELOG lists each change of a count with its release.
 - `client.ip` is `client.address`; `source.ip` is `source.address`; `http.response.body.bytes` is `http.response.body.size`; the nginx remote user is `user.name`; the browser OS of an nginx line is `user_agent.os.name`, not `os.name`.
 - The `openvpnstatus` receiver writes `user.name`, `client.address`, `client.port` and `vstan.openvpn.*` in place of `common_name`, `real_address`, `bytes_received`, `bytes_sent` and `connected_since`, and marks a client shown as `UNDEF` with `unauthenticated`. The AS numbers of the netflow receiver are renamed by the `flow` branch, because that receiver is an upstream module.
 
+## Migration from OTTL
+
+Keep the OTTL blocks in deployed config until the replacement runs in production. The configuration keys named here are described in [Configuration](#configuration).
+
+The edge collector copied the traceback of `full_message` to `stack_trace`, cut the text before the marker, and deleted `exception.stacktrace` before the record left the edge:
+
+```yaml
+processors:
+  transform/traceback:
+    log_statements:
+      - context: log
+        statements:
+          # replaced by the logshape traceback rule
+          - set(attributes["stack_trace"], attributes["full_message"]) where attributes["full_message"] != nil and IsMatch(attributes["full_message"], "(?s).*Traceback \\(most recent call last\\):.*")
+          - replace_pattern(attributes["stack_trace"], "(?s)^.*?(Traceback \\(most recent call last\\):)", "Traceback (most recent call last):") where attributes["stack_trace"] != nil
+          # remove this one: the attribute is now the output
+          - delete_key(attributes, "exception.stacktrace")
+```
+
+Steps:
+
+1. Remove the `transform/traceback` block and its entry in the pipeline. In particular remove the `delete_key` statement, or the attribute never reaches storage.
+2. Keep `logshape` in the pipeline. It writes `exception.stacktrace` after the branches.
+3. For traces that arrive as many records, set `traceback_join: true` on `logrecombine`.
+
+Differences from the OTTL:
+
+- The name `stack_trace` is no longer written. Queries that read it use `exception.stacktrace`.
+- `full_message` is not changed.
+- A trace that arrives split over records is joined by `logrecombine` and not by a branch, and only when `traceback_join` is on.
+
+### Severity text
+
+The collector used a `transform` processor to put severity text in upper case. Replace it with `normalize_severity_text: true`:
+
+```yaml
+processors:
+  transform/severity_case:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          # replaced by normalize_severity_text
+          - set(log.severity_text, ConvertCase(log.severity_text, "upper")) where log.severity_text != ""
+          - set(log.severity_text, "WARN") where log.severity_text == "WARNING"
+  logshape:
+    normalize_severity_text: true
+```
+
+Remove the `transform/severity_case` block and its entry in the pipeline. Output is the same for every text. Both versions leave an empty text and the number alone.
+
+### AWS dataset, account id and Lambda identity
+
+Each of these blocks ran in a pipeline of its own:
+
+```yaml
+processors:
+  transform/cloudtrail:
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["data_stream.dataset"], "aws.cloudtrail") where attributes["log.source"] == "cloudtrail"
+  transform/elb:
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["data_stream.dataset"], "aws.elb")
+  transform/s3access-dataset:
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["data_stream.dataset"], "aws.s3access")
+  transform/s3access:
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["cloud.account.id"], "<your-account-id>") where resource.attributes["cloud.account.id"] == nil
+  transform/lambda:
+    log_statements:
+      - context: log
+        statements:
+          - set(attributes["log.source"], "aws.lambda")
+          - set(attributes["data_stream.dataset"], "aws.lambda")
+          - set(severity_number, SEVERITY_NUMBER_INFO) where severity_number == SEVERITY_NUMBER_UNSPECIFIED
+          - set(severity_text, "INFO") where severity_number == SEVERITY_NUMBER_INFO and severity_text == ""
+          - set(resource.attributes["cloud.provider"], "aws")
+          - set(resource.attributes["cloud.region"], resource.attributes["aws.region"]) where resource.attributes["aws.region"] != nil
+          - set(resource.attributes["faas.name"], resource.attributes["cloudwatch.log.group.name"])
+          - replace_pattern(resource.attributes["faas.name"], "^/aws/lambda/", "")
+          - set(resource.attributes["service.name"], resource.attributes["faas.name"]) where resource.attributes["faas.name"] != nil
+```
+
+Remove them and run `sourcetag` and then `logshape`:
+
+```yaml
+processors:
+  sourcetag/aws:
+    provider: aws
+  logshape:
+    aws_default_account_id: "<your-account-id>"
+```
+
+Differences from the OTTL: `cloud.account.id` is defaulted for CloudTrail, load balancer and Lambda records too, not only for S3 access; the processors also set `event.category` and `cloud.service.name`; and the `logshape` branches shape the record further. The `cloudtrail` branch sets the body, `service.name` from the event source and INFO on a row with no error code, and the `s3access` branch keeps the line in `log.record.original`.
+
+### Gateway small items
+
+```yaml
+processors:
+  transform/syslog_host:
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["host.name"], attributes["net.peer.name"]) where attributes["net.peer.name"] != nil and (resource.attributes["host.name"] == nil or resource.attributes["host.name"] == "" or IsMatch(resource.attributes["host.name"], ":$"))
+  filter/cron_mail:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'attributes["net.peer.ip"] == "192.0.2.7" and (IsMatch(body, "MAIL \\(mailed .* bytes of output but got status") or body == ")")'
+  transform/container_name:
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["container.name"], resource.attributes["k8s.container.name"]) where resource.attributes["k8s.container.name"] != nil
+```
+
+The address is an example. Remove the blocks and use these instances; `container.name` needs no option:
+
+```yaml
+processors:
+  logshape:
+    syslog:
+      set_hostname: true
+  # only in the pipeline of the firewall
+  logshape/firewall:
+    cron:
+      drop: true
+```
+
+Differences from the filter: `cron.drop` does not check `net.peer.ip`, so give it a pipeline of its own; it reads the text after the `cron: ` tag; and it needs a cron `service.name` for a line with no tag.
+
+### Container log parsers
+
+The edge container parsers for PostgreSQL, GoCD and litellm (a regular expression and a severity map each) were followed by one statement that built the HTTP body:
+
+```yaml
+processors:
+  transform/http_body:
+    log_statements:
+      - context: log
+        statements:
+          - set(body, Concat([attributes["http.request.method"], " ", attributes["url.path"], " ", attributes["http.response.status_code"]], "")) where attributes["http.request.method"] != nil and attributes["url.path"] != nil and attributes["http.response.status_code"] != nil
+```
+
+Remove the parsers and the statement. The branches are on by default, so no option is needed:
+
+```yaml
+processors:
+  logshape: {}
+```
+
+[Python traceback in `full_message`](#python-traceback-in-full_message) lists the differences from the parsers.
+
 ## Storage
 
 The attributes of the logs tables stay in a string map; this release does not change that map or any table. Typed columns today are `HostName`, `Namespace` and `PodName`, with the `k8s.*` resource keys. The integer attributes listed above are stored as strings in the map. A typed column for an integer attribute is added only when a query needs one. The operator of each ClickHouse instance owns its table definition (the DDL owner): the logs table is `otel.otel_logs` on one kind of instance and `default.otel_logs` on the other, and this release changes neither.
@@ -903,7 +1133,7 @@ GROUP BY k ORDER BY n DESC
 
 ## Fixtures and benchmarks
 
-`testdata/samples/<format>.txt` holds sample lines of each text format, with documentation-range addresses and no host, account or secret. `testdata/samples-keyed/<branch>.jsonl` holds one JSON record per line for the branches that claim by attributes (`flow`, `gcplb`, `awselb`, `s3access`, `gcpaudit`, `eksaudit`, `cloudtrail`, `openvpn`, `pbs`, `pve`, `serialconsole`, `stderrhint`, `charon`); each record says if it is `real` (a layout quoted from a capture, with names replaced) or `invented` (written from the format description).
+`testdata/samples/<format>.txt` holds sample lines of each text format, with documentation-range addresses and no host, account or secret. `testdata/samples-keyed/<branch>.jsonl` holds one JSON record per line for the branches that claim by attributes (`flow`, `gcplb`, `awselb`, `s3access`, `gcpiap`, `gcpaudit`, `eksaudit`, `cloudtrail`, `openvpn`, `pbs`, `pve`, `serialconsole`, `stderrhint`, `charon`); each record says if it is `real` (a layout quoted from a capture, with names replaced) or `invented` (written from the format description).
 
 Every sample file starts with one marker line. A text sample has `# provenance: real`, `# provenance: invented` or `# provenance: partly real; real lines: 1, 3-4`, where the numbers count the sample lines and not the comments, and a `# evidence:` sentence that names the quote or says the lines are written from the format. A keyed file has the same marker, with `real records:` and the record numbers in place of `real lines:`, and its per-record `provenance` fields must agree with it. A line is real only when it was captured, with names and addresses replaced; every other line is invented, and a line with no evidence counts as invented. A test fails on a missing, doubled, unknown or inconsistent marker. The text samples are 4 real, 13 partly real and 18 invented; the keyed files are 0 real, 2 partly real and 10 invented.
 
@@ -944,6 +1174,6 @@ What does not compare like for like:
 
 - The `uvicorn` block handles 3 of the 5 sample lines and leaves the other 2 unchanged. `logshape` shapes all 5, so part of its extra time is work the block does not do.
 - For `cloudtrail` the `logshape` side runs two processors, the source tagger and the `cloudtrail` branch, against one OTTL block.
-- Formats with no block in the repository (`flow`, `openvpn`, `awselb`, `s3access`, `gcplb`, `gcpaudit`, `eksaudit`, `serialconsole`, `stderrhint`, `pbs`, `pve`) are not in the table.
+- Formats with no block in the repository (`flow`, `openvpn`, `awselb`, `s3access`, `gcplb`, `gcpiap`, `gcpaudit`, `eksaudit`, `serialconsole`, `stderrhint`, `pbs`, `pve`) are not in the table.
 
 For the two formats whose block takes about 1.9 microseconds per record (`redis` and `postgres`), `logshape` adds about 0.8 to 0.9 microseconds per record. Part of that is the same on every format: a branch works on a copy of the record, and the output is regrouped by resource. The share is large for a cheap block and small for an expensive one, which is why `klog` and `nginx` come out near 1.0.

@@ -5,6 +5,8 @@ package ippreceiver
 
 import (
 	"context"
+	"errors"
+	"net"
 	"sync"
 	"time"
 
@@ -19,6 +21,7 @@ type ippReceiver struct {
 	logger   *zap.Logger
 	interval time.Duration
 	consumer consumer.Metrics
+	identity Identity
 	pollers  []*poller
 
 	cancel context.CancelFunc
@@ -38,6 +41,7 @@ func newReceiver(settings receiver.Settings, cfg *Config, next consumer.Metrics)
 		logger:   settings.Logger,
 		interval: cfg.CollectionInterval,
 		consumer: next,
+		identity: cfg.Identity,
 		pollers:  pollers,
 	}, nil
 }
@@ -80,9 +84,28 @@ func (r *ippReceiver) run(ctx context.Context, p *poller) {
 	}
 }
 
+// fetchWithRetry asks the printer and, after a timeout, asks once more for a printer that
+// sleeps. The retry stops at one collection interval after the poll began, so the poll ends
+// inside the interval; when the first request used the interval up there is no retry.
+func (r *ippReceiver) fetchWithRetry(ctx context.Context, p *poller) (map[string][]value, error) {
+	deadline := time.Now().Add(r.interval)
+	attrs, err := p.fetch(ctx)
+	if err == nil || !isTimeout(err) || ctx.Err() != nil || !time.Now().Before(deadline) {
+		return attrs, err
+	}
+	retryCtx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
+	return p.fetch(retryCtx)
+}
+
+func isTimeout(err error) bool {
+	var ne net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout())
+}
+
 // poll reads one printer and sends the series. A failure warns once per episode.
 func (r *ippReceiver) poll(ctx context.Context, p *poller) {
-	attrs, err := p.fetch(ctx)
+	attrs, err := r.fetchWithRetry(ctx, p)
 	if ctx.Err() != nil {
 		return
 	}
@@ -101,6 +124,7 @@ func (r *ippReceiver) poll(ctx context.Context, p *poller) {
 		p.failing = false
 		md = printerMetrics(p.name, attrs, now)
 	}
+	r.identity.applyMetrics(md)
 	if err := r.consumer.ConsumeMetrics(ctx, md); err != nil {
 		r.logger.Error("Failed to send printer metrics", zap.String("printer", p.name), zap.Error(err))
 	}

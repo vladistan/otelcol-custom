@@ -1,0 +1,13 @@
+display_name: macOS Thermal Receiver
+type: macthermal
+scope_name: github.com/vladistan/otelcol-custom/receiver/macthermalreceiver
+description: |
+  Reads fan speeds, CPU temperatures and CPU package power from the SMC
+  through IOKit, and the thermal level from a sysctl. It emits
+  system.fan.speed, system.cpu.temperature, system.cpu.package.power,
+  system.cpu.power and system.thermal.level, and counts missing SMC keys in
+  otelcol_macthermal_keys_missing. It builds into the macOS edge only.
+status:
+  class: receiver
+  stability:
+    development: [metrics]

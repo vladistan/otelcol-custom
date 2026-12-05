@@ -57,7 +57,7 @@ generate() {
 	[ -f "$ROOT/builder-$name.yaml" ] || die "builder-$name.yaml does not exist"
 	sed -E "s#^([[:space:]]*output_path:).*#\\1 ./$out#" "$ROOT/builder-$name.yaml" >"$patched_config" ||
 		die "cannot patch builder-$name.yaml"
-	(cd "$ROOT" && rm -rf "$out" &&
+	(cd "$ROOT" && mkdir -p build && rm -rf "$out" &&
 		go run "go.opentelemetry.io/collector/cmd/builder@v$OCB_VERSION" \
 			--config "$patched_config" --skip-compilation >&2) ||
 		die "OCB failed for $name"

@@ -518,6 +518,27 @@ func TestSATA_StandbyDiskGetsOnlyCheckPowerModeAndIsCounted(t *testing.T) {
 	assert.Equal(t, map[string]int64{"standby": 1}, h.skipped(t))
 }
 
+func TestSATA_UnknownPowerModeGetsOnlyCheckPowerModeAndIsCountedByItsOwnReason(t *testing.T) {
+	for name, set := range map[string]func(*smarttest.ATA){
+		"unknown value":     func(d *smarttest.ATA) { d.PowerMode = 0x7E },
+		"no registers back": func(d *smarttest.ATA) { d.NoRegisters = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := smarttest.HealthyATA("SN1")
+			set(d)
+			bus := newBus()
+			bus.addATA("sda", d)
+			h := newHarness(t, bus)
+
+			md := h.scrape()
+
+			assert.Equal(t, 0, md.MetricCount())
+			assert.Equal(t, []uint8{0xE5}, d.Commands())
+			assert.Equal(t, map[string]int64{"unknown_power_mode": 1}, h.skipped(t))
+		})
+	}
+}
+
 func TestSATA_StandbyIsReadWhenSkipIfStandbyIsOff(t *testing.T) {
 	d := smarttest.HealthyATA("SN1")
 	d.PowerMode = 0x00

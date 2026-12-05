@@ -160,7 +160,7 @@ func batchOf(lines []string) plog.Logs {
 func branchOf(file string) string { return file }
 
 // sourceKeyedBranches claim a record by its log.source attribute, so a bare text line cannot reach them.
-var sourceKeyedBranches = []string{"gcplb", "awselb", "s3access", "gcpaudit", "eksaudit", "cloudtrail"}
+var sourceKeyedBranches = []string{"gcplb", "awselb", "s3access", "gcpiap", "gcpaudit", "eksaudit", "cloudtrail", "macosdiag", "macosunified"}
 
 func TestFixtures_EveryTextBranchHasASampleFile(t *testing.T) {
 	samples := loadSamples(t)

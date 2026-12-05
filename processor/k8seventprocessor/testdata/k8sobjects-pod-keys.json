@@ -1,0 +1,144 @@
+{
+  "cases": [
+    {
+      "body": {
+        "object": {
+          "kind": "Pod",
+          "metadata": {
+            "labels": {
+              "app": "example-app"
+            },
+            "name": "example-app-6d4f7c9b8-x2k5q",
+            "namespace": "example-ns",
+            "uid": "00000000-0000-4000-8000-000000000001"
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "registry.example.com/example/app:1.0",
+                "name": "app"
+              },
+              {
+                "image": "registry.example.com/example/sidecar:2.3",
+                "name": "sidecar"
+              }
+            ],
+            "initContainers": [
+              {
+                "image": "registry.example.com/example/init:0.9",
+                "name": "init-config"
+              }
+            ],
+            "nodeName": "node-1"
+          },
+          "status": {
+            "containerStatuses": [
+              {
+                "name": "app",
+                "ready": true,
+                "restartCount": 0
+              },
+              {
+                "name": "sidecar",
+                "ready": true,
+                "restartCount": 0
+              }
+            ],
+            "phase": "Running",
+            "podIP": "192.0.2.17"
+          }
+        },
+        "type": "ADDED"
+      },
+      "name": "added pod with two containers and an init container",
+      "want_body": "Pod example-ns/example-app-6d4f7c9b8-x2k5q: Running (2/2 ready) on node-1",
+      "want_image": "registry.example.com/example/app:1.0",
+      "watch_type": "ADDED"
+    },
+    {
+      "body": {
+        "structured": {
+          "object": {
+            "kind": "Pod",
+            "metadata": {
+              "name": "example-app-6d4f7c9b8-x2k5q",
+              "namespace": "example-ns",
+              "uid": "00000000-0000-4000-8000-000000000001"
+            },
+            "spec": {
+              "containers": [
+                {
+                  "image": "registry.example.com/example/app:1.0",
+                  "name": "app"
+                },
+                {
+                  "image": "registry.example.com/example/sidecar:2.3",
+                  "name": "sidecar"
+                }
+              ],
+              "nodeName": "node-1"
+            },
+            "status": {
+              "containerStatuses": [
+                {
+                  "name": "app",
+                  "ready": false,
+                  "restartCount": 0
+                },
+                {
+                  "name": "sidecar",
+                  "ready": false,
+                  "restartCount": 0
+                }
+              ],
+              "phase": "Pending"
+            }
+          },
+          "type": "MODIFIED"
+        }
+      },
+      "name": "modified pod in the structured watch format",
+      "want_body": "Pod example-ns/example-app-6d4f7c9b8-x2k5q: Pending (0/2 ready) on node-1",
+      "want_image": "registry.example.com/example/app:1.0",
+      "watch_type": "MODIFIED"
+    },
+    {
+      "body": {
+        "object": {
+          "kind": "Pod",
+          "metadata": {
+            "name": "example-job-7k2lm",
+            "namespace": "example-ns",
+            "uid": "00000000-0000-4000-8000-000000000002"
+          },
+          "spec": {
+            "containers": [
+              {
+                "image": "registry.example.com/example/job:3.1",
+                "name": "job"
+              }
+            ],
+            "nodeName": "node-1"
+          },
+          "status": {
+            "containerStatuses": [
+              {
+                "name": "job",
+                "ready": false,
+                "restartCount": 0
+              }
+            ],
+            "phase": "Succeeded"
+          }
+        },
+        "type": "DELETED"
+      },
+      "name": "deleted pod keeps the deleted watch type",
+      "want_body": "Pod example-ns/example-job-7k2lm: Succeeded (0/1 ready) on node-1",
+      "want_image": "registry.example.com/example/job:3.1",
+      "watch_type": "DELETED"
+    }
+  ],
+  "invented": true,
+  "note": "Invented Pod objects in the shape of watched Pod rows. Documentation values only."
+}

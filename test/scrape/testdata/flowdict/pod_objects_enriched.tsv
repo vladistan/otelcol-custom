@@ -1,0 +1,14 @@
+p1-web-before-start									end
+p1-web-exact-start	cluster-a	ns-1	pod-web	web	svc-web	node-1			end
+p2-del-end	cluster-a	ns-2	pod-del	api		node-2			end
+p2-del-in	cluster-a	ns-2	pod-del	api		node-2			end
+p2-gap									end
+p2-new-start	cluster-a	ns-2	pod-new	api		node-2			end
+p3-job-after									end
+p3-job-end	cluster-a	ns-3	pod-job	batch		node-3			end
+p4-dual-v6	cluster-a	ns-4	pod-dual	db		node-4			end
+p5-shared-node	cluster-a					node-1			end
+p6-shared-after									end
+p6-shared-end	cluster-a					node-2			end
+p7-event-address									end
+p7-no-uid-address									end

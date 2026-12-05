@@ -33,6 +33,9 @@ var readOnly = map[string]map[string]string{
 	"processor/logshapeprocessor/cloudtrail.go": {
 		"rpc.service": "awslogsencodingextension v0.164.1 cloudtraillog/unmarshaler.go emits rpc.service (and rpc.system) by default; it is the only carrier of the event source unless EmitV1RPCConventions is on",
 	},
+	"processor/logshapeprocessor/gcpiap.go": {
+		"rpc.response.status_code": "googlecloudlogentryencodingextension v0.164.1 internal/auditlog/parser.go emits rpc.response.status_code (as a string) on audit records",
+	},
 	"processor/logshapeprocessor/gcpaudit.go": {
 		"rpc.response.status_code": "googlecloudlogentryencodingextension v0.164.1 internal/auditlog/parser.go emits rpc.response.status_code (as a string) on audit records",
 	},

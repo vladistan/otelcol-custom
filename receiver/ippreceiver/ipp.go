@@ -44,6 +44,8 @@ var requestedAttributes = []string{
 	"marker-levels",
 	"marker-names",
 	"marker-types",
+	"printer-up-time",
+	"printer-state-message",
 }
 
 var errTruncated = errors.New("truncated IPP message")

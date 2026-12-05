@@ -1,0 +1,6 @@
+panic(cpu 0 caller 0xffffff8000000000): "Example kernel trap at 0x0000000000000000, type 14=page fault"@/example/trap.c:1
+Panicked task 0xffffff8000000001: 0 pages, 0 threads: pid 0: kernel_task
+OS version: 23F79
+Kernel version: Darwin Kernel Version 23.5.0
+Time Since Boot: 1234s
+Date/Time: 2026-11-30 10:25:00.000 -0500

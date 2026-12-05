@@ -6,6 +6,7 @@ package logshapeprocessor
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
@@ -76,6 +77,7 @@ func (b *syslogBranch) parse(r *rec) error {
 		info = syslog.Parse(message)
 	}
 	if info == nil {
+		b.peerHost(r)
 		b.mapSeverity(r.lr)
 		a.PutStr("log.source", "syslog")
 		return nil
@@ -113,6 +115,7 @@ func (b *syslogBranch) parse(r *rec) error {
 			res.Remove(hostKey)
 		}
 	}
+	b.peerHost(r)
 	if b.cfg.SetServiceName && info.Appname != "" {
 		res.PutStr(serviceKey, info.Appname)
 	}
@@ -136,6 +139,21 @@ func (b *syslogBranch) parse(r *rec) error {
 	}
 	a.PutStr("log.source", "syslog")
 	return nil
+}
+
+// peerHost fills host.name from net.peer.name when the resource has none, an empty one or one that
+// ends in a colon (a tag read as a host). An existing host name is kept.
+func (b *syslogBranch) peerHost(r *rec) {
+	if !b.cfg.SetHostname {
+		return
+	}
+	res := r.res.Attributes()
+	if h, ok := res.Get(hostKey); ok && h.Str() != "" && !strings.HasSuffix(h.Str(), ":") {
+		return
+	}
+	if peer, ok := r.lr.Attributes().Get(peerKey); ok && peer.Str() != "" {
+		res.PutStr(hostKey, peer.Str())
+	}
 }
 
 func (b *syslogBranch) mapSeverity(lr plog.LogRecord) {

@@ -98,7 +98,7 @@ func TestFactoryOutputBothFeedsALogsAndAMetricsPipeline(t *testing.T) {
 	require.NoError(t, mr.Start(context.Background(), componenttest.NewNopHost()))
 
 	require.Eventually(t, func() bool {
-		return logs.LogRecordCount() == 2 && metrics.DataPointCount() == 6
+		return logs.LogRecordCount() == 2 && clientPoints(metrics) == 6
 	}, 2*time.Second, 5*time.Millisecond)
 	require.NoError(t, lr.Shutdown(context.Background()))
 	require.NoError(t, mr.Shutdown(context.Background()))

@@ -102,28 +102,37 @@ func TestSerialConsole_EscapedText_IsLeftAsItWasWithoutTheLabel(t *testing.T) {
 	}
 }
 
-func TestSerialConsole_KlogLine_TakesItsSeverityFromTheLevelLetter(t *testing.T) {
+func TestSerialConsole_KlogLine_GoesToTheKlogBranchWithTheSeverityOfTheLevelLetter(t *testing.T) {
 	cases := []struct {
-		name string
-		text string
-		sev  plog.SeverityNumber
+		name   string
+		text   string
+		body   string
+		sev    plog.SeverityNumber
+		handed bool
 	}{
-		{"info", escKlogI, plog.SeverityNumberInfo},
-		{"warning", `W1123 02:00:02.000000 1234 server.go:55] example`, plog.SeverityNumberWarn},
-		{"error", `E1123 02:00:02.000000 1234 server.go:55] example`, plog.SeverityNumberError},
-		{"fatal", `F1123 02:00:02.000000 1234 server.go:55] example`, plog.SeverityNumberFatal},
-		{"level key wins", `E1123 02:00:02.000000 1234 server.go:55] level=info example`, plog.SeverityNumberInfo},
-		{"not a klog header", `X1123 02:00:02.000000 1234 server.go:55] example`, plog.SeverityNumberUnspecified},
-		{"no space after the bracket", `I1123 02:00:02.000000 1234 server.go:55]example`, plog.SeverityNumberUnspecified},
+		{"info", escKlogI, "", plog.SeverityNumberInfo, true},
+		{"warning", `W1123 02:00:02.000000 1234 server.go:55] example`, "example", plog.SeverityNumberWarn, true},
+		{"error", `E1123 02:00:02.000000 1234 server.go:55] example`, "example", plog.SeverityNumberError, true},
+		{"fatal", `F1123 02:00:02.000000 1234 server.go:55] example`, "example", plog.SeverityNumberFatal, true},
+		{"letter wins over level key", `E1123 02:00:02.000000 1234 server.go:55] level=info example`, "level=info example", plog.SeverityNumberError, true},
+		{"not a klog header", `X1123 02:00:02.000000 1234 server.go:55] example`, "", plog.SeverityNumberUnspecified, false},
+		{"no space after the bracket", `I1123 02:00:02.000000 1234 server.go:55]example`, "", plog.SeverityNumberUnspecified, false},
 	}
 	for _, label := range []any{nil, true} {
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {
 				lr, res := newHarness(t, defaultConfig()).run(escapedInput(escTS+`kubelet[1234]: `+c.text, label))
 
-				if lr.Body().Str() != c.text || escService(res) != "kubelet" || lr.SeverityNumber() != c.sev {
-					t.Fatalf("body=%q service=%q severity=%d, want body=%q service=kubelet severity=%d",
-						lr.Body().Str(), escService(res), lr.SeverityNumber(), c.text, c.sev)
+				_, hasFile := lr.Attributes().Get("code.file.path")
+				if c.handed != hasFile || escService(res) != "kubelet" || lr.SeverityNumber() != c.sev {
+					t.Fatalf("handed over=%v service=%q severity=%d, want handed over=%v service=kubelet severity=%d",
+						hasFile, escService(res), lr.SeverityNumber(), c.handed, c.sev)
+				}
+				if !c.handed && lr.Body().Str() != c.text {
+					t.Fatalf("body = %q, want the text kept as %q", lr.Body().Str(), c.text)
+				}
+				if c.handed && c.body != "" && lr.Body().Str() != c.body {
+					t.Fatalf("body = %q, want %q", lr.Body().Str(), c.body)
 				}
 			})
 		}

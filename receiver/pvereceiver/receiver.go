@@ -167,6 +167,7 @@ func (r *pveReceiver) scrapeResourcesOnce(ctx context.Context) {
 	md, err := r.resources.scrape(ctx, time.Now())
 	metrics, _ := r.consumers()
 	if metrics != nil && md.MetricCount() > 0 {
+		r.cfg.applyMetrics(md)
 		if cerr := metrics.ConsumeMetrics(ctx, md); cerr != nil {
 			r.logger.Error("Failed to send PVE metrics", zap.String("scraper", "resources"), zap.Error(cerr))
 		}
@@ -179,12 +180,14 @@ func (r *pveReceiver) sweepGuestsOnce(ctx context.Context) {
 	md, lg, err := r.guests.sweep(ctx, time.Now())
 	metrics, logs := r.consumers()
 	if metrics != nil && md.MetricCount() > 0 {
+		r.cfg.applyMetrics(md)
 		if cerr := metrics.ConsumeMetrics(ctx, md); cerr != nil {
 			r.logger.Error("Failed to send PVE metrics", zap.String("scraper", "guests"), zap.Error(cerr))
 		}
 	}
 	delivered := lg.LogRecordCount() == 0
 	if logs != nil && lg.LogRecordCount() > 0 {
+		r.cfg.applyLogs(lg)
 		if cerr := logs.ConsumeLogs(ctx, lg); cerr != nil {
 			r.logger.Error("Failed to send PVE logs", zap.Error(cerr))
 		} else {

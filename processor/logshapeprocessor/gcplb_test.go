@@ -14,7 +14,7 @@ func gcplbAttrs(over map[string]any) map[string]any {
 	a := map[string]any{
 		"log.source":                        "lb",
 		"http.request.method":               "get",
-		"url.domain":                        "grafana.admin.example.invalid",
+		"server.address":                    "grafana.admin.example.invalid",
 		"url.path":                          "/api/live/ws",
 		"http.response.status_code":         int64(101),
 		"http.request.server.duration":      40.0,
@@ -60,7 +60,7 @@ func gcplbSeverity(t *testing.T, lr plog.LogRecord, num plog.SeverityNumber, tex
 
 func TestConsume_GCPLB_FullRecord_Shaped(t *testing.T) {
 	lr, res := gcplbRun(t, defaultConfig(), input{attrs: gcplbAttrs(nil), resource: gcplbResource()})
-	if got := lr.Body().Str(); got != "GET grafana.admin.example.invalid/api/live/ws 101 40s" {
+	if got := lr.Body().Str(); got != "GET grafana.admin.example.invalid/api/live/ws 101" {
 		t.Fatalf("body = %q", got)
 	}
 	if res["host.name"] != "example-project" || res["service.name"] != "monitoring-grafana-3000" {
@@ -71,6 +71,57 @@ func TestConsume_GCPLB_FullRecord_Shaped(t *testing.T) {
 		t.Fatalf("url.path = %q", got)
 	}
 	attrInt(t, lr.Attributes(), "http.response.status_code", 101)
+}
+
+func TestConsume_GCPLB_PathWithQueryString_BodyHasThePathOnly(t *testing.T) {
+	for name, over := range map[string]map[string]any{
+		"query in the path":      {"url.path": "/api/live/ws?token=abc&x=1"},
+		"query in its own field": {"url.query": "token=abc&x=1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			lr, _ := gcplbRun(t, defaultConfig(), input{attrs: gcplbAttrs(over), resource: gcplbResource()})
+
+			if got := lr.Body().Str(); got != "GET grafana.admin.example.invalid/api/live/ws 101" {
+				t.Fatalf("body = %q", got)
+			}
+		})
+	}
+}
+
+func TestConsume_GCPLB_NoServerAddress_HostComesFromUrlDomain(t *testing.T) {
+	lr, _ := gcplbRun(t, defaultConfig(), input{attrs: gcplbAttrs(map[string]any{"server.address": nil, "url.domain": "app.example.invalid"}), resource: gcplbResource()})
+
+	if got := lr.Body().Str(); got != "GET app.example.invalid/api/live/ws 101" {
+		t.Fatalf("body = %q", got)
+	}
+}
+
+func TestConsume_GCPLB_BackendService_GivesServiceNameAndNoNamespaceAttribute(t *testing.T) {
+	_, res := gcplbRun(t, defaultConfig(), input{attrs: gcplbAttrs(nil), resource: gcplbResource()})
+
+	if res["service.name"] != "monitoring-grafana-3000" {
+		t.Fatalf("service.name = %v", res["service.name"])
+	}
+	for _, key := range []string{"k8s.namespace.name", "service.namespace"} {
+		if v, ok := res[key]; ok {
+			t.Errorf("%s = %v, want it absent", key, v)
+		}
+	}
+}
+
+func TestConsume_GCPLB_Statuses503404And200_GiveErrorWarnInfo(t *testing.T) {
+	for status, want := range map[int64]struct {
+		num  plog.SeverityNumber
+		text string
+	}{
+		503: {plog.SeverityNumberError, "ERROR"},
+		404: {plog.SeverityNumberWarn, "WARN"},
+		200: {plog.SeverityNumberInfo, "INFO"},
+	} {
+		lr, _ := gcplbRun(t, defaultConfig(), input{attrs: gcplbAttrs(map[string]any{"http.response.status_code": status}), resource: gcplbResource()})
+
+		gcplbSeverity(t, lr, want.num, want.text)
+	}
 }
 
 func TestConsume_GCPLB_StatusClasses_Severity(t *testing.T) {
@@ -93,7 +144,7 @@ func TestConsume_GCPLB_StatusClasses_Severity(t *testing.T) {
 func TestConsume_GCPLB_NoStatus_SeverityUnsetBodyKept(t *testing.T) {
 	lr, _ := gcplbRun(t, defaultConfig(), input{attrs: gcplbAttrs(map[string]any{"http.response.status_code": nil}), resource: gcplbResource()})
 	gcplbSeverity(t, lr, plog.SeverityNumberUnspecified, "")
-	if got := lr.Body().Str(); got != "GET grafana.admin.example.invalid/api/live/ws 40s" {
+	if got := lr.Body().Str(); got != "GET grafana.admin.example.invalid/api/live/ws" {
 		t.Fatalf("body = %q", got)
 	}
 }

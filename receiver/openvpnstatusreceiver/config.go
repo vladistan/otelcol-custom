@@ -18,6 +18,9 @@ type Config struct {
 	Path             string        `mapstructure:"path"`
 	PollInterval     time.Duration `mapstructure:"poll_interval"`
 	JoinRoutingTable bool          `mapstructure:"join_routing_table"`
+	// StaleAfter is the age of the file's Updated line above which
+	// openvpn.server.up is 0.
+	StaleAfter time.Duration `mapstructure:"stale_after"`
 	// Output is unset (default), metrics, logs or both. Unset, the receiver
 	// emits the signal of each pipeline it is in. A named output restricts it,
 	// and a pipeline of a signal the output leaves out is refused at start.
@@ -32,6 +35,9 @@ func (cfg *Config) Validate() error {
 	}
 	if cfg.PollInterval <= 0 {
 		return errors.New("poll_interval must be positive")
+	}
+	if cfg.StaleAfter <= 0 {
+		return errors.New("stale_after must be positive")
 	}
 	switch cfg.Output {
 	case "", outputMetrics, outputLogs, outputBoth:

@@ -261,7 +261,8 @@ var (
 	// Pattern to detect logrus text format - must have level= and msg=
 	logrusTextPattern = regexp.MustCompile(`^time="[^"]*"\s+level=\w+\s+msg="`)
 	// Pattern to extract key=value or key="value" pairs
-	logrusTextFieldPattern = regexp.MustCompile(`(\w+)=(?:"([^"]*)"|(\S+))`)
+	logrusTextFieldPattern = regexp.MustCompile(`(\w+)=(?:"((?:[^"\\]|\\.)*)"|(\S+))`)
+	quoteEscapes           = strings.NewReplacer(`\\`, `\`, `\"`, `"`)
 )
 
 // Zap console format patterns
@@ -300,7 +301,7 @@ func ParseLogrusText(body string) *LogrusLogInfo {
 		}
 		key := match[1]
 		// Value is either in group 2 (quoted) or group 3 (unquoted)
-		value := match[2]
+		value := quoteEscapes.Replace(match[2])
 		if value == "" && len(match) > 3 {
 			value = match[3]
 		}

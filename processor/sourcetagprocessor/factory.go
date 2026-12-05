@@ -39,9 +39,11 @@ func createLogsProcessor(
 	if err != nil {
 		return nil, err
 	}
-	rules, err := rulesFor(conf.Provider)
-	if err != nil {
-		return nil, err
+	var rs rules
+	if conf.Provider != "" {
+		if rs, err = rulesFor(conf.Provider); err != nil {
+			return nil, err
+		}
 	}
-	return &processorImpl{provider: conf.Provider, rules: rules, next: nextConsumer, metrics: tel}, nil
+	return &processorImpl{provider: conf.Provider, rules: rs, files: newFilePathRules(conf.FilePaths), next: nextConsumer, metrics: tel}, nil
 }

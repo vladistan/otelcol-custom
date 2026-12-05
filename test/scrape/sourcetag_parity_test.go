@@ -266,6 +266,7 @@ func TestOTTLThenSourceTagEqualsSourceTagAlone(t *testing.T) {
 			want := runChain(t, c.input, tagMaker(t, c.provider))
 			got := runChain(t, c.input, ottlMaker(t, c.fixture), tagMaker(t, c.provider))
 			ignoreInfoDefault(got, want)
+			keepOTTLLambdaSource(got, want)
 
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("OTTL then sourcetag differs from sourcetag\n got: %+v\nwant: %+v", got, want)
@@ -288,14 +289,26 @@ func TestSourceTagThenOTTLEqualsOTTLAlone(t *testing.T) {
 }
 
 // withoutAdditions removes what the code adds on top of the OTTL it replaces, so everything else must still match:
-// the resource cloud.service.name. The severity default is the other way round: the OTTL gives INFO to a record
-// with no severity, the code leaves it unset (see ignoreInfoDefault).
+// the resource cloud.service.name, the data_stream.dataset of the AWS sources, and for a Lambda log group the
+// faas.name and service.name identity and the aws.lambda source (the OTTL calls it aws.cloudwatch). The severity
+// default is the other way round: the OTTL gives INFO to a record with no severity, the code leaves it unset
+// (see ignoreInfoDefault).
 func withoutAdditions(got, want []snapshot) []snapshot {
 	out := make([]snapshot, len(got))
 	for i, g := range got {
 		res := maps.Clone(g.Resource)
+		attrs := maps.Clone(g.Attrs)
 		delete(res, "cloud.service.name")
-		g.Resource = res
+		delete(attrs, "data_stream.dataset")
+		if i < len(want) && g.Attrs["log.source"] == "aws.lambda" {
+			attrs["log.source"] = want[i].Attrs["log.source"]
+			for _, k := range []string{"faas.name", "service.name"} {
+				if _, ok := want[i].Resource[k]; !ok {
+					delete(res, k)
+				}
+			}
+		}
+		g.Resource, g.Attrs = res, attrs
 		out[i] = g
 	}
 	ignoreInfoDefault(out, want)
@@ -316,5 +329,19 @@ func ignoreInfoDefault(a, b []snapshot) {
 		case b[i].Severity == plog.SeverityNumberUnspecified && a[i].Severity == plog.SeverityNumberInfo && a[i].Text == "INFO":
 			a[i].Severity, a[i].Text = b[i].Severity, b[i].Text
 		}
+	}
+}
+
+// keepOTTLLambdaSource lets a Lambda log group differ in the one way the order forces: the OTTL runs first and
+// presets log.source to aws.cloudwatch, which the code keeps, so that record gets no aws.lambda source or dataset.
+func keepOTTLLambdaSource(got, want []snapshot) {
+	for i := range want {
+		if i >= len(got) || want[i].Attrs["log.source"] != "aws.lambda" || got[i].Attrs["log.source"] != "aws.cloudwatch" {
+			continue
+		}
+		attrs := maps.Clone(want[i].Attrs)
+		attrs["log.source"] = "aws.cloudwatch"
+		delete(attrs, "data_stream.dataset")
+		want[i].Attrs = attrs
 	}
 }

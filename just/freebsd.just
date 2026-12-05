@@ -3,6 +3,8 @@
 
 edge_freebsd_dir := "build/edge-freebsd"
 edge_freebsd_bin := edge_freebsd_dir + "/otelcol-edge"
+# Same depth as edge_freebsd_dir: the manifest's replace paths are relative.
+validate_freebsd_dir := "build/validate-freebsd"
 
 # Build the FreeBSD edge (freebsd/amd64, CGO off) in the edge build container.
 # Same mount and stamps as build-edge-windows; the entrypoint files replace the
@@ -68,24 +70,34 @@ vet-edge-freebsd:
     done
     echo "OK: ${#dirs[@]} custom modules vet clean for freebsd/amd64"
 
-# Build the FreeBSD manifest for the host OS and run `validate` on a config. The
-# components load the same keys on every OS, so this proves the config is
-# accepted; the FreeBSD binary itself is not started.
-validate-edge-freebsd-config config="test/configs/truenas-core-edge.yaml":
+# Build the FreeBSD manifest for linux/amd64 in the edge build container and run
+# `validate` on a config. `smart` can only be created on Linux and FreeBSD; the
+# FreeBSD binary is not started. Builds apart from the release binary.
+validate-edge-freebsd-config config="test/configs/truenas-core-edge.yaml": build-edge-image
     #!/usr/bin/env bash
     set -euo pipefail
     [ -f "{{config}}" ] || { echo "Missing config: {{config}}" >&2; exit 1; }
-    mkdir -p {{edge_freebsd_dir}}
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-freebsd.yaml
-    cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{edge_freebsd_dir}}/
-    cd {{edge_freebsd_dir}}
+    config="$(cd -- "$(dirname -- "{{config}}")" && pwd -P)/$(basename -- "{{config}}")"
+    mkdir -p {{validate_freebsd_dir}}
+    manifest={{validate_freebsd_dir}}.yaml
+    sed 's#output_path: ./{{edge_freebsd_dir}}$#output_path: ./{{validate_freebsd_dir}}#' builder-edge-freebsd.yaml > "$manifest"
+    grep -q 'output_path: ./{{validate_freebsd_dir}}$' "$manifest" || { echo "FAIL: output_path not replaced in $manifest" >&2; exit 1; }
+    {{docker_bin}} run --rm -i --platform linux/amd64 \
+        -u "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOFLAGS=-buildvcs=false \
+        -e CONFIG=/tmp/validate.yaml -v "$config:/tmp/validate.yaml:ro" \
+        -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
+        {{edge_build_image}} bash -euo pipefail -s <<'EOF'
+    export CGO_ENABLED=0
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config {{validate_freebsd_dir}}.yaml
+    cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{validate_freebsd_dir}}/
+    cd {{validate_freebsd_dir}}
     go get github.com/getsentry/sentry-go@v0.29.1
     go mod tidy
-    CGO_ENABLED=0 go build -trimpath -buildvcs=false \
-        -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
-        -o otelcol-edge-host .
-    cd - >/dev/null
-    OTELCOL_CUSTOM_DISABLE_TELEMETRY=1 ./{{edge_freebsd_dir}}/otelcol-edge-host validate --config="{{config}}"
+    go build -trimpath -buildvcs=false -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
+        -o otelcol-edge-linux .
+    OTELCOL_CUSTOM_DISABLE_TELEMETRY=1 ./otelcol-edge-linux validate --config="$CONFIG"
+    ./otelcol-edge-linux components | grep -q 'name: smart$' || { echo "FAIL: no smart component" >&2; exit 1; }
+    EOF
     echo "OK: {{config}} validates"
 
 # Fail unless builder-edge-freebsd.yaml differs from builder-edge-static.yaml

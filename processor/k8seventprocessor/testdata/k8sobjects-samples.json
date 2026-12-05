@@ -1,12 +1,12 @@
 [
   {
-    "Body": "Pod shop/worker-29883137-sccdh: Started - Started container worker",
+    "Body": "Pod shop/worker-10000001-22222: Started - Started container worker",
     "LogAttributes": {
       "event.domain": "k8s",
-      "event.name": "worker-29883137-sccdh.18e1f9498097409b",
+      "event.name": "worker-10000001-22222.1111111111111111",
       "k8s.event.reason": "Started",
       "k8s.event.regarding.kind": "Pod",
-      "k8s.event.regarding.name": "worker-29883137-sccdh",
+      "k8s.event.regarding.name": "worker-10000001-22222",
       "k8s.event.regarding.namespace": "shop",
       "k8s.event.source": "kubelet",
       "k8s.event.type": "Normal",
@@ -33,15 +33,15 @@
     "TraceId": ""
   },
   {
-    "Body": "Pod shop/worker-29882957-lhq7j: Failed (0/1 ready) on node-a",
+    "Body": "Pod shop/worker-10000002-44444: Failed (0/1 ready) on node-a",
     "LogAttributes": {
       "event.domain": "k8s",
-      "event.name": "worker-29882957-lhq7j",
-      "k8s.container.image.primary": "123456789012.dkr.ecr.us-east-1.amazonaws.com/shop/web:1.0.0",
+      "event.name": "worker-10000002-44444",
+      "k8s.container.image.primary": "registry.example.com/example/web:1.0.0",
       "k8s.event.type": "MODIFIED",
       "k8s.namespace.name": "shop",
       "k8s.node.name": "node-a",
-      "k8s.pod.name": "worker-29882957-lhq7j",
+      "k8s.pod.name": "worker-10000002-44444",
       "k8s.pod.namespace": "shop",
       "k8s.pod.phase": "Failed",
       "k8s.pod.ready": "0/1",

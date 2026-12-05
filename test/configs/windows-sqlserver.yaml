@@ -97,10 +97,10 @@ processors:
           - replace_pattern(body, "\\n+$", "")
 exporters:
   otlp_http:
-    endpoint: http://otel-main.example.invalid:4318
+    endpoint: http://otel-hub.example.invalid:4318
     compression: gzip
   otlp_http/sqlserver_queries:
-    endpoint: http://otel-main.example.invalid:4318
+    endpoint: http://otel-hub.example.invalid:4318
     compression: gzip
 service:
   extensions: [file_storage]

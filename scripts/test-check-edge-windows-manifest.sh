@@ -52,6 +52,28 @@ sed -i.bak '/^exporters:/a\
 expect_exit_code "an unlisted added component fails" 1 "$CHECK" "$SCRATCH/extra.yaml" "$STATIC"
 expect_output "the added component is named" "nopexporter"
 
+cp "$WINDOWS" "$SCRATCH/with-macmem.yaml"
+printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver v0.0.0" >>"$SCRATCH/with-macmem.yaml"
+expect_exit_code "the macOS-only macmempressurereceiver on the Windows edge fails" 1 "$CHECK" "$SCRATCH/with-macmem.yaml" "$STATIC"
+expect_output "macmempressurereceiver is named as an unexpected addition" "unexpected addition: .*macmempressurereceiver"
+
+if grep -q "macoslogstreamreceiver is intentionally absent" "$CHECK"; then
+	echo "PASS: the Windows guard states that macoslogstreamreceiver is intentionally absent"
+else
+	echo "FAIL: the Windows guard does not state that macoslogstreamreceiver is intentionally absent"
+	failures=$((failures + 1))
+fi
+
+cp "$WINDOWS" "$SCRATCH/with-logstream.yaml"
+printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver v0.0.0" >>"$SCRATCH/with-logstream.yaml"
+expect_exit_code "the macOS-only macoslogstreamreceiver on the Windows edge fails" 1 "$CHECK" "$SCRATCH/with-logstream.yaml" "$STATIC"
+expect_output "macoslogstreamreceiver is named as an unexpected addition" "unexpected addition: .*macoslogstreamreceiver"
+
+cp "$WINDOWS" "$SCRATCH/with-macthermal.yaml"
+printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macthermalreceiver v0.0.0" >>"$SCRATCH/with-macthermal.yaml"
+expect_exit_code "the macOS-only macthermalreceiver on the Windows edge fails" 1 "$CHECK" "$SCRATCH/with-macthermal.yaml" "$STATIC"
+expect_output "macthermalreceiver is named as an unexpected addition" "unexpected addition: .*macthermalreceiver"
+
 grep -v "windowseventlogreceiver" "$WINDOWS" >"$SCRATCH/missing.yaml"
 expect_exit_code "a missing expected component fails" 1 "$CHECK" "$SCRATCH/missing.yaml" "$STATIC"
 expect_output "the missing component is named" "windowseventlogreceiver"
@@ -154,6 +176,76 @@ grep -v "journaldreceiver" "$STATIC" >"$SCRATCH/static-no-journald.yaml"
 expect_exit_code "journaldreceiver no longer removed from static fails" 1 \
 	"$CHECK" "$WINDOWS" "$SCRATCH/static-no-journald.yaml"
 expect_output "the missing removal is named" "expected removal is missing: .*journaldreceiver"
+
+grep -v "journaldprocessor" "$STATIC" >"$SCRATCH/static-no-journaldprocessor.yaml"
+expect_exit_code "journaldprocessor no longer removed from static fails" 1 \
+	"$CHECK" "$WINDOWS" "$SCRATCH/static-no-journaldprocessor.yaml"
+expect_output "the missing journaldprocessor removal is named" "expected removal is missing: .*journaldprocessor"
+
+cp "$WINDOWS" "$SCRATCH/windows-with-journaldprocessor.yaml"
+sed -i.bak '/^processors:/a\
+  - gomod: github.com/vladistan/otelcol-custom/processor/journaldprocessor v0.0.0' "$SCRATCH/windows-with-journaldprocessor.yaml"
+expect_exit_code "journaldprocessor on the Windows edge fails" 1 \
+	"$CHECK" "$SCRATCH/windows-with-journaldprocessor.yaml" "$STATIC"
+expect_output "the Windows journaldprocessor is named" "journaldprocessor"
+
+# Both Linux edge manifests carry the journald processor with its replace line; the others do not.
+for linux in builder-edge.yaml builder-edge-static.yaml; do
+	if grep -q "gomod: github.com/vladistan/otelcol-custom/processor/journaldprocessor v0.0.0" "$ROOT/$linux" &&
+		grep -q "processor/journaldprocessor => ../../processor/journaldprocessor" "$ROOT/$linux"; then
+		echo "PASS: $linux lists journaldprocessor and its replace"
+	else
+		echo "FAIL: $linux does not list journaldprocessor with its replace"
+		failures=$((failures + 1))
+	fi
+done
+for other in builder-edge-windows.yaml builder-edge-freebsd.yaml builder-edge-darwin.yaml builder-scrape.yaml; do
+	if grep -q "journaldprocessor" "$ROOT/$other"; then
+		echo "FAIL: $other lists journaldprocessor; only the Linux edge and gateway manifests may"
+		failures=$((failures + 1))
+	else
+		echo "PASS: $other has no journaldprocessor entry"
+	fi
+done
+
+# The TCP state receiver is in both Linux edge manifests and the macOS manifest; the Windows edge
+# leaves it out on purpose until a later release, and the guard says so.
+grep -v "tcpstatereceiver" "$STATIC" >"$SCRATCH/static-no-tcpstate.yaml"
+expect_exit_code "tcpstatereceiver no longer removed from static fails" 1 \
+	"$CHECK" "$WINDOWS" "$SCRATCH/static-no-tcpstate.yaml"
+expect_output "the missing tcpstatereceiver removal is named" "expected removal is missing: .*tcpstatereceiver"
+
+cp "$WINDOWS" "$SCRATCH/windows-with-tcpstate.yaml"
+sed -i.bak '/^receivers:/a\
+  - gomod: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver v0.0.0' "$SCRATCH/windows-with-tcpstate.yaml"
+expect_exit_code "tcpstatereceiver on the Windows edge fails" 1 \
+	"$CHECK" "$SCRATCH/windows-with-tcpstate.yaml" "$STATIC"
+expect_output "the Windows tcpstatereceiver is named" "tcpstatereceiver"
+
+if grep -q "tcpstatereceiver is intentionally absent" "$CHECK"; then
+	echo "PASS: the Windows guard states that tcpstatereceiver is intentionally absent"
+else
+	echo "FAIL: the Windows guard does not state that tcpstatereceiver is intentionally absent"
+	failures=$((failures + 1))
+fi
+
+for linux in builder-edge.yaml builder-edge-static.yaml builder-edge-darwin.yaml; do
+	if grep -q "gomod: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver v0.0.0" "$ROOT/$linux" &&
+		grep -q "receiver/tcpstatereceiver => ../../receiver/tcpstatereceiver" "$ROOT/$linux"; then
+		echo "PASS: $linux lists tcpstatereceiver and its replace"
+	else
+		echo "FAIL: $linux does not list tcpstatereceiver with its replace"
+		failures=$((failures + 1))
+	fi
+done
+for other in builder-edge-windows.yaml builder-edge-freebsd.yaml builder-gateway.yaml builder-scrape.yaml; do
+	if grep -q "tcpstatereceiver" "$ROOT/$other"; then
+		echo "FAIL: $other lists tcpstatereceiver; only the Linux edge, static edge and macOS manifests may"
+		failures=$((failures + 1))
+	else
+		echo "PASS: $other has no tcpstatereceiver entry"
+	fi
+done
 
 grep -v "containernameprocessor" "$STATIC" >"$SCRATCH/static-no-containername.yaml"
 expect_exit_code "containernameprocessor no longer removed from static fails" 1 \

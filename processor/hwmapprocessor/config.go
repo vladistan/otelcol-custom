@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -27,9 +29,21 @@ var units = map[string]bool{
 	"By/s": true,
 }
 
+// curlyUnit matches a counted unit such as {impression}; any such unit is allowed.
+var curlyUnit = regexp.MustCompile(`^\{[A-Za-z0-9_.-]+\}$`)
+
+func validUnit(u string) bool { return units[u] || curlyUnit.MatchString(u) }
+
+// maxBit is the highest bit index a bitmask rule may name; values are int64.
+const maxBit = 62
+
 // Config lists the mapping rules. The processor does nothing until a pipeline lists it.
 type Config struct {
 	Rules []Rule `mapstructure:"rules"`
+	// Hosts is the path of a hosts table file, read at start; empty means no table.
+	Hosts string `mapstructure:"hosts"`
+	// Joins pair two metrics by index and combine them; they run before the rules.
+	Joins []Join `mapstructure:"joins"`
 }
 
 // Rule maps the points of one metric to a target metric.
@@ -59,6 +73,85 @@ type Rule struct {
 	Status *Status `mapstructure:"status"`
 	// EnumGauge turns a value or an attribute into one 1/0 gauge point; it excludes Status.
 	EnumGauge *EnumGauge `mapstructure:"enum_gauge"`
+	// Also lists more outputs made from the same source point.
+	Also []Also `mapstructure:"also"`
+	// Bitmask turns an integer value into one point per set bit; it excludes the other kinds.
+	Bitmask *Bitmask `mapstructure:"bitmask"`
+	// Count counts the points that share an attribute value; it excludes the other kinds.
+	Count *Count `mapstructure:"count"`
+}
+
+// Bitmask names the bits of an integer value. Each set bit with a name gives one point of value 1.
+type Bitmask struct {
+	// Bits maps a bit index ("0" is the value 1) to the state name.
+	Bits map[string]string `mapstructure:"bits"`
+	// StateAttribute names the attribute that keeps the bit name; default hw.state.
+	StateAttribute string `mapstructure:"state_attribute"`
+	// Octets is 0 (default), 1 or 2. At 0, index 0 is the value 1. At 1 or 2 the value is the
+	// big-endian integer of that many octets and index 0 is the high bit of the first octet
+	// (RFC 3805 order); indexes run from 0 to 8*Octets-1.
+	Octets int `mapstructure:"octets"`
+	// FromAttribute names a resource attribute (else a point attribute) that holds the flags as
+	// raw octets, 1 or 2 of them, or Octets when set. The point value is then only a carrier.
+	FromAttribute string `mapstructure:"from_attribute"`
+}
+
+// Count emits, per scope, one point per value of Attribute holding the number of source points with it.
+type Count struct {
+	// Attribute is the source attribute to group by; it is kept on the emitted point.
+	Attribute string `mapstructure:"attribute"`
+}
+
+func (b *Bitmask) stateAttribute() string {
+	if b.StateAttribute == "" {
+		return defaultStateAttribute
+	}
+	return b.StateAttribute
+}
+
+func (b *Bitmask) validate() error {
+	if len(b.Bits) == 0 {
+		return errors.New("bitmask.bits is empty")
+	}
+	if b.Octets < 0 || b.Octets > 2 {
+		return errors.New("bitmask.octets is not 0, 1 or 2")
+	}
+	top := maxBit
+	if b.Octets > 0 {
+		top = 8*b.Octets - 1
+	} else if b.FromAttribute != "" {
+		top = 15
+	}
+	for k, name := range b.Bits {
+		if n, err := strconv.Atoi(k); err != nil || n < 0 || n > top {
+			return fmt.Errorf("bitmask.bits key %q is not a bit index from 0 to %d", k, top)
+		}
+		if name == "" {
+			return fmt.Errorf("bitmask.bits[%s] has an empty name", k)
+		}
+	}
+	return nil
+}
+
+// Also is one more output of a rule. It reads the same source point and has its own target, value
+// rule and attributes. It keeps the metric type and the timestamps of the source.
+type Also struct {
+	Target     string            `mapstructure:"target"`
+	Unit       string            `mapstructure:"unit"`
+	Scale      *float64          `mapstructure:"scale"`
+	Labels     map[string]string `mapstructure:"labels"`
+	IndexNames *IndexNames       `mapstructure:"index_names"`
+	Constants  map[string]string `mapstructure:"constants"`
+	Status     *Status           `mapstructure:"status"`
+	EnumGauge  *EnumGauge        `mapstructure:"enum_gauge"`
+}
+
+// asRule is the rule an also entry runs as; the match is the one of the parent.
+func (a *Also) asRule(name string, m Match) Rule {
+	return Rule{
+		Name: name, Match: m, Target: a.Target, Unit: a.Unit, Scale: a.Scale, Labels: a.Labels,
+		IndexNames: a.IndexNames, Constants: a.Constants, Status: a.Status, EnumGauge: a.EnumGauge,
+	}
 }
 
 // Match selects points by metric name and attributes.
@@ -183,6 +276,11 @@ func (c *Config) Validate() error {
 	names := make(map[string]bool, len(c.Rules))
 	matches := make(map[string]string, len(c.Rules))
 	var errs []error
+	if c.Hosts != "" {
+		if _, err := loadHosts(c.Hosts); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	for i := range c.Rules {
 		r := &c.Rules[i]
 		if err := r.validate(); err != nil {
@@ -203,6 +301,7 @@ func (c *Config) Validate() error {
 		}
 		matches[key] = r.Name
 	}
+	errs = append(errs, c.validateJoins()...)
 	return errors.Join(errs...)
 }
 
@@ -224,7 +323,7 @@ func (r *Rule) validate() error {
 		return errors.New("match.metric is missing")
 	case r.Target == "":
 		return errors.New("target is missing")
-	case r.Unit != "" && !units[r.Unit]:
+	case r.Unit != "" && !validUnit(r.Unit):
 		return fmt.Errorf("unknown unit %q", r.Unit)
 	case r.Scale != nil && !(*r.Scale > 0 && !math.IsInf(*r.Scale, 1)):
 		return fmt.Errorf("scale must be a finite number above 0, got %v", *r.Scale)
@@ -241,8 +340,32 @@ func (r *Rule) validate() error {
 	if r.IndexNames != nil && r.IndexNames.Attribute == "" {
 		return errors.New("index_names.attribute is missing")
 	}
-	if r.Status != nil && r.EnumGauge != nil {
-		return errors.New("status and enum_gauge cannot both be set")
+	kinds := 0
+	for _, set := range []bool{r.Status != nil, r.EnumGauge != nil, r.Bitmask != nil, r.Count != nil} {
+		if set {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		return errors.New("status, enum_gauge, bitmask and count exclude each other")
+	}
+	if r.Bitmask != nil || r.Count != nil {
+		if len(r.Also) > 0 {
+			return errors.New("also is not allowed with bitmask or count")
+		}
+		if r.Bitmask != nil {
+			return r.Bitmask.validate()
+		}
+		if r.Count.Attribute == "" {
+			return errors.New("count.attribute is missing")
+		}
+		return nil
+	}
+	for i := range r.Also {
+		sub := r.Also[i].asRule(r.Name, r.Match)
+		if err := sub.validate(); err != nil {
+			return fmt.Errorf("also[%d]: %w", i+1, err)
+		}
 	}
 	if r.EnumGauge != nil {
 		return r.EnumGauge.validate()

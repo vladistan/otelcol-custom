@@ -29,11 +29,11 @@ type HPLogInfo struct {
 
 // WLCLogInfo holds parsed Cisco WLC (Wireless LAN Controller) data
 type WLCLogInfo struct {
-	APName       string // DownAP-Master (the AP sending the log)
+	APName       string // wlc-example (the AP sending the log)
 	ThreadName   string // apfMsConnTask_0 (thread/task name)
 	CodeFilepath string // apf_80211.c (source file)
 	CodeLineno   string // 13338 (line number)
-	ClientAP     string // CiscoAP-Down (AP Name from message content)
+	ClientAP     string // ap-example (AP Name from message content)
 	Radio        string // 2.4GHz, 5GHz
 	WLANId       string // 1 (WLAN ID)
 	CleanMessage string // Cleaned message without extracted fields
@@ -56,7 +56,7 @@ var hpCodeLocationRegex = regexp.MustCompile(`\]:\s*([a-zA-Z0-9_]+\.[ch])\((\d+)
 
 // WLC (Wireless LAN Controller) log prefix pattern
 // Format: "APName: *threadName: timestamp: %MNEMONIC: ..."
-// Example: "DownAP-Master: *apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE:"
+// Example: "wlc-example: *apfMsConnTask_0: Dec 15 23:44:44.693: %APF-5-CLIENT_ASSOCIATE:"
 var wlcPrefixRegex = regexp.MustCompile(`^([A-Za-z0-9_-]+):\s+\*([A-Za-z0-9_.-]+):\s+[A-Za-z]{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\.\d+:\s+`)
 
 // WLC code location pattern after mnemonic: "filename.c:lineno message"

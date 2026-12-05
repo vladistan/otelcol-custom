@@ -25,6 +25,9 @@ var (
 	ErrSMARTUnsupported = errors.New("SMART is not supported by the device")
 	// ErrSMARTDisabled means SMART is switched off on the device; the decoders never switch it on.
 	ErrSMARTDisabled = errors.New("SMART is disabled on the device")
-	// ErrStandby means a rotating device is in standby and was left alone.
+	// ErrStandby means a rotating device is in standby, or spun down behind an NV cache, and was left alone.
 	ErrStandby = errors.New("device is in standby")
+	// ErrPowerModeUnknown means CHECK POWER MODE gave a value outside the allow list, or no value at all,
+	// so the device was left alone: a read could wake it.
+	ErrPowerModeUnknown = errors.New("device power mode is unknown")
 )

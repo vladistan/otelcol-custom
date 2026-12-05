@@ -23,7 +23,7 @@ import (
 
 const (
 	clusterAValues   = "../../processor/k8seventprocessor/testdata/cluster-a-values-cluster.yaml"
-	appsEKSV0Values  = "../../processor/k8seventprocessor/testdata/apps-eks-v0-values-cluster.yaml"
+	clusterBValues   = "../../processor/k8seventprocessor/testdata/cluster-b-values-cluster.yaml"
 	siteValues       = "../../processor/k8seventprocessor/testdata/site-k8s-values-cluster.yaml"
 	k8sBodies        = "../../processor/k8seventprocessor/testdata/k8sobjects-bodies.json"
 	k8sClusterBodies = "../../processor/k8seventprocessor/testdata/k8sobjects-bodies-clusters.json"
@@ -45,7 +45,7 @@ type k8sCase struct {
 	Body map[string]any `json:"body"`
 }
 
-// loadK8sCases returns the cluster-a bodies followed by the apps-eks-v0 and site-k8s bodies.
+// loadK8sCases returns the cluster-a bodies followed by the cluster-b and site-k8s bodies.
 func loadK8sCases(tb testing.TB) []k8sCase {
 	tb.Helper()
 	return append(loadK8sCasesFrom(tb, k8sBodies), loadK8sCasesFrom(tb, k8sClusterBodies)...)
@@ -127,7 +127,12 @@ func TestK8sEventParity_EveryOTTLFieldMatches(t *testing.T) {
 // assertK8sRecordsMatch compares every field the OTTL block sets with the k8sevent output.
 func assertK8sRecordsMatch(t *testing.T, want, got plog.LogRecord) {
 	t.Helper()
+	kind, _ := got.Attributes().Get("k8s.object.kind")
 	for _, key := range k8sOTTLKeys {
+		if key == "k8s.event.type" && kind.AsString() == "Pod" {
+			assertPodWatchType(t, got)
+			continue
+		}
 		wantV, wantOK := want.Attributes().Get(key)
 		gotV, gotOK := got.Attributes().Get(key)
 		if wantOK != gotOK {
@@ -149,8 +154,19 @@ func assertK8sRecordsMatch(t *testing.T, want, got plog.LogRecord) {
 	}
 }
 
+// assertPodWatchType checks the one key the OTTL block never sets on a Pod: k8sevent writes the watch type.
+func assertPodWatchType(t *testing.T, got plog.LogRecord) {
+	t.Helper()
+	action, hasAction := got.Attributes().Get("k8s.object.action")
+	eventType, hasType := got.Attributes().Get("k8s.event.type")
+	if hasAction != hasType || (hasType && action.AsString() != eventType.AsString()) {
+		t.Errorf("pod k8s.event.type = %v (present=%v), want the watch type %v (present=%v)",
+			eventType.AsRaw(), hasType, action.AsRaw(), hasAction)
+	}
+}
+
 func TestK8sEventParity_EachClusterBlockMatchesOnEveryBody(t *testing.T) {
-	for _, values := range []string{clusterAValues, appsEKSV0Values, siteValues} {
+	for _, values := range []string{clusterAValues, clusterBValues, siteValues} {
 		t.Run(filepath.Base(values), func(t *testing.T) {
 			ottlSink, k8sSink := new(consumertest.LogsSink), new(consumertest.LogsSink)
 			ottl, k8s := newK8sOTTLFrom(t, ottlSink, values), newK8sEvent(t, k8sSink, nil)
@@ -169,8 +185,8 @@ func TestK8sEventParity_EachClusterBlockMatchesOnEveryBody(t *testing.T) {
 
 func TestClusterValues_ResourceClusterBlockSetsTheClusterName(t *testing.T) {
 	for values, want := range map[string]string{
-		appsEKSV0Values: "apps-eks-v0",
-		siteValues:      "site-k8s",
+		clusterBValues: "cluster-b",
+		siteValues:     "site-k8s",
 	} {
 		t.Run(want, func(t *testing.T) {
 			block, ok := loadK8sValuesProcessors(t, values)["resource/cluster"]

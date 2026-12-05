@@ -1,0 +1,40 @@
+# Invented fixture: strongSwan 5.8 statusall text. Addresses are documentation ranges; the token is not a real secret.
+Status of IKE charon daemon (strongSwan 5.8.2, Linux 5.4.0, x86_64):
+  uptime: 2 days, since Nov 29 10:00:00 2026
+  malloc: sbrk 2752512, mmap 0, used 1234567, free 123456
+  worker threads: 11 of 16 idle, 5/0/0/0 working, job queue: 0/0/0/0, scheduled: 4
+  loaded plugins: charon aes sha2 hmac stroke kernel-netlink socket-default
+Listening IP addresses:
+  192.0.2.10
+Connections:
+       alpha:  192.0.2.10...198.51.100.20  IKEv1, dpddelay=30s
+       alpha:   local:  [192.0.2.10] uses pre-shared key authentication
+       alpha:   secret: SECRETTOKENX1
+       alpha:   child:  192.0.2.128/26 === 192.0.2.192/26 TUNNEL, dpdaction=restart
+        beta:  192.0.2.10...203.0.113.30  IKEv2
+Security Associations (2 up, 1 connecting):
+       alpha[3]: ESTABLISHED 2 hours ago, 192.0.2.10[192.0.2.10]...198.51.100.20[198.51.100.20]
+       alpha[3]: IKEv1 SPIs: 0a1b2c3d_i* 4e5f6a7b_r, pre-shared key reauthentication in 5 hours
+       alpha[3]: IKE proposal: AES_CBC_256/HMAC_SHA2_256_128/PRF_HMAC_SHA2_256/MODP_2048
+       alpha{7}:  INSTALLED, TUNNEL, reqid 1, ESP SPIs: c0000001_i c0000002_o
+       alpha{7}:  AES_CBC_256/HMAC_SHA2_256_128, 1000 bytes_i (10 pkts, 5s ago), 2000 bytes_o (20 pkts, 3m ago), rekeying in 40 minutes
+       alpha{7}:   192.0.2.128/26 === 192.0.2.192/26
+       alpha{8}:  INSTALLED, TUNNEL, reqid 1, ESP SPIs: c0000011_i c0000012_o
+       alpha{8}:  AES_CBC_256/HMAC_SHA2_256_128, 2000 bytes_i (20 pkts, 6s ago), 4000 bytes_o (40 pkts, 3m ago), rekeying in 40 minutes
+       alpha{8}:   192.0.2.128/26 === 192.0.2.192/26
+       alpha{9}:  INSTALLED, TUNNEL, reqid 1, ESP SPIs: c0000021_i c0000022_o
+       alpha{9}:  AES_CBC_256/HMAC_SHA2_256_128, 3000 bytes_i (30 pkts, 7s ago), 6000 bytes_o (60 pkts, 3m ago), rekeying in 40 minutes
+       alpha{9}:   192.0.2.128/26 === 192.0.2.192/26
+       alpha{10}:  INSTALLED, TUNNEL, reqid 1, ESP SPIs: c0000031_i c0000032_o
+       alpha{10}:  AES_CBC_256/HMAC_SHA2_256_128, 4000 bytes_i (40 pkts, 8s ago), 8000 bytes_o (80 pkts, 3m ago), rekeying in 40 minutes
+       alpha{10}:   192.0.2.128/26 === 192.0.2.192/26
+       alpha{11}:  INSTALLED, TUNNEL, reqid 1, ESP SPIs: c0000041_i c0000042_o
+       alpha{11}:  AES_CBC_256/HMAC_SHA2_256_128, 5000 bytes_i (50 pkts, 9s ago), 10000 bytes_o (100 pkts, 3m ago), rekeying in 40 minutes
+       alpha{11}:   192.0.2.128/26 === 192.0.2.192/26
+       alpha{12}:  REKEYED, TUNNEL, reqid 1, ESP SPIs: c0000051_i c0000052_o
+       alpha{12}:  AES_CBC_256/HMAC_SHA2_256_128, 0 bytes_i, 0 bytes_o
+       beta[4]: CONNECTING, 192.0.2.10[%any]...203.0.113.30[%any]
+       gamma[5]: ESTABLISHED 30 seconds ago, 192.0.2.10[192.0.2.10]...203.0.113.40[203.0.113.40]
+       gamma[5]: IKEv2 SPIs: 1111aaaa_i* 2222bbbb_r, rekeying in 3 hours
+       gamma{13}:  INSTALLED, TUNNEL, reqid 2, ESP SPIs: d0000011_i d0000012_o
+       gamma{13}:  AES_GCM_16_256, 1500 bytes_i (3 pkts), 900 bytes_o (2 pkts, 1d ago), rekeying in 2 hours

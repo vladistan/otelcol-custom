@@ -188,7 +188,7 @@ func TestAWS_EKSKeepsACategoryTheRecordAlreadyHas(t *testing.T) {
 }
 
 func TestAWS_OtherCloudWatchGroupIsCloudWatchApplication(t *testing.T) {
-	_, lr := tag(t, "aws", input{res: map[string]string{"cloudwatch.log.group.name": "/aws/lambda/api"}})
+	_, lr := tag(t, "aws", input{res: map[string]string{"cloudwatch.log.group.name": "/aws/ecs/api"}})
 
 	wantStr(t, lr.Attributes(), "log.source", "aws.cloudwatch")
 	wantStr(t, lr.Attributes(), "event.category", "application")
@@ -322,6 +322,38 @@ func TestGCP_CloudRunKeepsAPresetSource(t *testing.T) {
 
 	wantStr(t, lr.Attributes(), "log.source", "other")
 	wantAbsent(t, lr.Attributes(), "event.category")
+}
+
+// The Grafana load balancer rows reach the collector with cloud.resource_id "requests" and no
+// resource type, source or category.
+func TestGCP_RequestsResourceIDSetsLBSourceAndAccessCategory(t *testing.T) {
+	_, lr := tag(t, "gcp", input{res: map[string]string{
+		"cloud.resource_id":    "requests",
+		"gcp.label.project_id": "project-1",
+	}})
+
+	wantStr(t, lr.Attributes(), "log.source", "lb")
+	wantStr(t, lr.Attributes(), "event.category", "access")
+}
+
+func TestGCP_OtherResourceIDsAreNotTaggedLB(t *testing.T) {
+	for _, id := range []string{"events", "Requests", "requests2", ""} {
+		t.Run(id, func(t *testing.T) {
+			_, lr := tag(t, "gcp", input{res: map[string]string{"cloud.resource_id": id}})
+
+			wantAbsent(t, lr.Attributes(), "log.source")
+			wantAbsent(t, lr.Attributes(), "event.category")
+		})
+	}
+}
+
+func TestGCP_RequestsResourceIDKeepsAPresetSource(t *testing.T) {
+	_, lr := tag(t, "gcp", input{
+		res:   map[string]string{"cloud.resource_id": "requests"},
+		attrs: map[string]string{"log.source": "other"},
+	})
+
+	wantStr(t, lr.Attributes(), "log.source", "other")
 }
 
 func TestGCP_EachLoadBalancerTypeSetsLBSourceAndAccessCategory(t *testing.T) {

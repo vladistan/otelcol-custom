@@ -50,7 +50,7 @@ func TestConsume_SameLineFromTwoAccounts_GivesTheSameBodyAndSeverity(t *testing.
 			attrs:    gcplbAttrs(nil),
 			lab:      gcplbResource(),
 			other:    map[string]any{"gcp.label.project_id": "second-project", "gcp.label.backend_service_name": "k8s1-0a1b2c3d-monitoring-grafana-3000-4e5f6a7b"},
-			wantBody: "GET grafana.admin.example.invalid/api/live/ws 101 40s",
+			wantBody: "GET grafana.admin.example.invalid/api/live/ws 101",
 		},
 	}
 	for _, c := range cases {

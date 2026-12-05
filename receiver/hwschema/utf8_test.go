@@ -152,3 +152,30 @@ func TestValidUTF8SizesTheBufferForManyInvalidBytes(t *testing.T) {
 		t.Errorf("ValidUTF8 allocated %v times for 64 invalid bytes, want at most 2", n)
 	}
 }
+
+// PrintableLabel strips NUL, control characters
+// and U+FFFD anywhere in the text, then trims spaces.
+func TestPrintableLabel(t *testing.T) {
+	cases := map[string]string{
+		"WD-WCC4N1234567":   "WD-WCC4N1234567",
+		"ACME SSD 512":      "ACME SSD 512",
+		"\x01ACME\x00 SSD":  "ACME SSD",
+		"  \x01SN\x0012 34": "SN12 34",
+		"S���1":             "S1",
+		"\x01\x00��":        "",
+		" \t\n ":            "",
+		"a\x7fb\u0085c":     "abc",
+		"WD-\xff\xfe123":    "WD-123",
+		"café 中":            "café 中",
+		"":                  "",
+	}
+	for in, want := range cases {
+		got := PrintableLabel(in)
+		if got != want {
+			t.Errorf("PrintableLabel(%q) = %q, want %q", in, got, want)
+		}
+		if !utf8.ValidString(got) {
+			t.Errorf("PrintableLabel(%q) = %q is not valid UTF-8", in, got)
+		}
+	}
+}

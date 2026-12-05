@@ -24,11 +24,16 @@ readonly REQUIRED_IN_EDGE=(
 	"$CONTRIB/netflowreceiver"
 )
 readonly EDGE_MANIFESTS=(builder-edge.yaml builder-edge-static.yaml)
-# The gateway image carries the patched netflow receiver and the exporter of the flow table.
+# The gateway image carries the patched netflow receiver, the patched cloud flow receiver and decoders,
+# the exporter of the flow table, logshape and sourcetag.
 readonly REQUIRED_IN_GATEWAY=(
 	"$CONTRIB/netflowreceiver"
+	"$CONTRIB/awss3receiver"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/awslogsencodingextension"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/googlecloudlogentryencodingextension"
 	"github.com/vladistan/otelcol-custom/exporter/flowlogexporter"
 	"github.com/vladistan/otelcol-custom/processor/logshapeprocessor"
+	"github.com/vladistan/otelcol-custom/processor/sourcetagprocessor"
 )
 # Receivers the scrape image must list: the Proxmox VE and SNMP pollers run in the scrape pod.
 readonly REQUIRED_RECEIVERS_IN_SCRAPE=(

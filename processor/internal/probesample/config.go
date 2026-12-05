@@ -22,10 +22,10 @@ type Config struct {
 
 var (
 	defaultPaths  = []string{"/healthz", "/health", "/api/health", "/probe", "/api/healthz", "/ready", "/readyz", "/livez"}
-	defaultAgents = []string{"kube-probe/", "ELB-HealthChecker/", "HealthProbe", "Amazon-Route53-Health-Check-Service"}
+	defaultAgents = []string{"kube-probe/", "ELB-HealthChecker/", "GoogleHC/", "HealthProbe", "Amazon-Route53-Health-Check-Service"}
 )
 
-// Default returns the built-in probe lists and keep ratio. The agents are the Kubernetes probe,
+// Default returns the built-in probe lists and keep ratio. The agents are the Kubernetes probe, the Google load balancer checker,
 // the load balancer health checker, a generic HealthProbe agent and the Route53 health check.
 // A list set in the configuration extends these lists; the sampler always adds the built-in entries.
 func Default() Config {
