@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package postgres
@@ -172,13 +172,29 @@ func TestParsePostgresLog(t *testing.T) {
 			expectedMsg:   `table "test" does not exist, skipping`,
 		},
 		{
-			name:      "standalone detail line - should return nil",
-			input:     "2025-12-31 00:01:39.618 UTC [1975] DETAIL:  Key (group_id, user_id)=(45, 2) already exists.",
+			name:          "standalone detail line",
+			input:         "2025-12-31 00:01:39.618 UTC [1975] DETAIL:  Key (group_id, user_id)=(45, 2) already exists.",
+			expectedLevel: "DETAIL",
+			expectedPID:   "1975",
+			expectedMsg:   "Key (group_id, user_id)=(45, 2) already exists.",
+			expectedDet:   "Key (group_id, user_id)=(45, 2) already exists.",
+		},
+		{
+			name:          "standalone statement line",
+			input:         "2025-12-31 00:01:39.618 UTC [1975] STATEMENT:  INSERT INTO table VALUES (1, 2)",
+			expectedLevel: "STATEMENT",
+			expectedPID:   "1975",
+			expectedMsg:   "INSERT INTO table VALUES (1, 2)",
+			expectedStmt:  "INSERT INTO table VALUES (1, 2)",
+		},
+		{
+			name:      "standalone line with no text",
+			input:     "2025-12-31 00:01:39.618 UTC [1975] STATEMENT:",
 			expectNil: true,
 		},
 		{
-			name:      "standalone statement line - should return nil",
-			input:     "2025-12-31 00:01:39.618 UTC [1975] STATEMENT:  INSERT INTO table VALUES (1, 2)",
+			name:      "standalone query line",
+			input:     "2025-12-31 00:01:39.618 UTC [1975] QUERY:  select 1",
 			expectNil: true,
 		},
 		{
@@ -228,6 +244,27 @@ func TestParsePostgresLog(t *testing.T) {
 				t.Errorf("Statement = %q, want %q", result.Statement, tt.expectedStmt)
 			}
 		})
+	}
+}
+
+func TestBuildCleanedMessage_AStandaloneLineGivesItsTextOnce(t *testing.T) {
+	info := ParsePostgresLog("2025-12-31 00:01:39.618 UTC [1] DETAIL:  violates a constraint")
+
+	if got := BuildCleanedMessage(info); got != "violates a constraint" {
+		t.Errorf("BuildCleanedMessage = %q", got)
+	}
+}
+
+func TestParsePostgresLog_AStandaloneFirstLineDecidesAndTheLaterLinesFillTheOtherKinds(t *testing.T) {
+	const nl = "\n"
+	body := "2025-12-31 00:01:39.618 UTC [5] STATEMENT:  first" + nl +
+		"2025-12-31 00:01:39.618 UTC [5] STATEMENT:  second" + nl +
+		"2025-12-31 00:01:39.618 UTC [5] HINT:  vacuum"
+
+	info := ParsePostgresLog(body)
+
+	if info == nil || info.Statement != "first" || info.Hint != "vacuum" || info.Message != "first" {
+		t.Errorf("info = %+v", info)
 	}
 }
 

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package edgesample loads edge sample configs into the receiver factory configs and checks their pipelines.

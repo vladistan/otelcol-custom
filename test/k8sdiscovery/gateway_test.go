@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package k8sdiscovery
@@ -53,7 +53,7 @@ func startFakeRedis(t *testing.T) *fakeRedis {
 }
 
 func serveFakeRedis(conn net.Conn) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	reader := bufio.NewReader(conn)
 	for {
 		command, err := readCommand(reader)

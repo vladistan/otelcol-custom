@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -353,7 +353,7 @@ func (s *scrubber) scrubLDVPD(b []byte) {
 		return
 	}
 	for _, d := range designators(page) {
-		if d[1] > d[0] && !allZero(page[d[0]:d[1]]) && !(s.keep && marked(page[d[0]:d[1]])) {
+		if d[1] > d[0] && !allZero(page[d[0]:d[1]]) && (!s.keep || !marked(page[d[0]:d[1]])) {
 			copy(page[d[0]:d[1]], s.text(append([]byte(nil), page[d[0]:d[1]]...), d[1]-d[0]))
 		}
 	}
@@ -424,7 +424,7 @@ func serialShaped(tok []byte) bool {
 
 func isHex(b []byte) bool {
 	for _, c := range b {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
 			return false
 		}
 	}

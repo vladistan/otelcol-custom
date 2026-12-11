@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package sqlserver_test
@@ -94,8 +94,8 @@ func TestSample_TheSQLServerReceiverLoadsWithBothQueryEventsOnAndNoQueryPlanEven
 	assert.False(t, c.LogsBuilderConfig.Events.DbServerQueryPlan.Enabled, "plan text stays off")
 	assert.False(t, c.LogsBuilderConfig.Events.DbServerProcedureDefinition.Enabled, "procedure text stays off")
 	assert.True(t, c.MetricsBuilderConfig.Metrics.SqlserverOsWaitDuration.Enabled, "waits")
-	assert.NotContains(t, c.DataSource, "${")
-	dsn, err := msdsn.Parse(c.DataSource)
+	assert.NotContains(t, string(c.DataSource), "${")
+	dsn, err := msdsn.Parse(string(c.DataSource))
 	require.NoError(t, err, "the driver accepts the connection string")
 	assert.Equal(t, fixturePassword, dsn.Password, "the password comes from the file; the driver trims its newline")
 	assert.Equal(t, "localhost", dsn.Host)
@@ -110,7 +110,7 @@ func TestSample_AStaleEnabledKeyUnderTopQueryCollectionIsRejected(t *testing.T) 
 	sec := section(t, conf, "receivers", "sqlserver")
 	sec["top_query_collection"] = map[string]any{"enabled": true}
 	cfg := sqlserverreceiver.NewFactory().CreateDefaultConfig()
-	assert.Error(t, confmap.NewFromStringMap(sec).Unmarshal(cfg), "contrib v0.164.1 has no enabled key there; events switch the collections on")
+	assert.Error(t, confmap.NewFromStringMap(sec).Unmarshal(cfg), "contrib v0.166.0 has no enabled key there; events switch the collections on")
 }
 
 func TestSample_TheFileProviderResolvesThePasswordAndABuildWithoutItFails(t *testing.T) {

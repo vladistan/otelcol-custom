@@ -299,7 +299,7 @@ processors:
 - The row is the first whose glob matches the resource attribute `host.name`. A host with no match keeps the shape its rules give.
 - A rule with `index_names.attribute` reads the index from that attribute. The row's `index_names` entry sets `hw.name` and wins over the rule's `names`; `hw.id` stays the index. An index the row does not list falls back to the rule.
 - The row's `resource` attributes are set on the resource of a batch that holds an emitted point, after the rule's own `resource`.
-- The load fails on a missing file, a row with no `host`, a repeated glob, a bad glob or a resource with an empty key. An empty file is a table with no rows.
+- The load fails on a missing file, a row with no `host`, a repeated glob, a bad glob, a resource with an empty key or a row with a key this table does not have (the error names the file, the row and the key). An empty file and `[]` are tables with no rows.
 
 ## Checks at load
 

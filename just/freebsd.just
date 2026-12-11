@@ -20,12 +20,12 @@ build-edge-freebsd: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-freebsd.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-freebsd.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{edge_freebsd_dir}}/
     cd {{edge_freebsd_dir}}
     go get github.com/getsentry/sentry-go@v0.29.1
     go mod tidy
-    GOOS=freebsd GOARCH=amd64 go build -trimpath -buildvcs=false -tags "release_{{version}}" \
+    GOOS=freebsd GOARCH=amd64 go build -trimpath -buildvcs=false -tags "release_{{version}},commit_{{commit}}" \
         -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
         -o otelcol-edge .
     EOF
@@ -46,7 +46,7 @@ check-edge-freebsd binary=edge_freebsd_bin:
         printf '%s\n' "$info" | grep -Eq "build[[:space:]]+${want}\$" \
             || { echo "FAIL: $bin lacks build setting $want" >&2; exit 1; }
     done
-    scripts/check-release-stamp.sh "$bin" "{{version}}"
+    scripts/check-release-stamp.sh "$bin" "{{version}}" "{{commit}}"
     kind=$(file -b "$bin")
     echo "file: $kind"
     for want in "ELF 64-bit LSB executable" "x86-64" "FreeBSD" "statically linked"; do
@@ -88,7 +88,7 @@ validate-edge-freebsd-config config="test/configs/truenas-core-edge.yaml": build
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config {{validate_freebsd_dir}}.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config {{validate_freebsd_dir}}.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{validate_freebsd_dir}}/
     cd {{validate_freebsd_dir}}
     go get github.com/getsentry/sentry-go@v0.29.1

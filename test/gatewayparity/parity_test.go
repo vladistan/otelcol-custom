@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package gatewayparity compares three gateway OTTL blocks with the logshape rules that replace them:
@@ -70,9 +70,15 @@ func TestParity_SyslogHostFromPeer(t *testing.T) {
 // run; the peer address is the documentation address 192.0.2.7). The harness filter drops the
 // records the condition matches, so the test compares which records each side keeps.
 //
-// Approved difference: the option does not look at net.peer.ip. It is meant to run only in the
-// pipeline of the firewall, so a record of another peer with the same text is dropped by the option
-// and kept by the filter.
+// The old filter differs from `cron.drop` with `sources` empty in three ways, which the tests below state:
+//   - A MAIL line or a lone ")" from another host is dropped by the option and kept by the filter,
+//     because the option has no source check; this is approved.
+//   - The option reads the text after the "cron: " tag, so "cron: )" is dropped and the filter kept it.
+//   - A MAIL line with no tag needs a cron service.name, so the option keeps such a line of another
+//     service and the filter dropped it.
+//
+// A lone ")" of any service is dropped by both. The option applies to the whole pipeline it is
+// configured in, so give it a pipeline of its own.
 const cronCondition = `attributes["net.peer.ip"] == "192.0.2.7" and (IsMatch(body, "MAIL \\(mailed .* bytes of output but got status") or body == ")")`
 
 func kept(t *testing.T, p ottlparity.LogsProcessor, in plog.Logs) bool {
@@ -84,48 +90,75 @@ func kept(t *testing.T, p ottlparity.LogsProcessor, in plog.Logs) bool {
 	return out.LogRecordCount() > 0
 }
 
+const cronMail = "(root) MAIL (mailed 12 bytes of output but got status 0x0001)"
+
 // INVENTED bodies in the shapes cron writes. The tagged forms are what the shaper claims; the
 // untagged forms are the same text without the "cron: " tag, from the service /usr/sbin/cron.
+// new is kept with the option on and sources empty; withSources is kept with sources set to the filter address.
+var cronCases = []struct {
+	name                      string
+	peer, body                string
+	svc                       string // service.name; empty means /usr/sbin/cron
+	oldKept, new, withSources bool
+	reason                    string
+}{
+	{"mail form", "192.0.2.7", "cron: " + cronMail, "", false, false, false, ""},
+	{"mail form without tag", "192.0.2.7", cronMail, "", false, false, false, ""},
+	{"lone paren", "192.0.2.7", "cron: )", "", true, false, true, "difference with sources empty: the filter compares the whole body, the option reads the text after the tag"},
+	{"lone paren without tag", "192.0.2.7", ")", "", false, false, false, ""},
+	{"mail form other peer", "192.0.2.8", "cron: " + cronMail, "", true, false, true, "approved with sources empty: the option has no source check"},
+	{"lone paren other peer", "192.0.2.8", ")", "", true, false, true, "approved with sources empty: the option has no source check"},
+	{"mail form other service", "192.0.2.7", cronMail, "sshd", false, true, false, "difference with sources empty: the option needs a cron service for an untagged line"},
+	{"lone paren other service", "192.0.2.7", ")", "sshd", false, false, false, ""},
+	{"ordinary cron line", "192.0.2.7", "cron: (root) CMD (/usr/local/bin/job.sh)", "", true, true, true, ""},
+	{"other mail text", "192.0.2.7", "cron: (root) MAIL (mailed to root)", "", true, true, true, ""},
+}
+
+func cronInput(c int) plog.Logs {
+	svc := cronCases[c].svc
+	if svc == "" {
+		svc = "/usr/sbin/cron"
+	}
+	return newLogs(map[string]any{"service.name": svc}, map[string]any{"net.peer.ip": cronCases[c].peer}, cronCases[c].body)
+}
+
 func TestParity_CronMailDrop(t *testing.T) {
 	oldP, err := ottlparity.OTTLFilterLogs(cronCondition)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const mail = "(root) MAIL (mailed 12 bytes of output but got status 0x0001)"
-	cases := []struct {
-		name         string
-		peer, body   string
-		svc          string // service.name; empty means /usr/sbin/cron
-		oldKept, new bool   // new: kept with the option on
-		reason       string
-	}{
-		{"mail form", "192.0.2.7", "cron: " + mail, "", false, false, ""},
-		{"mail form without tag", "192.0.2.7", mail, "", false, false, ""},
-		{"lone paren", "192.0.2.7", "cron: )", "", true, false, "difference: the filter compares the whole body, the option reads the text after the tag"},
-		{"lone paren without tag", "192.0.2.7", ")", "", false, false, ""},
-		{"mail form other peer", "192.0.2.8", "cron: " + mail, "", true, false, "approved: the option does not check net.peer.ip"},
-		{"lone paren other peer", "192.0.2.8", ")", "", true, false, "approved: the option does not check net.peer.ip"},
-		{"mail form other service", "192.0.2.7", mail, "sshd", false, true, "difference: the filter ignores the service, the option needs a cron service for an untagged line"},
-		{"ordinary cron line", "192.0.2.7", "cron: (root) CMD (/usr/local/bin/job.sh)", "", true, true, ""},
-		{"other mail text", "192.0.2.7", "cron: (root) MAIL (mailed to root)", "", true, true, ""},
-	}
-	for _, c := range cases {
+	for i, c := range cronCases {
 		t.Run(c.name, func(t *testing.T) {
-			svc := c.svc
-			if svc == "" {
-				svc = "/usr/sbin/cron"
-			}
-			in := func() plog.Logs {
-				return newLogs(map[string]any{"service.name": svc}, map[string]any{"net.peer.ip": c.peer}, c.body)
-			}
-			if got := kept(t, oldP, in()); got != c.oldKept {
+			if got := kept(t, oldP, cronInput(i)); got != c.oldKept {
 				t.Errorf("filter kept = %v, want %v", got, c.oldKept)
 			}
-			if got := kept(t, shape(t, func(cfg *logshapeprocessor.Config) { cfg.Cron.Drop = true }), in()); got != c.new {
+			if got := kept(t, shape(t, func(cfg *logshapeprocessor.Config) { cfg.Cron.Drop = true }), cronInput(i)); got != c.new {
 				t.Errorf("option on kept = %v, want %v", got, c.new)
 			}
-			if !kept(t, shape(t, nil), in()) {
+			if !kept(t, shape(t, nil), cronInput(i)) {
 				t.Error("option off dropped the record")
+			}
+		})
+	}
+}
+
+// With sources set to the address of the filter, the option keeps and drops what the filter does.
+func TestParity_CronMailDropWithSources(t *testing.T) {
+	oldP, err := ottlparity.OTTLFilterLogs(cronCondition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withSources := func(cfg *logshapeprocessor.Config) {
+		cfg.Cron.Drop = true
+		cfg.Cron.Sources = []string{"192.0.2.7"}
+	}
+	for i, c := range cronCases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := kept(t, shape(t, withSources), cronInput(i)); got != c.withSources {
+				t.Errorf("option with sources kept = %v, want %v", got, c.withSources)
+			}
+			if got := kept(t, shape(t, withSources), cronInput(i)); got != kept(t, oldP, cronInput(i)) {
+				t.Errorf("option with sources kept = %v, the filter kept = %v", got, !got)
 			}
 		})
 	}

@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package fakeport is an in-memory, scriptable port.Port for tests and the
 // swap suite. Unscripted device calls return NotSupported, like a consumer
 // card without the feature.

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -293,13 +293,21 @@ func TestStuckGuestDoesNotDelayTheNextCallBeyondTheTimeout(t *testing.T) {
 	f.delay = 400 * time.Millisecond
 	f.delayOnly = "/agent/"
 	h := newGuests(t, f, func(c *Config) { c.Guests.Timeout = 50 * time.Millisecond })
+	rec := &stampTransport{inner: h.s.client.http.Transport}
+	h.s.client.http.Transport = rec
 
 	start := time.Now()
 	_, _, err := h.s.sweep(context.Background(), t0)
 
 	require.NoError(t, err, "a timeout of one guest is not a sweep failure")
 	assert.Less(t, time.Since(start), 2*time.Second)
-	assert.Equal(t, 1, f.maxConcurrent(), "one request in flight")
+	stamps := rec.all()
+	require.NotEmpty(t, stamps)
+	for i, st := range stamps {
+		if i > 0 {
+			assert.False(t, st.start.Before(stamps[i-1].end), "request %d starts before request %d ended", i, i-1)
+		}
+	}
 }
 
 func TestForbiddenAbortsTheSweepAndNamesThePrivilegeFromTheAnswer(t *testing.T) {

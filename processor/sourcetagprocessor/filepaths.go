@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package sourcetagprocessor
@@ -23,18 +23,19 @@ var logTypeRe = regexp.MustCompile(`(?i)(access|error|debug|info)`)
 
 // filePathRules tags records read from files.
 type filePathRules struct {
-	rows []FilePath
+	rows     []FilePath
+	fallback bool
 }
 
-func newFilePathRules(rows []FilePath) *filePathRules {
+func newFilePathRules(rows []FilePath, fallback bool) *filePathRules {
 	if len(rows) == 0 {
 		return nil
 	}
-	return &filePathRules{rows: rows}
+	return &filePathRules{rows: rows, fallback: fallback}
 }
 
 // apply sets log.source and log_type on a record that carries a file name or path, unless the record
-// already holds a value for them.
+// already holds a value for them. Without the fallback, a record whose path matches no row is left alone.
 func (f *filePathRules) apply(lr plog.LogRecord) {
 	if f == nil {
 		return
@@ -43,6 +44,9 @@ func (f *filePathRules) apply(lr plog.LogRecord) {
 	file := strAttr(attrs, fileNameAttr)
 	filePath := strAttr(attrs, filePathAttr)
 	if file == "" && filePath == "" {
+		return
+	}
+	if !f.fallback && !f.listed(filePath) {
 		return
 	}
 	if file == "" {
@@ -56,6 +60,16 @@ func (f *filePathRules) apply(lr plog.LogRecord) {
 	if m := logTypeRe.FindString(file); m != "" {
 		putIfAbsent(lr, logTypeAttr, m)
 	}
+}
+
+// listed reports whether the path holds the substring of any row.
+func (f *filePathRules) listed(filePath string) bool {
+	for _, row := range f.rows {
+		if contains(filePath, row.Contains) {
+			return true
+		}
+	}
+	return false
 }
 
 // sourceFor returns the log.source of the last row that sets one and whose substring the path contains.

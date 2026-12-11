@@ -37,65 +37,65 @@ failures=0
 # expect_exit_code NAME WANT_CODE CMD... : runs CMD, compares its exit code.
 # The command output stays in $SCRATCH/out for expect_output.
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # expect_output NAME PATTERN : the last command output contains PATTERN.
 expect_output() {
-	if grep -qF -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -qF -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 readonly GATEWAY="ghcr.io/example/otelcol-gateway:v0.3.1"
 readonly SCRAPE="ghcr.io/example/otelcol-scrape:v0.3.1"
 
 expect_exit_code "both images report the version" 0 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE"
 expect_output "pass output names the image" "PASS: $SCRAPE"
 
 readonly EDGE="ghcr.io/example/otelcol-edge:v0.3.1"
 
 expect_exit_code "the edge image is verified with the others" 0 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE" "$EDGE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE" "$EDGE"
 expect_output "pass output names the edge image" "PASS: $EDGE"
 
 expect_exit_code "the edge image alone is verified" 0 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 "$VERIFY" 0.3.1 "$EDGE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 "$VERIFY" 0.3.1 "$EDGE"
 
 expect_exit_code "a silent edge image fails and the others still pass" 1 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_SILENT="$EDGE" "$VERIFY" 0.3.1 "$GATEWAY" "$EDGE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_SILENT="$EDGE" "$VERIFY" 0.3.1 "$GATEWAY" "$EDGE"
 expect_output "the edge failure is reported" "FAIL: $EDGE --version output lacks 0.3.1"
 expect_output "the gateway still passes" "PASS: $GATEWAY"
 
 expect_exit_code "an image with another version fails" 1 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.2.0 "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.2.0 "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE"
 expect_output "failure output names the image" "FAIL: $GATEWAY"
 expect_output "failure output names the wanted version" "lacks 0.3.1"
 
 expect_exit_code "a failing docker run fails the check" 1 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_EXIT=125 "$VERIFY" 0.3.1 "$GATEWAY"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_EXIT=125 "$VERIFY" 0.3.1 "$GATEWAY"
 expect_output "docker failure message carries the exit code" "failed (exit 125)"
 
 expect_exit_code "an image with no version output fails" 1 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_SILENT="$SCRAPE" "$VERIFY" 0.3.1 "$SCRAPE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_SILENT="$SCRAPE" "$VERIFY" 0.3.1 "$SCRAPE"
 expect_output "the silent image is reported as lacking the version" "FAIL: $SCRAPE --version output lacks 0.3.1"
 
 expect_exit_code "every image is checked after a failure" 1 \
-	env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_SILENT="$GATEWAY" "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE"
+  env DOCKER="$SCRATCH/docker" STUB_VERSION=0.3.1 STUB_SILENT="$GATEWAY" "$VERIFY" 0.3.1 "$GATEWAY" "$SCRAPE"
 expect_output "the later image is still verified" "PASS: $SCRAPE"
 
 expect_exit_code "no images is a usage error" 2 env DOCKER="$SCRATCH/docker" "$VERIFY" 0.3.1

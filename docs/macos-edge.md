@@ -1,6 +1,6 @@
 # macOS edge
 
-<!-- cspell:ignore macos launchd launchctl plist ips macosunifiedlogging TCAD PCPT PCPC PCPR xcpm -->
+<!-- cspell:ignore macos launchd launchctl plist ips macosunifiedlogging TCAD TCXC PCPT PCPC PCPR xcpm -->
 
 The macOS edge, `otelcol-edge`, is a `darwin/amd64` build with CGO on: the thermal receiver reads the SMC through IOKit, so the build needs the Xcode command line tools. It reads these things on a Mac:
 
@@ -10,6 +10,8 @@ The macOS edge, `otelcol-edge`, is a `darwin/amd64` build with CGO on: the therm
 | The unified log, faults, errors and the crash reporter | `macos_log_stream` | `macos.unified` |
 | Host metrics | `host_metrics` | none |
 | Memory pressure | `macmempressure` | none |
+| Boot time and previous shutdown cause, once at start | `macboot` | `macos.boot` |
+| Heartbeat and collector start time | `heartbeat` | none |
 | TCP sockets by state, ephemeral port use | `tcpstate` | none |
 | Fan speed, CPU temperature and power, thermal level | `macthermal` | none |
 
@@ -17,7 +19,7 @@ The release build does not exist yet: build it on a Mac with `just build-edge-da
 
 ## What is in the build
 
-`builder-edge-darwin.yaml` lists only components that build on macOS: the contrib `hostmetrics` and `filelog` receivers, the local `macos_log_stream`, `macmempressure`, `tcpstate` and `macthermal` receivers, the platform-neutral processors (`resourcedetection`, `resource`, `transform`, `filter`, `attributes`, `logshape`, `sourcetag`, `logrecombine`, `normalizedload`, `resourceversion`), the `otlp` and `otlphttp` exporters, `healthcheck` and `filestorage`. None of the Linux-only receivers (`psi`, `ethtool`, `smart`, `hwmon`, `ksm`, `zfskstat`, `ipsec`, `ipmi`, `iscsi`, `megaraid`, `pve`, `gpu`, `journald`) is in it. `scripts/check-edge-darwin-manifest.sh` keeps the list exact.
+`builder-edge-darwin.yaml` lists only components that build on macOS: the contrib `hostmetrics` and `filelog` receivers, the local `macos_log_stream`, `macmempressure`, `macboot`, `heartbeat`, `tcpstate` and `macthermal` receivers, the platform-neutral processors (`resourcedetection`, `resource`, `transform`, `filter`, `attributes`, `logshape`, `sourcetag`, `logrecombine`, `normalizedload`, `resourceversion`), the `otlp` and `otlphttp` exporters, `healthcheck` and `filestorage`. None of the Linux-only receivers (`psi`, `ethtool`, `smart`, `hwmon`, `ksm`, `zfskstat`, `ipsec`, `ipmi`, `iscsi`, `megaraid`, `pve`, `gpu`, `journald`) is in it. `scripts/check-edge-darwin-manifest.sh` keeps the list exact.
 
 The `macos_log_stream` receiver is in development. It runs the `/usr/bin/log` command, so a macOS update can stop it. The crash reports and the host metrics do not depend on it. It replaces the contrib `macosunifiedlogging` receiver, which started a new `log show` at every poll.
 
@@ -42,6 +44,59 @@ The `macmempressure` receiver reads two sysctl values every `collection_interval
 
 The sample turns `system.memory.utilization` of the `host_metrics` memory scraper off. macOS reports it from a counter that does not match memory pressure. Use `system.memory.available.percent` for the free share and `system.memory.pressure.level` to alert; this applies to the Mac only.
 
+## Boot record
+
+The `macboot` receiver reads the boot time and the cause of the previous shutdown once, when the collector starts. It writes one log record and one gauge, and nothing again until the next start. It has no settings. The metrics and the logs pipeline share one read; a pipeline that is not configured is skipped. Start does not wait for the read.
+
+| Signal | Kind | Unit or key | Source |
+|---|---|---|---|
+| `system.boot.time` | metric | `s` | `kern.boottime` |
+| `macos.boot` | log | `log.source` | `log show --last boot` |
+
+`system.boot.time` is a gauge with no attributes: the boot time as Unix seconds. The log record has severity `INFO`, the attributes `macos.boot.time` (RFC 3339, UTC) and `macos.boot.shutdown_cause` (the integer the kernel logged, which can be negative), and a Body such as `macOS booted at 2026-12-01T08:00:00Z, previous shutdown cause 5`.
+
+The cause comes from `/usr/bin/log show --last boot --style compact` filtered for `Previous shutdown cause`; the command needs no root and times out after 20 s. A cause that cannot be read gives a record without `macos.boot.shutdown_cause` and one `WARN`. A boot time that cannot be read gives no gauge and one `WARN`; the record then has the cause only. When neither can be read, nothing is written.
+
+## Per-process metrics
+
+The `host_metrics/process` receiver of the sample runs the `hostmetrics` process scraper for a short list of named processes every 60 s. The process scraper needs root: without it the other users' processes cannot be read, so the LaunchDaemon, which runs as root, is the place to run it.
+
+| Metric | Unit | Series for each process |
+|---|---|---|
+| `process.cpu.time` | `s` | 2: the states `user` and `system` |
+| `process.memory.usage` | `By` | 1 |
+| `process.memory.virtual` | `By` | 1 |
+
+The `include` list (`match_type: strict`) holds the names of the processes to follow, so the series count is the number of names times 4: the sample's eight names give 32 series, fewer than 50, and ten names are the most that stay under the bound. Edit the list for the processes that matter on the host. A name that matches several processes (a helper that runs many times) gives its series once for each one, so count those too. `mute_process_all_errors: true` keeps a process that cannot be read from logging an error every minute. `process.disk.io` is off: macOS gives no per-process disk counters and every process would fail to read.
+
+## Heartbeat
+
+The `heartbeat` receiver emits one gauge when it starts and then every `collection_interval` (default 60 s, at least 1 s). It reads nothing from the Mac. It lets a gap query tell a host that hung from a collector that stalled.
+
+| Metric | Unit | Attribute | Value |
+|---|---|---|---|
+| `otelcol.edge.heartbeat` | `1` | `collector.start_time` | Always 1; the attribute is the time the collector started, RFC 3339 in UTC, the same on every point until the collector restarts |
+
+How to read the series together with `system.uptime` of the same host:
+
+- The host hangs or is off: the heartbeat and `system.uptime` both stop.
+- Only the collector stalls: `system.uptime` of other collectors or sources may still rise, but the heartbeat stops.
+- The collector restarts: `collector.start_time` changes while `system.uptime` goes on.
+
+This query lists hosts whose latest heartbeat is older than 3 minutes. `system.uptime` comes from the `system` scraper of `host_metrics`; a host with a newer `system.uptime` point than its last heartbeat has a collector stall, and a host where both are old is hung or off:
+
+```sql
+SELECT HostName,
+       maxIf(TimeUnix, MetricName = 'otelcol.edge.heartbeat') AS last_heartbeat,
+       maxIf(TimeUnix, MetricName = 'system.uptime') AS last_uptime,
+       if(last_uptime > last_heartbeat, 'collector stall', 'host hang or off') AS verdict
+FROM otel.otel_metrics_gauge
+WHERE MetricName IN ('otelcol.edge.heartbeat', 'system.uptime') AND TimeUnix > now() - INTERVAL 1 DAY
+GROUP BY HostName
+HAVING last_heartbeat < now() - INTERVAL 3 MINUTE
+ORDER BY HostName
+```
+
 ## Thermal
 
 The `macthermal` receiver reads SMC keys through IOKit and one sysctl every `collection_interval` (default 15 s). It only reads, needs no root and runs no external command. The IOKit part builds with cgo, so the binary needs CGO on; without cgo the receiver cannot open the SMC and logs one `WARN`.
@@ -49,18 +104,20 @@ The `macthermal` receiver reads SMC keys through IOKit and one sysctl every `col
 | Metric | Unit | Attributes | Source |
 |---|---|---|---|
 | `system.fan.speed` | `{rpm}` | `fan.index`, `fan.kind` (`actual`, `min`, `max`, `target`) | `F<n>Ac`, `F<n>Mn`, `F<n>Mx`, `F<n>Tg` for each fan up to `FNum` |
-| `system.cpu.temperature` | `Cel` | `sensor` (`die`, `package`, `proximity`) | `die`: `TC0D`, then `TC0F`, then `TC0E`; `package`: `TCAD`; `proximity`: `TC0P` |
+| `system.cpu.temperature` | `Cel` | `sensor` (`die`, `package`, `proximity`) | `die`: `TC0D`, then `TC0F`, then `TC0E`, then `TCXC`; `package`: `TCAD`; `proximity`: `TC0P`, a sensor near the CPU board that is not the CPU temperature |
 | `system.cpu.package.power` | `W` | none | `PCPT`, then `PCPC`, then `PCPR` |
 | `system.cpu.power` | `W` | none | `PC0R`, the CPU input rail (high side), which is not the package power |
-| `system.thermal.level` | `1` | none | the sysctl in `thermal_level_sysctl` |
+| `system.thermal.level` | `1` | none | the sysctl in `thermal_level_sysctl`; 0 means heat does not limit the CPU and a higher value means a stronger limit, and the top of the scale is not confirmed |
 
-The SMC key names come from the public Stats sensor table, checked against a key dump of a Mac Pro with a Xeon W CPU. A candidate list is tried in order and the first usable value wins. A key the model does not have, or a value that does not decode or lies outside a plausible range (a temperature at or below 0 or above 150, power below 0 or above 1000, a fan above 20000 rpm), gives no point and one count of `otelcol_macthermal_keys_missing` with the attribute `key`, which is the first key of the list. A missing key never fails a scrape or the start.
+The SMC key names come from the public Stats sensor table, checked against a key dump of a Mac Pro with a Xeon W CPU. A candidate list is tried in order and the first usable value wins. A key the model does not have, or a value that does not decode or lies outside a plausible range (a temperature at or below 0 or above 150, power below 0 or above 1000, a fan above 20000 rpm), gives no point and one count of `otelcol_macthermal_keys_missing` with the attribute `key`, which is the first key of the list. A missing key never fails a scrape or the start. A key that is not in the lists is unmapped: the receiver does not read it until a key dump of the model names it, so a Mac whose CPU keys differ shows no die temperature and a rising `otelcol_macthermal_keys_missing`.
 
 An SMC service that cannot be opened, or a failed read, gives no point and one `WARN`; the receiver closes the connection and tries again at the next scrape. The warning repeats only after a good scrape.
 
 The thermal level default is the sysctl `machdep.xcpm.cpu_thermal_level`. The sysctl `kern.cpu_thermal_level` is not present on the Intel Mac the keys were dumped from; set `thermal_level_sysctl` to read another name. A sysctl that cannot be read gives no point and one `WARN`.
 
 On that Mac Pro the receiver gives the speeds of four fans, the proximity temperature, the CPU input rail power and the thermal level. The die temperature keys read as negative placeholders and no package temperature or package power key exists, so those three give no point there and the counter rises on every scrape. `macthermal` lists every key it reads in `receiver/macthermalreceiver/keys.go`; to list the keys of another model run the test `TestIOKitSMC_ListsTheKeys` with `MACTHERMAL_LIST_KEYS=1`.
+
+The sample config sets `hostname_sources: [cname, os]` for `resource_detection`, so a Mac that answers to a short name and to a canonical name gives one `host.name`. Rows written before the change keep the form they had, and the collector does not rewrite them. To pin a name, set it with the `resource` processor from the environment instead.
 
 ## Unified log
 
@@ -92,7 +149,11 @@ To change the list, edit the lines of `predicate` in the config; each exclusion 
 | `max_line_bytes` | `1048576` | a longer line is skipped; at least `1024` |
 | `restart_min_delay` | `1s` | wait before the first restart of a lost child; it doubles each time |
 | `restart_max_delay` | `60s` | longest wait; a child that ran this long resets the wait |
+| `save_interval` | `5s` | least time between two saves of the resume time; `1s` to `60s`; a collector killed hard repeats at most this much |
+| `max_saved_keys` | `2048` | event keys saved with the resume time, so a restart does not repeat them |
 | `storage` | none | storage extension that keeps the time of the last event; the sample uses `file_storage` |
+
+The sample config puts a `batch` processor (timeout `10s`, `send_batch_size` `512`) last in every pipeline, before the persistent exporter queue, so the queue is written once per batch and a record may wait up to 10 s. The target is 25 KB/s of logical writes to the queue and checkpoint files; it is a goal, not a limit, until it is measured. The measurement (item rate, bytes per transaction, and the share of queue and checkpoint writes) needs a running Mac with the installed collector and is not part of this change.
 
 A record that the pipeline refuses is offered again, after 100 ms doubling to 5 s, and nothing more is read until it is taken; `log` may then drop messages. A record that the pipeline rejects as permanent is dropped with an `ERROR` line. A storage extension that cannot be read stops the start.
 
@@ -162,4 +223,4 @@ Without root the unified log and `/Library/Logs/DiagnosticReports` give no rows;
 
 ## Live check
 
-The live check runs for 10 minutes on the Mac and must show rows in the lab ClickHouse. It is infra-owned and starts only after the typed go for the install.
+The live check runs for 10 minutes on the Mac and must show rows in the lab ClickHouse.

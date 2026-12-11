@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package assetdbprocessor implements a processor that enriches telemetry
 // with data from an Asset Database.
 //

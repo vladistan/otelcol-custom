@@ -9,37 +9,40 @@ set -euo pipefail
 
 readonly PROGRAM="${0##*/}"
 
-[ $# -gt 0 ] || { echo "usage: $PROGRAM HOST [HOST...]" >&2; exit 2; }
+[ $# -gt 0 ] || {
+  echo "usage: $PROGRAM HOST [HOST...]" >&2
+  exit 2
+}
 
 # Runs on the target host; prints "glibc=<version> musl=<yes|no>".
 probe() {
-	local banner glibc=none musl=no
-	# musl's ldd exits 1 on --version, so only the banner decides.
-	banner=$(ldd --version 2>&1 | head -1) || true
-	case "$banner" in
-	*"GNU libc"* | *GLIBC*) glibc=${banner##* } ;;
-	esac
-	if /bin/ls /lib/ld-musl-* >/dev/null 2>&1; then
-		musl=yes
-	fi
-	echo "glibc=$glibc musl=$musl"
+  local banner glibc=none musl=no
+  # musl's ldd exits 1 on --version, so only the banner decides.
+  banner=$(ldd --version 2>&1 | head -1) || true
+  case "$banner" in
+  *"GNU libc"* | *GLIBC*) glibc=${banner##* } ;;
+  esac
+  if /bin/ls /lib/ld-musl-* >/dev/null 2>&1; then
+    musl=yes
+  fi
+  echo "glibc=$glibc musl=$musl"
 }
 
 status=0
 for host in "$@"; do
-	case "$host" in
-	localhost | 127.0.0.1)
-		result=$(probe)
-		;;
-	*)
-		if ! result=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" \
-			"$(declare -f probe); probe"); then
-			echo "$host unreachable" >&2
-			status=1
-			continue
-		fi
-		;;
-	esac
-	echo "host=$host $result"
+  case "$host" in
+  localhost | 127.0.0.1)
+    result=$(probe)
+    ;;
+  *)
+    if ! result=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" \
+      "$(declare -f probe); probe"); then
+      echo "$host unreachable" >&2
+      status=1
+      continue
+    fi
+    ;;
+  esac
+  echo "host=$host $result"
 done
 exit "$status"

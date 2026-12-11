@@ -1,7 +1,7 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// cspell:ignore xcpm
+// cspell:ignore xcpm TCXC
 
 package macthermalreceiver
 
@@ -447,4 +447,26 @@ func TestOpenIOKitSMCOffDarwin_Fails(t *testing.T) {
 	}
 	_, err := openIOKitSMC()
 	assert.ErrorContains(t, err, "needs a macOS build with cgo")
+}
+
+// The die keys of the Mac Pro read as placeholders; the CPU PECI key answers there.
+func TestScrape_MacProCandidateKeyGivesTheDieTemperatureWhenThePlaceholderKeysDoNot(t *testing.T) {
+	fx := newFixture(t, map[string]smcValue{
+		keyFanCount: countValue(0), dieKeys[0]: sp78(-127), dieKeys[1]: sp78(-127), dieKeys[2]: sp78(-127), dieKeys[3]: sp78(58.5),
+	})
+
+	md := fx.receiver.scrape(time.Now())
+
+	require.Len(t, points(t, md, metricCPUTemperature), 1)
+	assert.Equal(t, 58.5, points(t, md, metricCPUTemperature)[0].DoubleValue())
+	assert.NotContains(t, fx.missingCounts(t), dieKeys[0])
+}
+
+func TestScrape_NoDieKeyAnswering_CountsTheFirstDieKeyOnly(t *testing.T) {
+	fx := newFixture(t, map[string]smcValue{keyFanCount: countValue(0)})
+
+	fx.receiver.scrape(time.Now())
+
+	assert.Equal(t, int64(1), fx.missingCounts(t)["TC0D"])
+	assert.NotContains(t, fx.missingCounts(t), "TCXC")
 }

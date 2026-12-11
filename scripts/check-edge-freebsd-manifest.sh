@@ -8,7 +8,7 @@
 # the difference is.
 # The tcpstatereceiver is intentionally absent from the FreeBSD edge: it has no FreeBSD table reader, and its REMOVED entries record that.
 # The macoslogstreamreceiver is intentionally absent from the FreeBSD edge: it reads the macOS unified log.
-# The macOS-only macmempressurereceiver and macthermalreceiver are not listed anywhere here: adding it fails as an unexpected addition.
+# The macOS-only macmempressurereceiver, macbootreceiver, heartbeatreceiver and macthermalreceiver are not listed anywhere here: adding it fails as an unexpected addition.
 # Components are the "gomod:" module paths and the "replace:" left sides.
 #
 # Usage: check-edge-freebsd-manifest.sh [FREEBSD_MANIFEST [STATIC_MANIFEST]]
@@ -18,67 +18,67 @@ unset CDPATH
 
 readonly PROGRAM="${0##*/}"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || {
-	echo "$PROGRAM: cannot resolve the script directory" >&2
-	exit 2
+  echo "$PROGRAM: cannot resolve the script directory" >&2
+  exit 2
 }
 readonly ROOT
 readonly CONTRIB="github.com/open-telemetry/opentelemetry-collector-contrib"
 readonly LOCAL="github.com/vladistan/otelcol-custom"
 readonly REMOVED=(
-	"$CONTRIB/receiver/journaldreceiver"
-	"$LOCAL/processor/journaldprocessor"
-	"replace:$LOCAL/processor/journaldprocessor"
-	"$CONTRIB/receiver/dockerstatsreceiver"
-	"$CONTRIB/processor/k8sattributesprocessor"
-	"$LOCAL/receiver/psireceiver"
-	"replace:$LOCAL/receiver/psireceiver"
-	"$LOCAL/receiver/ethtoolreceiver"
-	"replace:$LOCAL/receiver/ethtoolreceiver"
-	"$LOCAL/receiver/pvereceiver"
-	"replace:$LOCAL/receiver/pvereceiver"
-	"$CONTRIB/receiver/snmpreceiver"
-	"$CONTRIB/receiver/netflowreceiver"
-	"replace:$CONTRIB/receiver/netflowreceiver"
-	"$CONTRIB/extension/observer/k8sobserver"
-	"$CONTRIB/receiver/receivercreator"
-	"$CONTRIB/receiver/mongodbreceiver"
-	"$CONTRIB/receiver/mysqlreceiver"
-	"$CONTRIB/receiver/nginxreceiver"
-	"$CONTRIB/receiver/postgresqlreceiver"
-	"$CONTRIB/receiver/rabbitmqreceiver"
-	"$CONTRIB/receiver/redisreceiver"
-	"$LOCAL/receiver/iscsireceiver"
-	"replace:$LOCAL/receiver/iscsireceiver"
-	"$LOCAL/receiver/idracreceiver"
-	"replace:$LOCAL/receiver/idracreceiver"
-	"$LOCAL/receiver/megaraidreceiver"
-	"replace:$LOCAL/receiver/megaraidreceiver"
-	"$LOCAL/receiver/inventoryreceiver"
-	"replace:$LOCAL/receiver/inventoryreceiver"
-	"$LOCAL/receiver/ksmreceiver"
-	"replace:$LOCAL/receiver/ksmreceiver"
-	"$LOCAL/receiver/ipsecreceiver"
-	"replace:$LOCAL/receiver/ipsecreceiver"
-	"$LOCAL/receiver/tcpstatereceiver"
-	"replace:$LOCAL/receiver/tcpstatereceiver"
-	"$LOCAL/processor/thresholdprocessor"
-	"replace:$LOCAL/processor/thresholdprocessor"
+  "$CONTRIB/receiver/journaldreceiver"
+  "$LOCAL/processor/journaldprocessor"
+  "replace:$LOCAL/processor/journaldprocessor"
+  "$CONTRIB/receiver/dockerstatsreceiver"
+  "$CONTRIB/processor/k8sattributesprocessor"
+  "$LOCAL/receiver/psireceiver"
+  "replace:$LOCAL/receiver/psireceiver"
+  "$LOCAL/receiver/ethtoolreceiver"
+  "replace:$LOCAL/receiver/ethtoolreceiver"
+  "$LOCAL/receiver/pvereceiver"
+  "replace:$LOCAL/receiver/pvereceiver"
+  "$CONTRIB/receiver/snmpreceiver"
+  "$CONTRIB/receiver/netflowreceiver"
+  "replace:$CONTRIB/receiver/netflowreceiver"
+  "$CONTRIB/extension/observer/k8sobserver"
+  "$CONTRIB/receiver/receivercreator"
+  "$CONTRIB/receiver/mongodbreceiver"
+  "$CONTRIB/receiver/mysqlreceiver"
+  "$CONTRIB/receiver/nginxreceiver"
+  "$CONTRIB/receiver/postgresqlreceiver"
+  "$CONTRIB/receiver/rabbitmqreceiver"
+  "$CONTRIB/receiver/redisreceiver"
+  "$LOCAL/receiver/iscsireceiver"
+  "replace:$LOCAL/receiver/iscsireceiver"
+  "$LOCAL/receiver/idracreceiver"
+  "replace:$LOCAL/receiver/idracreceiver"
+  "$LOCAL/receiver/megaraidreceiver"
+  "replace:$LOCAL/receiver/megaraidreceiver"
+  "$LOCAL/receiver/inventoryreceiver"
+  "replace:$LOCAL/receiver/inventoryreceiver"
+  "$LOCAL/receiver/ksmreceiver"
+  "replace:$LOCAL/receiver/ksmreceiver"
+  "$LOCAL/receiver/ipsecreceiver"
+  "replace:$LOCAL/receiver/ipsecreceiver"
+  "$LOCAL/receiver/tcpstatereceiver"
+  "replace:$LOCAL/receiver/tcpstatereceiver"
+  "$LOCAL/processor/thresholdprocessor"
+  "replace:$LOCAL/processor/thresholdprocessor"
 )
 
 die() {
-	echo "$PROGRAM: $*" >&2
-	exit 2
+  echo "$PROGRAM: $*" >&2
+  exit 2
 }
 
 list_components() {
-	sed -nE \
-		-e 's/^[[:space:]]*-[[:space:]]+gomod:[[:space:]]+([^[:space:]]+).*/\1/p' \
-		-e 's/^[[:space:]]*-[[:space:]]+([^[:space:]]+)[[:space:]]+=>.*/replace:\1/p' "$1" |
-		LC_ALL=C sort -u
+  sed -nE \
+    -e 's/^[[:space:]]*-[[:space:]]+gomod:[[:space:]]+([^[:space:]]+).*/\1/p' \
+    -e 's/^[[:space:]]*-[[:space:]]+([^[:space:]]+)[[:space:]]+=>.*/replace:\1/p' "$1" |
+    LC_ALL=C sort -u
 }
 
 sort_lines() {
-	printf '%s\n' "$@" | LC_ALL=C sort -u
+  printf '%s\n' "$@" | LC_ALL=C sort -u
 }
 
 freebsd_manifest="${1:-$ROOT/builder-edge-freebsd.yaml}"
@@ -95,20 +95,20 @@ added_components="$(comm -13 <(printf '%s\n' "$static_components") <(printf '%s\
 status=0
 # unexpected: in actual, not in allowed. missing: in allowed, not in actual.
 unexpected() {
-	local label="$1" actual="$2" allowed="$3" line
-	while IFS= read -r line; do
-		[ -n "$line" ] || continue
-		echo "FAIL: unexpected $label: $line"
-		status=1
-	done < <(comm -23 <(printf '%s\n' "$actual") <(printf '%s\n' "$allowed"))
+  local label="$1" actual="$2" allowed="$3" line
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    echo "FAIL: unexpected $label: $line"
+    status=1
+  done < <(comm -23 <(printf '%s\n' "$actual") <(printf '%s\n' "$allowed"))
 }
 missing() {
-	local label="$1" actual="$2" allowed="$3" line
-	while IFS= read -r line; do
-		[ -n "$line" ] || continue
-		echo "FAIL: expected $label is missing: $line"
-		status=1
-	done < <(comm -13 <(printf '%s\n' "$actual") <(printf '%s\n' "$allowed"))
+  local label="$1" actual="$2" allowed="$3" line
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    echo "FAIL: expected $label is missing: $line"
+    status=1
+  done < <(comm -13 <(printf '%s\n' "$actual") <(printf '%s\n' "$allowed"))
 }
 removed_expected="$(sort_lines "${REMOVED[@]}")"
 unexpected "removal" "$removed_components" "$removed_expected"

@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package severity maps the level names of each log source to one OpenTelemetry

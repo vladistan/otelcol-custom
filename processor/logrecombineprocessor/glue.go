@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logrecombineprocessor
@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 )
 
@@ -28,12 +29,24 @@ const (
 	gluedMetric        = "otelcol_logrecombine_glued"
 	uidNotRisingMetric = "otelcol_logrecombine_uid_not_rising"
 	emptyDroppedMetric = "otelcol_logrecombine_empty_dropped"
+	closedMetric       = "otelcol_logrecombine_closed"
 	uidAttribute       = "log.record.uid"
 	originalAttribute  = "log.record.original"
+	closeReasonKey     = "close_reason"
+)
+
+// The causes that close an open sequence and are counted. A bare row, the eviction of a node and the
+// shutdown also pass a sequence on; they are not counted.
+const (
+	closeTimeout     = "timeout"
+	closeSize        = "size"
+	closeNeverGlue   = "never_glue"
+	closeShortRow    = "short_row"
+	closeNewFirstRow = "new_first_row"
 )
 
 type glueTelemetry struct {
-	glued, uidNotRising, emptyDropped metric.Int64Counter
+	glued, uidNotRising, emptyDropped, closed metric.Int64Counter
 }
 
 func newGlueTelemetry(ts component.TelemetrySettings) (*glueTelemetry, error) {
@@ -53,7 +66,12 @@ func newGlueTelemetry(ts component.TelemetrySettings) (*glueTelemetry, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &glueTelemetry{glued: glued, uidNotRising: notRising, emptyDropped: dropped}, nil
+	closed, err := meter.Int64Counter(closedMetric,
+		metric.WithDescription("Sequences passed on, by the close_reason that ended them."), metric.WithUnit("{sequence}"))
+	if err != nil {
+		return nil, err
+	}
+	return &glueTelemetry{glued: glued, uidNotRising: notRising, emptyDropped: dropped, closed: closed}, nil
 }
 
 // glueSeq is the open sequence of one node: the record of its first fragment and the joined text.
@@ -168,23 +186,23 @@ func (p *logsProcessor) processGlue(ctx context.Context, out plog.Logs, record p
 
 	switch {
 	case text == "" || matchesAny(g.empty, text):
-		p.flushGlueSeq(ctx, out, node)
+		p.flushGlueSeq(ctx, out, node, "")
 		g.tel.emptyDropped.Add(ctx, 1)
 	case matchesAny(g.neverGlue, text):
-		p.flushGlueSeq(ctx, out, node)
+		p.flushGlueSeq(ctx, out, node, closeNeverGlue)
 		pass()
 	case p.firstEntryRe.MatchString(text):
-		p.flushGlueSeq(ctx, out, node)
+		p.flushGlueSeq(ctx, out, node, closeNewFirstRow)
 		node.seq = newGlueSeq(record, resource, scope, text, now)
 	case node.seq != nil && node.seq.lastLen >= g.minLen:
 		if len(node.seq.text)+len(text) > g.maxSize {
-			p.flushGlueSeq(ctx, out, node)
+			p.flushGlueSeq(ctx, out, node, closeSize)
 			node.seq = newGlueSeq(record, resource, scope, text, now)
 			return
 		}
 		g.append(node.seq, text, now)
 	default:
-		p.flushGlueSeq(ctx, out, node)
+		p.flushGlueSeq(ctx, out, node, closeShortRow)
 		if len(text) >= g.minLen {
 			node.seq = newGlueSeq(record, resource, scope, text, now)
 			return
@@ -266,17 +284,20 @@ func (p *logsProcessor) evictGlueNode(out plog.Logs, keep string) {
 	if oldestKey == "" {
 		return
 	}
-	p.flushGlueSeq(context.Background(), out, p.glue.nodes[oldestKey])
+	p.flushGlueSeq(context.Background(), out, p.glue.nodes[oldestKey], "")
 	delete(p.glue.nodes, oldestKey)
 }
 
-// flushGlueSeq passes on the open sequence of a node, if any.
-func (p *logsProcessor) flushGlueSeq(ctx context.Context, out plog.Logs, node *glueNode) {
+// flushGlueSeq passes on the open sequence of a node, if any, and counts it under reason when set.
+func (p *logsProcessor) flushGlueSeq(ctx context.Context, out plog.Logs, node *glueNode, reason string) {
 	s := node.seq
 	if s == nil {
 		return
 	}
 	node.seq = nil
+	if reason != "" {
+		p.glue.tel.closed.Add(ctx, 1, metric.WithAttributes(attribute.String(closeReasonKey, reason)))
+	}
 	if s.fragments > 1 {
 		joined := string(s.text)
 		s.record.Body().SetStr(joined)
@@ -298,7 +319,7 @@ func (p *logsProcessor) flushStaleGlue(out plog.Logs, now time.Time) {
 	for _, node := range p.glue.nodes {
 		s := node.seq
 		if s != nil && (now.Sub(s.lastSeen) > p.config.GapTimeout || now.Sub(s.firstSeen) > p.config.MaxTimeout) {
-			p.flushGlueSeq(context.Background(), out, node)
+			p.flushGlueSeq(context.Background(), out, node, closeTimeout)
 		}
 	}
 }
@@ -306,6 +327,6 @@ func (p *logsProcessor) flushStaleGlue(out plog.Logs, now time.Time) {
 // flushAllGlue passes on every open sequence.
 func (p *logsProcessor) flushAllGlue(out plog.Logs) {
 	for _, node := range p.glue.nodes {
-		p.flushGlueSeq(context.Background(), out, node)
+		p.flushGlueSeq(context.Background(), out, node, "")
 	}
 }

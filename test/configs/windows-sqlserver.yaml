@@ -20,7 +20,7 @@ receivers:
     metrics:
       sqlserver.os.wait.duration:
         enabled: true
-    # In contrib v0.164.1 the two query collections are switched on by their events, and the two keys below
+    # In contrib v0.166.0 the two query collections are switched on by their events, and the two keys below
     # only tune them.
     events:
       db.server.top_query:

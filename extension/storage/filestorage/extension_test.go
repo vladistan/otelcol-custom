@@ -249,7 +249,7 @@ func TestComponentNameWithUnsafeCharacters(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, client)
 
-	client.Close(t.Context())
+	require.NoError(t, client.Close(t.Context()))
 }
 
 func TestGetClientErrorsOnDeletedDirectory(t *testing.T) {
@@ -460,7 +460,7 @@ func TestCleanupOnStart(t *testing.T) {
 	tempDir := t.TempDir()
 	// simulate left temporary compaction file from killed process
 	temp, _ := os.CreateTemp(tempDir, TempDbPrefix)
-	temp.Close()
+	require.NoError(t, temp.Close())
 
 	f := NewFactory()
 	cfg := f.CreateDefaultConfig().(*Config)
@@ -501,7 +501,7 @@ func TestCompactionOnStart(t *testing.T) {
 
 	tempDir := t.TempDir()
 	temp, _ := os.CreateTemp(tempDir, TempDbPrefix)
-	temp.Close()
+	require.NoError(t, temp.Close())
 
 	cfg := f.CreateDefaultConfig().(*Config)
 	cfg.Directory = tempDir

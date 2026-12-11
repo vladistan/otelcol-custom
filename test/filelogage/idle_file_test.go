@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package filelogage
@@ -26,15 +26,18 @@ import (
 // it keeps the sample's ratios and shrinks both durations.
 const (
 	testPoll = 20 * time.Millisecond
-	testAge  = 600 * time.Millisecond
+	testAge  = 2 * time.Second
 
 	// The new line comes 1.5 times the age filter after the last write: past the filter, and
 	// inside the time the archive keeps offsets (as long as the filter, from three polls after
 	// the file is dropped).
-	readyIn   = 300 * time.Millisecond
-	idleGap   = testAge*3/2 - readyIn
-	restartIn = 100 * time.Millisecond
-	settle    = 600 * time.Millisecond
+	idleAfter = testAge * 3 / 2
+
+	// Every wait polls its condition and gives up after waitCap; extrasGrace is the time a test
+	// watches for a record that should not come.
+	waitCap     = 5 * time.Second
+	waitStep    = 5 * time.Millisecond
+	extrasGrace = 10 * testPoll
 
 	lineOne   = "2026-11-20T00:00:01+00:00: starting task"
 	lineTwo   = "2026-11-20T00:00:02+00:00: processed 50%"
@@ -169,26 +172,74 @@ func wantBodies(t *testing.T, got []string, want ...string) {
 	}
 }
 
-// idleThenAppend reads the file, lets it go idle past the age filter, and appends a line.
-// restart stops the receiver during the idle time and starts a new one.
-func idleThenAppend(t *testing.T, archive, restart bool) []string {
+// waitUntil polls cond until it holds and fails the test when it does not within waitCap.
+func waitUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(waitCap)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(waitStep)
+	}
+}
+
+// waitBodies waits for n records and names the records seen when they do not come.
+func (r *run) waitBodies(t *testing.T, what string, n int) {
+	t.Helper()
+	deadline := time.Now().Add(waitCap)
+	for len(r.bodies()) < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s: %d records %q, idle %v", what, len(r.bodies()), r.bodies(), r.idle(t))
+		}
+		time.Sleep(waitStep)
+	}
+}
+
+// waitFirstRead waits for the two first lines. The age filter counts from the last write, and a slow
+// start must not use it up before the first poll, so the file's time is renewed until the lines are read.
+func (r *run) waitFirstRead(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(waitCap)
+	for len(r.bodies()) < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for the first two lines: %d records %q", len(r.bodies()), r.bodies())
+		}
+		touch(t, r.logPath)
+		time.Sleep(waitStep)
+	}
+}
+
+// idle is the time since the last write to the file.
+func (r *run) idle(t *testing.T) time.Duration {
+	t.Helper()
+	info, err := os.Stat(r.logPath)
+	if err != nil {
+		t.Fatalf("stat %s: %v", r.logPath, err)
+	}
+	return time.Since(info.ModTime())
+}
+
+// idleThenAppend reads the file, lets it go idle past the age filter, appends a line and waits for
+// want records. restart stops the receiver during the idle time and starts a new one.
+func idleThenAppend(t *testing.T, archive, restart bool, want int) []string {
 	t.Helper()
 	r := newRun(t)
 	recv := r.start(t, archive)
-	time.Sleep(readyIn)
+	r.waitFirstRead(t)
 	wantBodies(t, r.bodies(), lineOne, lineTwo)
 
-	time.Sleep(idleGap)
+	waitUntil(t, "the file to pass the age filter", func() bool { return r.idle(t) >= idleAfter })
 	if restart {
 		if err := recv.Shutdown(context.Background()); err != nil {
 			t.Fatalf("shutdown filelog: %v", err)
 		}
 		recv = r.start(t, archive)
-		time.Sleep(restartIn)
 	}
 
 	r.appendLine(t, lineThree)
-	time.Sleep(settle)
+	r.waitBodies(t, "the new line", want)
+	time.Sleep(extrasGrace)
 	if err := recv.Shutdown(context.Background()); err != nil {
 		t.Errorf("shutdown filelog: %v", err)
 	}
@@ -196,13 +247,13 @@ func idleThenAppend(t *testing.T, archive, restart bool) []string {
 }
 
 func TestIdleFile_WithArchiveIsReadFromItsSavedOffset(t *testing.T) {
-	got := idleThenAppend(t, true, false)
+	got := idleThenAppend(t, true, false, 3)
 
 	wantBodies(t, got, lineOne, lineTwo, lineThree)
 }
 
 func TestIdleFile_WithArchiveSurvivesARestartWhileIdle(t *testing.T) {
-	got := idleThenAppend(t, true, true)
+	got := idleThenAppend(t, true, true, 3)
 
 	wantBodies(t, got, lineOne, lineTwo, lineThree)
 }
@@ -210,7 +261,7 @@ func TestIdleFile_WithArchiveSurvivesARestartWhileIdle(t *testing.T) {
 // Without polls_to_archive the receiver forgets a file three polls after the age filter hides it,
 // and file_storage alone does not change that: the file is read again from the start.
 func TestIdleFile_WithoutArchiveIsReadAgainFromTheStart(t *testing.T) {
-	got := idleThenAppend(t, false, false)
+	got := idleThenAppend(t, false, false, 5)
 
 	wantBodies(t, got, lineOne, lineTwo, lineOne, lineTwo, lineThree)
 }

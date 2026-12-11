@@ -1,6 +1,5 @@
 // Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
-// Modified by V-Lad: TestValidateConfig sets a project.
 
 package googlecloudmonitoringreceiver
 

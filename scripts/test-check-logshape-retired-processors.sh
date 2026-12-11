@@ -18,41 +18,41 @@ failures=0
 # expect_exit_code NAME WANT_CODE CMD... : runs CMD, compares its exit code.
 # The command output stays in $SCRATCH/out for expect_output.
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # expect_output NAME PATTERN : the last command output contains PATTERN.
 expect_output() {
-	if grep -q -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -q -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # fixture_tree DIR : a gateway manifest with the ten processors and two documents that date the removal.
 fixture_tree() {
-	mkdir -p "$1/docs"
-	{
-		echo "processors:"
-		local name
-		for name in logshape klog uvicornlog logruslog postgreslog redislog nginxlog sentrylog ciscolog syslog; do
-			echo "  - gomod: github.com/vladistan/otelcol-custom/processor/${name}processor v0.0.0"
-		done
-	} >"$1/builder-gateway.yaml"
-	echo "They are removed in the release after production validation, 0.3.19 at the earliest." >"$1/docs/log-shaping.md"
-	echo "- They stay in 0.3.18 and go in the release after production validation, 0.3.19 at the earliest." >"$1/CHANGELOG.md"
+  mkdir -p "$1/docs"
+  {
+    echo "processors:"
+    local name
+    for name in logshape klog uvicornlog logruslog postgreslog redislog nginxlog sentrylog ciscolog syslog; do
+      echo "  - gomod: github.com/vladistan/otelcol-custom/processor/${name}processor v0.0.0"
+    done
+  } >"$1/builder-gateway.yaml"
+  echo "They are removed in the release after production validation, 0.3.19 at the earliest." >"$1/docs/log-shaping.md"
+  echo "- They stay in 0.3.18 and go in the release after production validation, 0.3.19 at the earliest." >"$1/CHANGELOG.md"
 }
 
 expect_exit_code "the committed tree passes" 0 "$CHECK"
@@ -94,7 +94,7 @@ expect_exit_code "a missing directory is a usage error" 2 "$CHECK" "$SCRATCH/abs
 expect_exit_code "two arguments are a usage error" 2 "$CHECK" a b
 
 if [ "$failures" -ne 0 ]; then
-	echo "$failures case(s) failed"
-	exit 1
+  echo "$failures case(s) failed"
+  exit 1
 fi
 echo "all cases passed"

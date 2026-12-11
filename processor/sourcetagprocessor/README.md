@@ -11,6 +11,7 @@ Sets `log.source`, `event.category` and cloud resource attributes on cloud log r
 | `file_paths[].contains` | empty | Substring of `log.file.path`. Required in every row. |
 | `file_paths[].service_name` | empty | Resource `service.name` of a matching record. |
 | `file_paths[].log_source` | empty | `log.source` of a matching record. A row sets this, `service_name` or both. |
+| `file_fallback` | `true` | With `true`, every file record gets `log.source` `file` when no row sets one. With `false`, only a record whose path matches a row gets `log.source` and `log_type`; any other file record is left as it is. |
 
 A provider and one path row (the names are invented):
 
@@ -32,7 +33,7 @@ A record with a `log.file.name` or `log.file.path` attribute (set by the filelog
 - `log_type`: the first of `access`, `error`, `debug` or `info` found in the file name, in either case, with the case of the file name kept. A name with none of them gets no `log_type`.
 - `service.name` on the resource, from the rows
 
-A row is `contains` plus `service_name`, `log_source` or both. A row matches when `log.file.path` contains the substring. Rows are tried in order and the last matching row that sets a value wins for that value. A path that matches no row gets no `service.name`. Records of one resource that resolve to different services move into separate resources, as the filelog receiver groups them. A `log.source` or `log_type` the record already holds is kept. A record with no file attribute is not touched.
+A row is `contains` plus `service_name`, `log_source` or both. A row matches when `log.file.path` contains the substring. Rows are tried in order and the last matching row that sets a value wins for that value. A path that matches no row gets no `service.name`. Records of one resource that resolve to different services move into separate resources, as the filelog receiver groups them. A `log.source` or `log_type` the record already holds is kept. With `file_fallback: false`, a record whose path matches no row gets neither tag. A record with no file attribute is not touched.
 
 ```yaml
 processors:

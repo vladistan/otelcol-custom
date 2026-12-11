@@ -8,7 +8,7 @@ Contrib `snmp` data carries no receiver id, so each `snmp` receiver gets its own
 
 | Option | Default | Meaning |
 |---|---|---|
-| `table_file` | empty | YAML list of rows, read once at start. A missing file, an empty key or a repeated key fails the start. An empty file is an empty table. |
+| `table_file` | empty | YAML list of rows, read once at start. A missing file, an empty key, a repeated key or a row with an unknown key fails the start; the error names the file, the row and the key. An empty file and `[]` are empty tables. |
 | `receiver_id` | empty | The row of this instance. Both options are required. |
 
 One instance:

@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package filterlogprocessor
@@ -90,7 +90,7 @@ func TestProcessor_FilterlogEntry(t *testing.T) {
 
 	val, ok = attrs.Get("pf.rule.tracker")
 	require.True(t, ok)
-	assert.Equal(t, "02f4bab031b57d1e30553ce08e0ec131", val.AsString())
+	assert.Equal(t, "02f4bab031b57d1e30553ce08e0ec131", val.AsString()) // pragma: allowlist secret: pf rule tracker id
 
 	val, ok = attrs.Get("pf.direction")
 	require.True(t, ok)

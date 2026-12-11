@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package identityprocessor
@@ -134,5 +134,29 @@ func TestCreateRejectsInvalidConfig(t *testing.T) {
 	proc, err := NewFactory().CreateMetrics(context.Background(), set, &Config{}, new(consumertest.MetricsSink))
 	if err == nil || proc != nil {
 		t.Errorf("CreateMetrics = %v, %v; want an error", proc, err)
+	}
+}
+
+func TestStartFailsOnAnUnknownRowKeyAndNamesTheFileRowAndKey(t *testing.T) {
+	path := writeTable(t, "- receiver_id: a\n- receiver_id: b\n  extra_key: typo\n")
+	p := &identityProcessor{cfg: &Config{TableFile: path, ReceiverID: "a"}}
+
+	err := p.Start(context.Background(), componenttest.NewNopHost())
+
+	if err == nil {
+		t.Fatal("Start accepted a row with an unknown key")
+	}
+	for _, want := range []string{path, "row 2", `"extra_key"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to hold %q", err, want)
+		}
+	}
+}
+
+func TestStartAcceptsAnEmptyListAsAnEmptyTable(t *testing.T) {
+	p := &identityProcessor{cfg: &Config{TableFile: writeTable(t, "[]\n"), ReceiverID: "a"}}
+
+	if err := p.Start(context.Background(), componenttest.NewNopHost()); err != nil {
+		t.Fatal(err)
 	}
 }

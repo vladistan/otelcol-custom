@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package hwmonreceiver
@@ -16,6 +16,9 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
+// noHwType stands for a point that has no hw.type.
+const noHwType = "<none>"
+
 func hwTypesOf(t *testing.T, md pmetric.Metrics) map[string]map[string]bool {
 	t.Helper()
 	out := map[string]map[string]bool{}
@@ -24,28 +27,47 @@ func hwTypesOf(t *testing.T, md pmetric.Metrics) map[string]map[string]bool {
 		m := ms.At(i)
 		dps := m.Gauge().DataPoints()
 		for j := 0; j < dps.Len(); j++ {
-			v, ok := dps.At(j).Attributes().Get("hw.type")
-			require.True(t, ok, "%s has a point with no hw.type", m.Name())
+			value := noHwType
+			if v, ok := dps.At(j).Attributes().Get("hw.type"); ok {
+				value = v.Str()
+			}
 			if out[m.Name()] == nil {
 				out[m.Name()] = map[string]bool{}
 			}
-			out[m.Name()][v.Str()] = true
+			out[m.Name()][value] = true
 		}
 	}
 	return out
 }
 
-func TestScrape_EveryHwMetricCarriesTheHwTypeOfItsSensorKind(t *testing.T) {
+func TestScrape_TemperatureSeriesCarryNoHwTypeAndTheOtherKindsKeepTheirs(t *testing.T) {
 	s := newScraper(zap.NewNop(), testConfig(), &fakeSource{readings: sampleReadings()})
 
 	got := hwTypesOf(t, s.scrape(time.Unix(1700000000, 0)))
 
 	assert.Equal(t, map[string]map[string]bool{
-		"hw.temperature":       {"temperature": true},
-		"hw.temperature.limit": {"temperature": true},
+		"hw.temperature":       {noHwType: true},
+		"hw.temperature.limit": {noHwType: true},
 		"hw.fan.speed":         {"fan": true},
 		"hw.voltage":           {"voltage": true},
 	}, got)
+}
+
+func TestScrape_ATemperaturePointKeepsItsIdentityAttributes(t *testing.T) {
+	s := newScraper(zap.NewNop(), testConfig(), &fakeSource{readings: sampleReadings()})
+
+	md := s.scrape(time.Unix(1700000000, 0))
+
+	dps := metricByName(t, md, "hw.temperature").Gauge().DataPoints()
+	require.Positive(t, dps.Len())
+	for i := 0; i < dps.Len(); i++ {
+		attrs := dps.At(i).Attributes()
+		for _, key := range []string{"hw.id", "hw.name", "hw.parent"} {
+			_, ok := attrs.Get(key)
+			assert.True(t, ok, key)
+		}
+		assert.Equal(t, 3, attrs.Len(), "only the identity attributes")
+	}
 }
 
 func TestScrape_TheHwTypeIsAnAttributeBesideTheIdentity(t *testing.T) {

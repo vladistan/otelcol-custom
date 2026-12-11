@@ -90,7 +90,7 @@ Every receiver key in the reference config has a row. Sources are v0.154.0 files
 | `awscloudwatch` | `region` | `awscloudwatchreceiver/config.go:30` |
 | `awscloudwatch` | `storage` | `awscloudwatchreceiver/config.go:35` |
 | `awscloudwatch` | `logs.poll_interval` | `awscloudwatchreceiver/config.go:87` |
-| `awscloudwatch` | `logs.settle_lag` | `receiver/awscloudwatchreceiver/config.go` (local copy) |
+| `awscloudwatch` | `logs.delay` | `awscloudwatchreceiver/config.go` |
 | `awscloudwatch` | `logs.groups.autodiscover.prefix` | `awscloudwatchreceiver/config.go:100` |
 | `awscloudwatch` | `logs.groups.autodiscover.limit` | `awscloudwatchreceiver/config.go:102` |
 | `awscloudwatch` | `metrics.collection_interval` | `awscloudwatchreceiver/config.go:42,162` |
@@ -178,7 +178,7 @@ service:
 
 The `eks` source needs the resource attributes `cloudwatch.log.group.name` (starting with `/aws/eks/`) and `cloudwatch.log.stream`. A record that already has a `log.source`, such as `auth0`, keeps it, except for `cloudtrail`, `s3access` and `elb` (when the scope `encoding.format` matches), `gcp.audit` and `azure.activity`, which overwrite it. `aws.eks`, `aws.cloudwatch`, `gcp.cloudrun` and `gcp.lb` only fill a missing one. Severity stays unset when the record has none, and is WARN for a CloudTrail record with `aws.error.code`.
 
-`sourcetag` also takes `file_paths`, rows of `contains` with `service_name`, `log_source` or both for edge custom log files. With it set, every record with `log.file.name` or `log.file.path` and no `log.source` gets `log.source=file` (or the `log_source` of the last matching row that sets one) and a `log_type` of `access`, `error`, `debug` or `info` when the file name holds one; the last row whose substring the path contains sets the resource `service.name`. `provider` may then stay empty. The processor README holds the details and the filelog operators it replaces.
+`sourcetag` also takes `file_paths`, rows of `contains` with `service_name`, `log_source` or both for edge custom log files. With it set, every record with `log.file.name` or `log.file.path` and no `log.source` gets `log.source=file` (or the `log_source` of the last matching row that sets one) and a `log_type` of `access`, `error`, `debug` or `info` when the file name holds one; the last row whose substring the path contains sets the resource `service.name`. `provider` may then stay empty. `file_fallback: false` limits this to the records whose path a row matches; every other file record keeps its tags unchanged. The processor README holds the details and the filelog operators it replaces.
 
 `otelcol_sourcetag_records_unsourced` counts records that leave the processor without `log.source`, per `provider`. A rise after a roll means a source stopped matching its rule.
 
@@ -246,11 +246,13 @@ The `aws_s3/alb` receiver reads Application Load Balancer access logs from S3 th
 
 `alb_test.go` runs a synthetic line through the real decoder and `sourcetag/aws`. `alb_e2e_test.go` covers the gunzip and SQS path: it puts a gzipped log under an `.../elasticloadbalancing/.../*.log.gz` key in moto, sends the S3 notification to SQS, runs the built collector with the `aws_s3/alb` block, and checks the records at an OTLP sink and that the SQS message is deleted. A `.txt` object is dropped with an `Unsupported file format` warning, and its notification is deleted too. `test/scrape/restart-durability.sh` runs both tests; see the next section for the requirements.
 
-### CloudWatch log settle lag
+### CloudWatch log delay
 
-Stock `awscloudwatchreceiver` v0.164.1 reads each window up to now, and an empty window moves the start to now. An event that CloudWatch ingests a few seconds after its timestamp is then skipped for good. On Lambda groups, a replay of eight days of data at a one-minute poll missed 4.1% and 5.7% of events in two groups; a 10 s lag and longer missed none.
+Without a delay, `awscloudwatchreceiver` reads each window up to now, and an empty window moves the start to now. An event that CloudWatch ingests a few seconds after its timestamp is then skipped for good. On Lambda groups, a replay of eight days of data at a one-minute poll missed 4.1% and 5.7% of events in two groups; a 10 s lag and longer missed none.
 
-The scrape image carries a local copy of the receiver, `receiver/awscloudwatchreceiver`, joined by a `replace` in `builder-scrape.yaml`. It adds `logs.settle_lag`, a duration that defaults to 0. With a value, every window ends at now minus the lag, for the request `EndTime` and for the empty-window advance. The checkpoint format is unchanged. If the lag is longer than the time since the start position, the poll for that group waits. The sample sets `30s`. A negative value is refused at startup. Everything else in the receiver is the upstream v0.164.1 code.
+The scrape image builds the upstream receiver (v0.166.0 and later). Its `logs.delay` is a duration that defaults to 0. With a value, every window ends at now minus the delay, for named and autodiscovered groups alike. A value below 1s other than 0, and a negative value, are refused at startup. If the delay is longer than the time since the start position, the poll for that group waits. The checkpoint format is unchanged. The sample sets `30s`.
+
+The scrape images 0.3.7 to 0.3.20 carried a local copy of the receiver with the key `logs.settle_lag`. The upstream receiver has no such key, so a config that still says `settle_lag` fails at startup. Rename it to `logs.delay`, with the same value, when you move to this image.
 
 ### CloudWatch metrics
 
@@ -454,6 +456,12 @@ A failed poll (no answer within `timeout`, a refused connection, a TLS error, an
 the successful class) emits `printer.ipp.reachable` 0 and no other series, and logs one warning per failure run. A
 printer that leaves out an attribute gives no series for it, and `reachable` stays 1. Alert rules and dashboards for
 the series are not part of this receiver.
+
+**Internal telemetry.** The receiver adds one counter to the collector's own metrics:
+
+| Counter | Unit | Meaning |
+|---------|------|---------|
+| `otelcol_ipp_retries` | `{retry}` | Requests sent again after a timeout, with the label `printer` (the printer `name`). It counts each retry attempt, not each poll. A poll with no retry, and a poll whose first request used up the collection interval, add nothing. |
 
 ### Cloud Run metrics
 

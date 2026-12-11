@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package inventoryreceiver
@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"io"
 	"math"
 	"math/bits"
 	"regexp"
@@ -48,6 +49,16 @@ const (
 	busTypeFileBacked    = 15
 	busTypeStorageSpaces = 16
 )
+
+// subKeys lists the subkeys of a registry key. x/sys answers io.EOF together with the names when
+// the count asked for is larger than the number of subkeys; that is no failure.
+func (s *windowsSource) subKeys(key string) ([]string, error) {
+	subs, err := s.api.registrySubKeys(key)
+	if errors.Is(err, io.EOF) {
+		return subs, nil
+	}
+	return subs, err
+}
 
 // errWinNotFound means the key, value or device does not exist.
 var errWinNotFound = errors.New("not found")
@@ -163,7 +174,7 @@ func (s *windowsSource) addCPU(inv *inventory) {
 		mhz = v
 	}
 	logical := 0
-	if subs, err := s.api.registrySubKeys(winCPUKey); err == nil {
+	if subs, err := s.subKeys(winCPUKey); err == nil {
 		logical = len(subs)
 	}
 	var sockets []socketCounts
@@ -282,9 +293,10 @@ var (
 )
 
 func (s *windowsSource) addGPUs(inv *inventory) {
-	subs, err := s.api.registrySubKeys(winGPUKey)
+	subs, err := s.subKeys(winGPUKey)
 	if err != nil {
 		inv.status[srcGPU] = false
+		inv.notes = append(inv.notes, "the display class key is not readable: "+err.Error())
 		return
 	}
 	inv.status[srcGPU] = true

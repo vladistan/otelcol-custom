@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -81,6 +81,9 @@ type SeverityFromLineConfig struct {
 type CronConfig struct {
 	// Drop removes cron records of the forms "MAIL (mailed ... bytes of output but got status" and a lone ")". Default false.
 	Drop bool `mapstructure:"drop"`
+	// Sources lists exact net.peer.ip strings, no CIDR. When it is not empty, Drop removes only the records
+	// of a listed address, whatever their service. Default empty.
+	Sources []string `mapstructure:"sources"`
 }
 
 // AutoscalerConfig holds the options of the autoscaler branch.
@@ -240,8 +243,13 @@ type KlogConfig struct {
 	LevelOverrides map[string]string `mapstructure:"level_overrides"`
 }
 
-// Validate rejects an unknown branch name or level word.
+// Validate rejects an unknown branch name or level word, and a cron source that is empty or a CIDR range.
 func (c *Config) Validate() error {
+	for _, source := range c.Cron.Sources {
+		if source == "" || strings.Contains(source, "/") {
+			return fmt.Errorf("cron.sources: %q is not an exact address", source)
+		}
+	}
 	for _, b := range c.Branches {
 		if !slices.Contains(branchNames, b) {
 			return fmt.Errorf("unknown branch %q, known branches: %s", b, strings.Join(branchNames, ", "))

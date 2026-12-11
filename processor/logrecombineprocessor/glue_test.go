@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logrecombineprocessor
@@ -151,6 +151,27 @@ func (h *glueHarness) counter(name string) int64 {
 		}
 	}
 	return total
+}
+
+// closed returns the closed-sequence counter by close_reason.
+func (h *glueHarness) closed() map[string]int64 {
+	out := map[string]int64{}
+	var rm metricdata.ResourceMetrics
+	if err := h.reader.Collect(context.Background(), &rm); err != nil {
+		return out
+	}
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != closedMetric {
+				continue
+			}
+			for _, dp := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				reason, _ := dp.Attributes.Value("close_reason")
+				out[reason.AsString()] += dp.Value
+			}
+		}
+	}
+	return out
 }
 
 func texts(recs []plog.LogRecord) []string {
@@ -387,6 +408,101 @@ func TestGlue_AMapBodyIsLeftAlone(t *testing.T) {
 	_ = h.finish(t)
 }
 
+const kernelLine = `[    1.234567] loaded module` + crlf
+
+func TestGlue_TheClosedCounterNamesTheCauseOfEachClosedSequence(t *testing.T) {
+	for name, tc := range map[string]struct {
+		mutate func(*Config)
+		rows   []glueRow
+		want   string
+	}{
+		"never_glue":    {nil, []glueRow{row("a", "1", tagged(600)), row("a", "2", kernelLine)}, "never_glue"},
+		"new_first_row": {nil, []glueRow{row("a", "1", tagged(600)), row("a", "2", tagged(600))}, "new_first_row"},
+		"short_row":     {nil, []glueRow{row("a", "1", tagged(600)), row("a", "2", cont(100)), row("a", "3", cont(600))}, "short_row"},
+		"size":          {func(c *Config) { c.MaxTextSize = 1000 }, []glueRow{row("a", "1", tagged(600)), row("a", "2", cont(600))}, "size"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newGlueHarness(t, tc.mutate)
+			h.send(t, tc.rows...)
+			_ = h.finish(t)
+
+			assert.Equal(t, map[string]int64{tc.want: 1}, h.closed())
+		})
+	}
+}
+
+func TestGlue_TheClosedCounterCountsASequenceThatTheGapPassedOn(t *testing.T) {
+	h := newGlueHarness(t, func(c *Config) { c.GapTimeout = 40 * time.Millisecond })
+	h.send(t, row("a", "1", tagged(600)))
+
+	require.Eventually(t, func() bool { return h.closed()["timeout"] == 1 }, 2*time.Second, 10*time.Millisecond)
+	_ = h.finish(t)
+	assert.Equal(t, map[string]int64{"timeout": 1}, h.closed())
+}
+
+func TestGlue_TheClosedCounterCountsASequenceThatTheMaxTimeoutPassedOn(t *testing.T) {
+	h := newGlueHarness(t, func(c *Config) { c.GapTimeout = 10 * time.Second; c.MaxTimeout = 100 * time.Millisecond })
+	h.send(t, row("a", "1", tagged(600)))
+	for i := 2; i <= 6; i++ {
+		time.Sleep(30 * time.Millisecond)
+		h.send(t, row("a", string(rune('0'+i)), cont(600)))
+	}
+
+	require.Eventually(t, func() bool { return h.closed()["timeout"] >= 1 }, 2*time.Second, 10*time.Millisecond)
+	_ = h.finish(t)
+}
+
+func TestGlue_TheCloseReasonDoesNotDependOnTheEndOfTheRow(t *testing.T) {
+	for name, end := range map[string]string{"console end": crlf, "real CR LF": "\r\n", "none": ""} {
+		t.Run(name, func(t *testing.T) {
+			h := newGlueHarness(t, nil)
+			h.send(t,
+				row("a", "1", tagged(600)), row("a", "2", strings.TrimSuffix(kernelLine, crlf)+end),
+				row("a", "3", tagged(600)), row("a", "4", strings.TrimSuffix(tagged(600), crlf)+end))
+			_ = h.finish(t)
+
+			assert.Equal(t, map[string]int64{"never_glue": 1, "new_first_row": 1}, h.closed())
+		})
+	}
+}
+
+func TestGlue_AUidThatDoesNotRiseIsCountedAndTheRowStillCloses(t *testing.T) {
+	h := newGlueHarness(t, nil)
+	h.send(t, row("a", "5", tagged(600)), row("a", "3", tagged(600)))
+	_ = h.finish(t)
+
+	assert.EqualValues(t, 1, h.counter(uidNotRisingMetric))
+	assert.Equal(t, map[string]int64{"new_first_row": 1}, h.closed())
+}
+
+func TestGlue_TheSequencesOfTwoInterleavedNodesCloseOnTheirOwn(t *testing.T) {
+	h := newGlueHarness(t, nil)
+	h.send(t,
+		row("a", "1", tagged(600)), row("b", "1", tagged(600)),
+		row("a", "2", tagged(600)), row("b", "2", cont(100)))
+	got := h.finish(t)
+
+	assert.Len(t, got, 3, "the fragments of the two nodes are never joined")
+	assert.Equal(t, map[string]int64{"new_first_row": 1}, h.closed(), "only the sequence of node a was closed by a row")
+}
+
+func TestGlue_TheThresholdIs515CharactersOfTheLastFragment(t *testing.T) {
+	short := newGlueHarness(t, nil)
+	short.send(t, row("a", "1", tagged(514)), row("a", "2", cont(100)))
+	gotShort := short.finish(t)
+
+	assert.Len(t, gotShort, 2, "a fragment of 514 characters is no wrap width: the next row stands alone")
+	assert.Equal(t, map[string]int64{"short_row": 1}, short.closed())
+
+	full := newGlueHarness(t, nil)
+	full.send(t, row("a", "1", tagged(515)), row("a", "2", cont(100)), row("a", "3", kernelLine))
+	gotFull := full.finish(t)
+
+	assert.Len(t, gotFull, 2, "a fragment of 515 characters is a wrap width: the next row joins it")
+	assert.EqualValues(t, 1, full.counter(gluedMetric))
+	assert.Equal(t, map[string]int64{"never_glue": 1}, full.closed())
+}
+
 func TestConfig_GlueOptionsNeedTheRequiredAttributeAndHaveToBeValid(t *testing.T) {
 	for name, tc := range map[string]struct {
 		mutate func(*Config)
@@ -416,7 +532,7 @@ func TestZeroConfigKeepsTheOldBehaviour(t *testing.T) {
 	p, sink := startProcessor(t, nil)
 	send(t, p, journalLog("", "", "42", "2026-11-15T14:00:01 service failed"))
 	send(t, p, journalLog("", "", "42", "  detail line"))
-	settle()
+	settle(p)
 	assert.Equal(t, []outRecord{{"", "2026-11-15T14:00:01 service failed\n  detail line"}}, sink.records())
 }
 
@@ -431,7 +547,7 @@ func loadFixture(t *testing.T) (header []string, rows []fixtureRow) {
 	t.Helper()
 	f, err := os.Open("testdata/serial-fragments.jsonl")
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 1<<20), 1<<20)
 	for sc.Scan() {

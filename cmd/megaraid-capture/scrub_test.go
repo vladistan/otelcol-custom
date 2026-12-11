@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -387,7 +387,7 @@ func TestScrubEventsReplacesSerialShapedTokensInEveryPosition(t *testing.T) {
 }
 
 func TestScrubEventsReplacesNAAAndSeparatedWWN(t *testing.T) {
-	naa := "6" + "0123456789abcdef0123456789abcde"
+	naa := "6" + "0123456789abcdef0123456789abcde" // pragma: allowlist secret: made-up NAA id
 	wwn := "50:00:c5:00:a1:b2:c3:d4"
 	raw := eventsWith("Volume "+naa+" online", "Path "+wwn+" up", "Path 5000c500a1b2c3d4 up")
 
@@ -396,7 +396,7 @@ func TestScrubEventsReplacesNAAAndSeparatedWWN(t *testing.T) {
 	}
 	got := testScrubber().scrub(kindEvents, raw)
 
-	for _, v := range []string{naa, wwn, "5000c500a1b2c3d4"} {
+	for _, v := range []string{naa, wwn, "5000c500a1b2c3d4"} { // pragma: allowlist secret: made-up WWN
 		if bytes.Contains(got, []byte(v)) {
 			t.Errorf("a %d-char id survived", len(v))
 		}

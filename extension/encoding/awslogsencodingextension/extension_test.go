@@ -396,7 +396,7 @@ func TestNewLogsDecoder_RoutesToMatchedInner(t *testing.T) {
 	// dispatches once, and returns a one-shot decoder.
 	gz, err := gzip.NewReader(bytes.NewReader(gzipped))
 	require.NoError(t, err)
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 
 	dec, err := e.NewLogsDecoder(gz)
 	require.NoError(t, err)

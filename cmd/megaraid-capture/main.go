@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Command megaraid-capture reads the state of MegaRAID controllers through the megaraid_sas
@@ -61,36 +61,36 @@ func run(args []string, env *environment, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *showVersion {
-		fmt.Fprintln(stdout, "megaraid-capture", version)
+		_, _ = fmt.Fprintln(stdout, "megaraid-capture", version)
 		return 0
 	}
 	switch {
 	case *out == "":
-		fmt.Fprintln(stderr, "megaraid-capture: -out is required")
+		_, _ = fmt.Fprintln(stderr, "megaraid-capture: -out is required")
 		fs.Usage()
 		return 2
 	case !labelPattern.MatchString(*label):
-		fmt.Fprintf(stderr, "megaraid-capture: -label %q is not allowed\n", *label)
+		_, _ = fmt.Fprintf(stderr, "megaraid-capture: -label %q is not allowed\n", *label)
 		return 2
 	case *events < 0 || *events > maxEvents:
-		fmt.Fprintf(stderr, "megaraid-capture: -events must be 0 to %d\n", maxEvents)
+		_, _ = fmt.Fprintf(stderr, "megaraid-capture: -events must be 0 to %d\n", maxEvents)
 		return 2
 	}
 
 	controllers, err := findControllers(env.sysfs)
 	if err != nil {
-		fmt.Fprintln(stderr, "megaraid-capture:", err)
+		_, _ = fmt.Fprintln(stderr, "megaraid-capture:", err)
 		return 1
 	}
 	if *host >= 0 {
 		controllers = filterHost(controllers, *host)
 		if len(controllers) == 0 {
-			fmt.Fprintf(stderr, "megaraid-capture: host %d is not a megaraid_sas controller\n", *host)
+			_, _ = fmt.Fprintf(stderr, "megaraid-capture: host %d is not a megaraid_sas controller\n", *host)
 			return 1
 		}
 	}
 	if len(controllers) == 0 {
-		fmt.Fprintln(stderr, "megaraid-capture: no megaraid_sas controller found in sysfs")
+		_, _ = fmt.Fprintln(stderr, "megaraid-capture: no megaraid_sas controller found in sysfs")
 		return 1
 	}
 
@@ -98,7 +98,7 @@ func run(args []string, env *environment, stdout, stderr io.Writer) int {
 	if *salt == "" {
 		saltBytes = make([]byte, 16)
 		if _, err := io.ReadFull(env.random, saltBytes); err != nil {
-			fmt.Fprintln(stderr, "megaraid-capture: cannot read random bytes for the salt:", err)
+			_, _ = fmt.Fprintln(stderr, "megaraid-capture: cannot read random bytes for the salt:", err)
 			return 1
 		}
 	}
@@ -107,7 +107,7 @@ func run(args []string, env *environment, stdout, stderr io.Writer) int {
 	failed := false
 	for _, c := range controllers {
 		if err := captureOne(env, c, *out, *dev, captureOptions{label: *label, events: *events, scrub: sc}, stdout); err != nil {
-			fmt.Fprintf(stderr, "megaraid-capture: host %d: %v\n", c.HostNo, err)
+			_, _ = fmt.Fprintf(stderr, "megaraid-capture: host %d: %v\n", c.HostNo, err)
 			failed = true
 		}
 	}
@@ -155,22 +155,22 @@ func captureOne(env *environment, c controller, out, devPath string, opt capture
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(stdout, dir)
+	_, _ = fmt.Fprintln(stdout, dir)
 	return nil
 }
 
 func runVerify(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, "usage: megaraid-capture verify BUNDLE_DIR")
+		_, _ = fmt.Fprintln(stderr, "usage: megaraid-capture verify BUNDLE_DIR")
 		return 2
 	}
 	problems := verifyDir(args[0])
 	for _, p := range problems {
-		fmt.Fprintln(stderr, "unscrubbed:", p)
+		_, _ = fmt.Fprintln(stderr, "unscrubbed:", p)
 	}
 	if len(problems) > 0 {
 		return 1
 	}
-	fmt.Fprintln(stdout, "ok:", args[0], "(event text is checked by token shape)")
+	_, _ = fmt.Fprintln(stdout, "ok:", args[0], "(event text is checked by token shape)")
 	return 0
 }

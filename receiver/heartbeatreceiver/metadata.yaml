@@ -1,0 +1,11 @@
+display_name: Heartbeat Receiver
+type: heartbeat
+scope_name: github.com/vladistan/otelcol-custom/receiver/heartbeatreceiver
+description: |
+  Emits the gauge otelcol.edge.heartbeat with value 1 at start and then every
+  collection_interval. The point attribute collector.start_time holds the time
+  the receiver started. It builds into the macOS edge only.
+status:
+  class: receiver
+  stability:
+    development: [metrics]

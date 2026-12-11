@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package collect turns raw port readings into one semconv metrics batch per
 // scrape and keeps the per-device state that needs history.
 package collect

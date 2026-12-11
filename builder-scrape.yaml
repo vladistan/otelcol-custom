@@ -13,6 +13,10 @@ replaces:
   # Pin sentry-go to the version cmd/otelcol-custom compiles against. The builder
   # compiles before the entrypoint is copied in; unpinned it takes the newest release.
   - github.com/getsentry/sentry-go => github.com/getsentry/sentry-go v0.29.1
+  # The local modules that cmd/otelcol-custom imports; without these the build takes a published copy.
+  - github.com/vladistan/otelcol-custom/processor/resourceversionprocessor => ../../processor/resourceversionprocessor
+  - github.com/vladistan/otelcol-custom/stanza/operator/transformer/arraytostring => ../../stanza/operator/transformer/arraytostring
+  - github.com/vladistan/otelcol-custom/stanza/operator/transformer/ansistrip => ../../stanza/operator/transformer/ansistrip
   - github.com/vladistan/otelcol-custom/receiver/auth0receiver => ../../receiver/auth0receiver
   - github.com/vladistan/otelcol-custom/receiver/cloudwatchmetricsreceiver => ../../receiver/cloudwatchmetricsreceiver
   - github.com/vladistan/otelcol-custom/receiver/ipmireceiver => ../../receiver/ipmireceiver
@@ -21,7 +25,6 @@ replaces:
   - github.com/vladistan/otelcol-custom/receiver/pvereceiver => ../../receiver/pvereceiver
   # go-ipmi is pre-1.0: the version is pinned here, and a bump is a deliberate change.
   - github.com/bougou/go-ipmi => github.com/bougou/go-ipmi v0.9.2
-  - github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awscloudwatchreceiver => ../../receiver/awscloudwatchreceiver
   # AWS logs encoding with a local patch: an ALB line with an unbracketed IPv6 address no longer fails the object
   # yamllint disable-line rule:line-length
   - github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/awslogsencodingextension => ../../extension/encoding/awslogsencodingextension
@@ -45,17 +48,17 @@ replaces:
   - github.com/vladistan/otelcol-custom/shape/severity => ../../shape/severity
   - github.com/vladistan/otelcol-custom/shape/strip => ../../shape/strip
 extensions:
-  - gomod: go.opentelemetry.io/collector/extension/zpagesextension v0.164.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.164.1
+  - gomod: go.opentelemetry.io/collector/extension/zpagesextension v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.166.0
   # type aws_logs_encoding: CloudTrail and S3 access log formats
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/awslogsencodingextension v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/awslogsencodingextension v0.166.0
   # type google_cloud_logentry_encoding: Cloud Run and audit log entries
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/googlecloudlogentryencodingextension v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/encoding/googlecloudlogentryencodingextension v0.166.0
 receivers:
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awss3receiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awss3receiver v0.166.0
   # CloudWatch Logs
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awscloudwatchreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awscloudwatchreceiver v0.166.0
   # CloudWatch metrics: accounts, regions and tiers in one instance
   - gomod: github.com/vladistan/otelcol-custom/receiver/cloudwatchmetricsreceiver v0.0.0
   # Lab BMC sensors over IPMI; runs in a Deployment of its own (docs/scrape-collector.md)
@@ -65,18 +68,18 @@ receivers:
   # Proxmox VE cluster resources and guest agent facts, one instance per node (docs/scrape-collector.md)
   - gomod: github.com/vladistan/otelcol-custom/receiver/pvereceiver v0.0.0
   # SNMP devices read by OID, one instance per device (contrib, alpha)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/snmpreceiver v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/googlecloudpubsubreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/snmpreceiver v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/googlecloudpubsubreceiver v0.166.0
   # metrics: Cloud Run metrics, one project per receiver instance
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/googlecloudmonitoringreceiver v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/azureeventhubreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/googlecloudmonitoringreceiver v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/azureeventhubreceiver v0.166.0
   - gomod: github.com/vladistan/otelcol-custom/receiver/auth0receiver v0.0.0
 processors:
-  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.164.0
-  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.164.0
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.164.1
+  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.166.0
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.166.0
   - gomod: github.com/vladistan/otelcol-custom/processor/sourcetagprocessor v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/processor/identityfillprocessor v0.0.0
   # logrecombine: glues the wrapped fragments of a serial console line before logshape (docs/log-shaping.md)
@@ -89,5 +92,5 @@ processors:
   # identity: sets service.name and host.name on snmp data from a table keyed by receiver id
   - gomod: github.com/vladistan/otelcol-custom/processor/identityprocessor v0.0.0
 exporters:
-  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.164.0
-  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.164.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.166.0
+  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.166.0

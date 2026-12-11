@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // cspell:ignore macos
@@ -234,6 +234,23 @@ func TestSample_Thermal_ScrapesEveryFifteenSecondsInTheMetricsPipeline(t *testin
 	}
 }
 
+func TestSample_Heartbeat_HasItsOwnMetricsPipeline(t *testing.T) {
+	block := sampleBlock(t, "heartbeat")
+	if got := block["collection_interval"]; got != "60s" {
+		t.Errorf("heartbeat collection_interval = %v, want 60s", got)
+	}
+	pipeline := sampleSub(t, "service::pipelines::metrics/heartbeat").ToStringMap()
+	if receivers, _ := pipeline["receivers"].([]any); !slices.Equal(receivers, []any{"heartbeat"}) {
+		t.Errorf("the heartbeat pipeline receivers = %v, want [heartbeat]", receivers)
+	}
+	main := sampleSub(t, "service::pipelines::metrics").ToStringMap()
+	for _, key := range []string{"processors", "exporters"} {
+		if got, want := pipeline[key], main[key]; !slices.Equal(got.([]any), want.([]any)) {
+			t.Errorf("the heartbeat pipeline %s = %v, want %v", key, got, want)
+		}
+	}
+}
+
 func TestSample_MemoryPressure_IsInTheMetricsPipelineAndUtilizationIsOff(t *testing.T) {
 	block := sampleBlock(t, "macmempressure")
 	if got := block["collection_interval"]; got != "60s" {
@@ -287,5 +304,43 @@ func TestSample_ReportReader_LoadsIntoTheFilelogConfigAndValidates(t *testing.T)
 	include, _ := raw.ToStringMap()["include"].([]any)
 	if !slices.Contains(include, any("/Library/Logs/DiagnosticReports/ProxiedDevice-Bridge/*.ips")) {
 		t.Errorf("include = %v, want the Bridge OS folder", include)
+	}
+}
+
+func TestSample_HostName_TriesTheCanonicalNameBeforeTheOSName(t *testing.T) {
+	sources, _ := sampleSub(t, "processors::resource_detection::system").ToStringMap()["hostname_sources"].([]any)
+
+	if len(sources) != 2 || sources[0] != "cname" || sources[1] != "os" {
+		t.Errorf("hostname_sources = %v, want [cname os]", sources)
+	}
+}
+
+func TestSample_Batch_EndsEveryPipelineBeforeTheQueue(t *testing.T) {
+	batch := sampleSub(t, "processors::batch").ToStringMap()
+	if batch["timeout"] != "10s" || batch["send_batch_size"] != 512 {
+		t.Errorf("batch = %v, want timeout 10s and send_batch_size 512", batch)
+	}
+	for _, id := range []string{"metrics", "metrics/heartbeat", "metrics/macos_boot", "logs/macos_diag", "logs/macos_unified", "logs/macos_boot"} {
+		processors, _ := sampleSub(t, "service::pipelines::"+id).ToStringMap()["processors"].([]any)
+		if len(processors) == 0 || processors[len(processors)-1] != "batch" {
+			t.Errorf("pipeline %s processors = %v, want batch last", id, processors)
+		}
+	}
+}
+
+func TestSample_Boot_FeedsItsOwnMetricsAndLogsPipelines(t *testing.T) {
+	if !loadSample(t).IsSet("receivers::macboot") {
+		t.Error("the sample has no macboot receiver")
+	}
+	for _, id := range []string{"metrics/macos_boot", "logs/macos_boot"} {
+		pipeline := sampleSub(t, "service::pipelines::"+id).ToStringMap()
+		receivers, _ := pipeline["receivers"].([]any)
+		if len(receivers) != 1 || receivers[0] != "macboot" {
+			t.Errorf("%s receivers = %v, want [macboot]", id, receivers)
+		}
+		exporters, _ := pipeline["exporters"].([]any)
+		if !slices.Contains(exporters, any("otlp_http")) {
+			t.Errorf("%s exporters = %v, want otlp_http", id, exporters)
+		}
 	}
 }

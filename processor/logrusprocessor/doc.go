@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package logrusprocessor implements a processor that parses Go logrus-formatted
 // log lines into structured fields.
 //

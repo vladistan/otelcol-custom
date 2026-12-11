@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package postgres
@@ -20,6 +20,8 @@ type PostgresLogInfo struct {
 	Statement string // STATEMENT line if present
 	Hint      string // HINT line if present
 	Context   string // CONTEXT line if present
+	// StandaloneKind names the kind (detail, statement, hint or context) of a body whose first line is not a main line.
+	StandaloneKind string
 }
 
 // PostgreSQL log format: 2025-12-31 00:01:39.618 UTC [1975] ERROR:  message
@@ -38,6 +40,14 @@ var statementPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{
 var hintPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+\w+\s+\[\d+\]\s+HINT:\s+(.*)$`)
 var contextPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+\w+\s+\[\d+\]\s+CONTEXT:\s+(.*)$`)
 
+// standalonePattern reads a line that starts with a continuation word: time, zone, pid, word and text.
+var standalonePattern = regexp.MustCompile(
+	`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+(\w+)\s+\[(\d+)\]\s+(DETAIL|STATEMENT|HINT|CONTEXT):\s+(\S.*)$`,
+)
+
+// debugLevel is the DEBUG level word of PostgreSQL, which ends with a colon. PgBouncer writes DEBUG with none.
+var debugLevel = regexp.MustCompile(`\] DEBUG\d?:`)
+
 // IsPostgresLog checks if a log line looks like a PostgreSQL log entry.
 func IsPostgresLog(body string) bool {
 	if len(body) < 30 {
@@ -52,7 +62,7 @@ func IsPostgresLog(body string) bool {
 			strings.Contains(body, "] WARNING:") ||
 			strings.Contains(body, "] NOTICE:") ||
 			strings.Contains(body, "] INFO:") ||
-			strings.Contains(body, "] DEBUG") ||
+			debugLevel.MatchString(body) ||
 			strings.Contains(body, "] FATAL:") ||
 			strings.Contains(body, "] PANIC:") ||
 			strings.Contains(body, "] DETAIL:") ||
@@ -76,16 +86,7 @@ func ParsePostgresLog(body string) *PostgresLogInfo {
 	mainLine := lines[0]
 	matches := postgresLogPattern.FindStringSubmatch(mainLine)
 	if len(matches) != 6 {
-		// Check if it's a continuation line (DETAIL, STATEMENT, etc.)
-		if detailPattern.MatchString(mainLine) ||
-			statementPattern.MatchString(mainLine) ||
-			hintPattern.MatchString(mainLine) ||
-			contextPattern.MatchString(mainLine) {
-			// This is a continuation line without a main message
-			// Return nil as we don't want to process these standalone
-			return nil
-		}
-		return nil
+		return parseStandalone(lines)
 	}
 
 	info := &PostgresLogInfo{
@@ -98,20 +99,58 @@ func ParsePostgresLog(body string) *PostgresLogInfo {
 
 	// Parse continuation lines
 	for i := 1; i < len(lines); i++ {
-		line := lines[i]
-
-		if m := detailPattern.FindStringSubmatch(line); len(m) == 3 {
-			info.Detail = strings.TrimSpace(m[2])
-		} else if m := statementPattern.FindStringSubmatch(line); len(m) == 3 {
-			info.Statement = strings.TrimSpace(m[2])
-		} else if m := hintPattern.FindStringSubmatch(line); len(m) == 3 {
-			info.Hint = strings.TrimSpace(m[2])
-		} else if m := contextPattern.FindStringSubmatch(line); len(m) == 3 {
-			info.Context = strings.TrimSpace(m[2])
-		}
+		fillContinuation(info, lines[i], "")
 	}
 
 	return info
+}
+
+// parseStandalone shapes a body whose first line is a DETAIL, STATEMENT, HINT or CONTEXT line. That line
+// decides: its text is the message and fills its own kind; later lines fill the other kinds.
+func parseStandalone(lines []string) *PostgresLogInfo {
+	m := standalonePattern.FindStringSubmatch(lines[0])
+	if m == nil {
+		return nil
+	}
+	text := strings.TrimSpace(m[5])
+	info := &PostgresLogInfo{Timestamp: m[1], Zone: m[2], PID: m[3], Message: text, StandaloneKind: strings.ToLower(m[4])}
+	info.Level = m[4]
+	switch info.StandaloneKind {
+	case "detail":
+		info.Detail = text
+	case "statement":
+		info.Statement = text
+	case "hint":
+		info.Hint = text
+	case "context":
+		info.Context = text
+	}
+	first := info.StandaloneKind
+	for _, line := range lines[1:] {
+		fillContinuation(info, line, first)
+	}
+	return info
+}
+
+// fillContinuation reads one continuation line into info; the kind named skip is left as it is.
+func fillContinuation(info *PostgresLogInfo, line, skip string) {
+	if m := detailPattern.FindStringSubmatch(line); len(m) == 3 {
+		if skip != "detail" {
+			info.Detail = strings.TrimSpace(m[2])
+		}
+	} else if m := statementPattern.FindStringSubmatch(line); len(m) == 3 {
+		if skip != "statement" {
+			info.Statement = strings.TrimSpace(m[2])
+		}
+	} else if m := hintPattern.FindStringSubmatch(line); len(m) == 3 {
+		if skip != "hint" {
+			info.Hint = strings.TrimSpace(m[2])
+		}
+	} else if m := contextPattern.FindStringSubmatch(line); len(m) == 3 {
+		if skip != "context" {
+			info.Context = strings.TrimSpace(m[2])
+		}
+	}
 }
 
 // normalizeLevel normalizes PostgreSQL log levels.
@@ -141,6 +180,9 @@ func LineTime(timestamp, zone string) (time.Time, bool) {
 
 // BuildCleanedMessage returns the message text. When a constraint is violated it appends the detail line.
 func BuildCleanedMessage(info *PostgresLogInfo) string {
+	if info.StandaloneKind != "" {
+		return info.Message
+	}
 	var sb strings.Builder
 	sb.WriteString(info.Message)
 

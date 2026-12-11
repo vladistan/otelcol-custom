@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package openvpnstatusreceiver polls an OpenVPN status file and emits one log
 // record per connected client for each new snapshot.
 //

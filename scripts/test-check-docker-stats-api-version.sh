@@ -16,30 +16,30 @@ failures=0
 
 # expect_exit_code NAME WANT_CODE CMD... : runs CMD, compares its exit code; the output stays in $SCRATCH/out.
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 expect_output() {
-	if grep -q -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -q -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 write() {
-	cat >"$SCRATCH/$1"
+  cat >"$SCRATCH/$1"
 }
 
 expect_exit_code "the committed sample configs pass" 0 "$CHECK"

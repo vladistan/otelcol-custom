@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package arraytostring provides a stanza operator that converts array fields to joined strings.

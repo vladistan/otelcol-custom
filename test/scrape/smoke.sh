@@ -24,14 +24,14 @@ readonly NAME="scrape-smoke-$$"
 
 work="$(mktemp -d)"
 cleanup() {
-	docker rm -f "$NAME" >/dev/null 2>&1 || true
-	rm -rf "$work"
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  rm -rf "$work"
 }
 trap cleanup EXIT
 
 fail() {
-	echo "FAIL: $*" | tee -a "$LOG" >&2
-	exit 1
+  echo "FAIL: $*" | tee -a "$LOG" >&2
+  exit 1
 }
 
 mkdir -p "$(dirname "$LOG")"
@@ -81,20 +81,20 @@ echo "== 2. start with one source and fake credentials" | tee -a "$LOG"
 fake_id="smoke-fake-id"
 fake_val="smoke-fake-val"
 docker run -d --name "$NAME" -p 127.0.0.1::13133 \
-	-v "$work":/etc/otel:ro \
-	-e OTEL_MAIN_OTLP_ENDPOINT=http://otel-hub.example:4318 \
-	-e AUTH0_SQS_URL=https://sqs.eu-central-1.amazonaws.com/111122223333/auth0 \
-	-e AUTH0_SQS_REGION=eu-central-1 \
-	-e AWS_ACCESS_KEY_ID="$fake_id" -e AWS_SECRET_ACCESS_KEY="$fake_val" \
-	"$IMAGE" >/dev/null
+  -v "$work":/etc/otel:ro \
+  -e OTEL_MAIN_OTLP_ENDPOINT=http://otel-hub.example:4318 \
+  -e AUTH0_SQS_URL=https://sqs.eu-central-1.amazonaws.com/111122223333/auth0 \
+  -e AUTH0_SQS_REGION=eu-central-1 \
+  -e AWS_ACCESS_KEY_ID="$fake_id" -e AWS_SECRET_ACCESS_KEY="$fake_val" \
+  "$IMAGE" >/dev/null
 port="$(docker port "$NAME" 13133/tcp | head -n1 | sed 's/.*://')"
 
 echo "== 3. health endpoint answers 200" | tee -a "$LOG"
 code=000
 for _ in $(seq 1 30); do
-	code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/" || true)"
-	[ "$code" = 200 ] && break
-	sleep 1
+  code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${port}/" || true)"
+  [ "$code" = 200 ] && break
+  sleep 1
 done
 [ "$code" = 200 ] || fail "health endpoint answered ${code}"
 echo "ok: health endpoint answered 200" | tee -a "$LOG"
@@ -102,12 +102,12 @@ echo "ok: health endpoint answered 200" | tee -a "$LOG"
 echo "== 4. receiver error is logged and the collector stays up" | tee -a "$LOG"
 found=
 for _ in $(seq 1 60); do
-	logs="$(docker logs "$NAME" 2>&1)"
-	if grep -Fq "auth0 poll failed" <<<"$logs"; then
-		found=1
-		break
-	fi
-	sleep 1
+  logs="$(docker logs "$NAME" 2>&1)"
+  if grep -Fq "auth0 poll failed" <<<"$logs"; then
+    found=1
+    break
+  fi
+  sleep 1
 done
 echo "$logs" >>"$LOG"
 [ -n "$found" ] || fail "no 'auth0 poll failed' line within 60 s"

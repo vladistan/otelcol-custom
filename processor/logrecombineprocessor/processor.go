@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package logrecombineprocessor combines multiline log entries (like stack traces)
@@ -180,10 +180,12 @@ func (p *logsProcessor) flushLoop() {
 // flushStaleBuffers flushes buffers based on time gaps:
 // - GapTimeout: time since last message (default 10ms)
 // - MaxTimeout: time since first message (default 80ms)
-func (p *logsProcessor) flushStaleBuffers() {
+func (p *logsProcessor) flushStaleBuffers() { p.flushStale(time.Now()) }
+
+// flushStale flushes what is stale at the time now.
+func (p *logsProcessor) flushStale(now time.Time) {
 	p.mu.Lock()
 
-	now := time.Now()
 	var toFlush []*bufferedEntry
 	var keysToDelete []string
 

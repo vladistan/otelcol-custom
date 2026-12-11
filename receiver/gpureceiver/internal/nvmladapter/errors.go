@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package nvmladapter wraps NVML behind the port contract: go-nvml on linux
 // with cgo, nvml.dll loaded without cgo on windows. Every other build gets a
 // constructor that reports the platform as unsupported.

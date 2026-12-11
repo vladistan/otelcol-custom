@@ -87,7 +87,7 @@ func TestObjectInfo_SQSReaderGivesEachObjectItsOwnBucketKeyAndTime(t *testing.T)
 	var got []objectInfo
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
-	_ = reader.readAll(ctx, "logs", func(ctx context.Context, key string, _ []byte) error {
+	_ = reader.readAll(ctx, "logs", func(ctx context.Context, key string, _ io.Reader) error {
 		info, ok := objectInfoFrom(ctx)
 		require.True(t, ok, "the callback context must carry the object info")
 		assert.Equal(t, key, info.key)
@@ -116,7 +116,7 @@ func TestObjectInfo_SQSReaderWithoutObjectTimeLeavesItZero(t *testing.T) {
 	var got objectInfo
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
-	_ = reader.readAll(ctx, "logs", func(ctx context.Context, _ string, _ []byte) error {
+	_ = reader.readAll(ctx, "logs", func(ctx context.Context, _ string, _ io.Reader) error {
 		got, _ = objectInfoFrom(ctx)
 		return nil
 	})
@@ -150,7 +150,7 @@ func TestObjectInfo_TimeBasedReaderGivesBucketKeyAndTime(t *testing.T) {
 	}
 
 	var got objectInfo
-	err := reader.readTelemetryForTime(t.Context(), testTime, "logs", func(ctx context.Context, _ string, _ []byte) error {
+	err := reader.readTelemetryForTime(t.Context(), testTime, "logs", func(ctx context.Context, _ string, _ io.Reader) error {
 		var ok bool
 		got, ok = objectInfoFrom(ctx)
 		require.True(t, ok)
@@ -266,7 +266,7 @@ func TestObjectAttributes_LogsReceiver(t *testing.T) {
 				mu  sync.Mutex
 			)
 			r := logsReceiverFor(t, tt.enabled, twoResourceLogs(), &got, &mu)
-			require.NoError(t, r.receiveBytes(tt.ctx(t.Context()), tt.key, tt.data))
+			require.NoError(t, r.receive(tt.ctx(t.Context()), tt.key, bytes.NewReader(tt.data)))
 			require.Len(t, got, 1)
 			require.Equal(t, 2, got[0].ResourceLogs().Len())
 			for i := range got[0].ResourceLogs().Len() {
@@ -294,9 +294,9 @@ func TestObjectAttributes_RedeliveryGivesTheSameAttributes(t *testing.T) {
 		mu  sync.Mutex
 	)
 	r := logsReceiverFor(t, true, twoResourceLogs(), &got, &mu)
-	require.NoError(t, r.receiveBytes(withObjectInfo(t.Context(), info), "a.test", []byte("x")))
+	require.NoError(t, r.receive(withObjectInfo(t.Context(), info), "a.test", bytes.NewReader([]byte("x"))))
 	// A second delivery of the same object gives the same attributes.
-	require.NoError(t, r.receiveBytes(withObjectInfo(t.Context(), info), "a.test", []byte("x")))
+	require.NoError(t, r.receive(withObjectInfo(t.Context(), info), "a.test", bytes.NewReader([]byte("x"))))
 	require.Len(t, got, 2)
 	a, _ := got[0].ResourceLogs().At(0).Resource().Attributes().Get("aws.s3.last_modified")
 	b, _ := got[1].ResourceLogs().At(0).Resource().Attributes().Get("aws.s3.last_modified")

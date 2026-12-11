@@ -265,7 +265,7 @@ func (c *fileStorageClient) Compact(compactionDirectory string, timeout time.Dur
 	if err != nil {
 		return err
 	}
-	defer compactedDb.Close()
+	defer func() { _ = compactedDb.Close() }()
 
 	compactionStart := time.Now()
 
@@ -278,8 +278,8 @@ func (c *fileStorageClient) Compact(compactionDirectory string, timeout time.Dur
 	dbPath := c.db.Path()
 	compactedDbPath := compactedDb.Path()
 
-	c.db.Close()
-	compactedDb.Close()
+	_ = c.db.Close()
+	_ = compactedDb.Close()
 
 	// replace current db file with compacted db file
 	// we reopen the DB file irrespective of the success of the replace, as we can't leave it closed

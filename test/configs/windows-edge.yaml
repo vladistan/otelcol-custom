@@ -315,6 +315,18 @@ processors:
   # noise lines. `drop_prefixes` replaces the built-in list; see docs/windows-edge.md.
   tightvnc:
     time_zone: Local
+    # The error lines the server writes while it closes a connection carry no client number. A line
+    # that starts with one of these prefixes is INFO when a closed-connection line of the same host and
+    # log file came up to close_time_window before it; any other error line stays ERROR.
+    close_time_window: 30s
+    close_time_prefixes:
+      - AnonymousPipe::read() failed
+      - AnonymousPipe::write() failed
+      - The DesktopServerApplication dispatcher has failed with error
+      - An error has been occurred in the desktop server
+      - An error has been occurred while sending the UPDATE_DETECTED message
+      - 'Exception while processing key event: Unknown'
+      - "The Pipe's write function failed after ReadFile calling"
   normalizedload:
     cpu_count: 0
   # Log shaping for text file logs. The event log keeps the winlog processor, which reads the

@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package ipsecprocessor implements a processor that parses strongSwan/IPSec
 // logs for VPN monitoring.
 //

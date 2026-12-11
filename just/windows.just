@@ -18,7 +18,7 @@ build-edge-windows: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-windows.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-windows.yaml
     for f in cmd/otelcol-custom/*.go; do
         case "$f" in
             *_test.go) ;;
@@ -28,7 +28,7 @@ build-edge-windows: build-edge-image
     cd {{edge_windows_dir}}
     go get github.com/getsentry/sentry-go@v0.29.1
     go mod tidy
-    GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -tags "release_{{version}}" \
+    GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -tags "release_{{version}},commit_{{commit}}" \
         -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
         -o otelcol-edge.exe .
     EOF
@@ -48,7 +48,7 @@ check-edge-windows binary=edge_windows_exe:
         printf '%s\n' "$info" | grep -Eq "build[[:space:]]+${want}\$" \
             || { echo "FAIL: $bin lacks build setting $want" >&2; exit 1; }
     done
-    scripts/check-release-stamp.sh "$bin" "{{version}}"
+    scripts/check-release-stamp.sh "$bin" "{{version}}" "{{commit}}"
     for sub in vet "test -c -o /dev/null"; do
         echo "GOOS=windows go $sub ({{edge_windows_dir}})"
         GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go -C {{edge_windows_dir}} $sub .
@@ -114,7 +114,7 @@ validate-edge-windows-config config:
     set -euo pipefail
     [ -f "{{config}}" ] || { echo "Missing config: {{config}}" >&2; exit 1; }
     mkdir -p {{edge_windows_dir}}
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-windows.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-windows.yaml
     for f in cmd/otelcol-custom/*.go; do
         case "$f" in
             *_test.go) ;;

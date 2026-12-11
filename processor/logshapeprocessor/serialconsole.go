@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -74,10 +74,14 @@ func splitTagged(text string) (serialTagged, bool) {
 }
 
 // taggedBody is the msg= value without its quotes, else the whole text, with sha256 label runs counted.
-func taggedBody(text string) string {
+// The value ends at its closing quote with or without the label; escaped quotes are removed only with it.
+func taggedBody(text string, isEscaped bool) string {
 	body := text
 	if m := msgKey.FindStringSubmatch(text); m != nil {
-		body = strings.ReplaceAll(m[1]+m[2], `\"`, `"`)
+		body = m[1] + m[2]
+		if isEscaped {
+			body = strings.ReplaceAll(body, `\"`, `"`)
+		}
 		// A wrapped line has no closing quote: keep all that follows msg=".
 		if strings.HasPrefix(m[2], `"`) {
 			body = text[msgKey.FindStringSubmatchIndex(text)[4]+1:]
@@ -194,7 +198,7 @@ func (b *serialConsoleBranch) parse(r *rec) error {
 		if b.shapeKlog(r, t) {
 			return nil
 		}
-		body = taggedBody(t.text)
+		body = taggedBody(t.text, textEscaped(a))
 		if m := levelKey.FindStringSubmatch(t.text); m != nil {
 			level = wordLevel(m[1])
 		} else if m := klogHeader.FindStringSubmatch(t.text); m != nil {
@@ -229,13 +233,24 @@ const (
 )
 
 var (
-	dateLevel   = regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\S*\s+(DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL|FATAL)\b`)
+	dateLevel   = regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\S*(?:\s+(?:[+-]\d\d:?\d\d|[A-Z]{2,5}))?\s+(DEBUG|INFO|WARN|WARNING|ERROR|CRITICAL|FATAL)\b`)
 	escapedMark = regexp.MustCompile(`\\+(["'])`)
 	kernelLine  = regexp.MustCompile(`^\[\s*\d+\.\d+\]\s+(?:([\w./@-]+)\[(\d+)\]:)?`)
 	dependMark  = regexp.MustCompile(`^\[\s*DEPEND\s*\]`)
-	systemdLine = regexp.MustCompile(`^(?:\[\s*(?:OK|FAILED|DEPEND|\*+)\s*\]|(?:Starting|Stopping|Mounting|Unmounting|Started|Stopped|Mounted|Unmounted|Reached|Finished) )`)
-	containerd  = regexp.MustCompile(`XXX_(?:unrecognized|sizecache|NoUnkeyedLiteral)|io\.containerd|containerd\.io|module=containerd|TaskIO\{|sha256:[0-9a-f]{64}`)
-	firmware    = regexp.MustCompile(`^(?:PciBus:|InstallProtocolInterface:|BAR\[\d+\]:)`)
+	systemdMark = regexp.MustCompile(`^\[\s*(?:OK|FAILED|DEPEND|\*+)\s*\]`)
+	// systemdVerb is a progress verb; the first word after it is the thing the verb acts on.
+	systemdVerb = regexp.MustCompile(`^(?:Starting|Stopping|Mounting|Unmounting|Started|Stopped target|Stopped|Mounted|Unmounted|Reached|Finished|Activating|Deactivating|Reloading|Reloaded|Listening on|Created slice) (\S+)`)
+	plainWord   = regexp.MustCompile(`^[a-z]+$`)
+	// kernelInfoAllowList is the allow-list of kernel lines that report a normal change: a CPU going online or
+	// offline, and a link or carrier coming or going.
+	kernelInfoAllowList = regexp.MustCompile(`(?i)\bCPU ?\d+\b.*\b(?:online|offline)\b|\blink (?:is |becomes )?(?:up|ready)\b|\bcarrier (?:acquired|lost|on|off)\b`)
+	// kernelInfoPrograms lists the programs whose tagged kernel lines are all normal progress: the image
+	// retag program writes its tag lines, bare digests and a containerd deprecation notice this way.
+	kernelInfoPrograms = map[string]bool{"retag-preloaded-images.sh": true}
+	containerd         = regexp.MustCompile(`XXX_(?:unrecognized|sizecache|NoUnkeyedLiteral)|io\.containerd|containerd\.io|module=containerd|TaskIO\{|sha256:[0-9a-f]{64}`)
+	firmware           = regexp.MustCompile(`^(?:PciBus:|InstallProtocolInterface:|BAR\[\d+\]:)`)
+	// firmwareBootTpm matches UEFI boot menu and TPM lines; each shape is anchored.
+	firmwareBootTpm = regexp.MustCompile(`^(?:Select Item: \d+ x \d+|LogFormat - \d+ x [0-9A-Fa-f]+|Tcg2Protocol = |Dxe\w*MeasureBootHandler - Success|Supported PCRs - Count|GetSupportedAndActivePcrs - Count|ReadPcr - \d+)`)
 )
 
 // dropEscapes removes the backslashes left before quotes. Text holding JSON keeps them.
@@ -253,6 +268,19 @@ func setService(res pcommon.Resource, name string) {
 	}
 }
 
+// isSystemdProgress reports a systemd progress line without a marker. A verb followed by a plain lower-case
+// word is prose ("Starting point of text") unless the line ends as a sentence does.
+func isSystemdProgress(text string) bool {
+	m := systemdVerb.FindStringSubmatch(text)
+	if m == nil {
+		return false
+	}
+	if !plainWord.MatchString(m[1]) {
+		return true
+	}
+	return strings.HasSuffix(strings.TrimRight(text, " \r\n"), ".")
+}
+
 // shapeUntagged names the service of a line with no tag[pid] and returns its severity.
 func shapeUntagged(r *rec, text string, level severity.Level) severity.Level {
 	if strings.HasPrefix(text, serialportLogMark) {
@@ -268,6 +296,9 @@ func shapeUntagged(r *rec, text string, level severity.Level) severity.Level {
 			}
 		}
 		setService(r.res, service)
+		if level == (severity.Level{}) && (kernelInfoPrograms[m[1]] || kernelInfoAllowList.MatchString(text[len(m[0]):])) {
+			return wordLevel("info")
+		}
 		return level
 	}
 	if m := dateLevel.FindStringSubmatch(text); m != nil {
@@ -275,7 +306,7 @@ func shapeUntagged(r *rec, text string, level severity.Level) severity.Level {
 	}
 	unset := level == severity.Level{}
 	switch {
-	case systemdLine.MatchString(text):
+	case systemdMark.MatchString(text) || isSystemdProgress(text):
 		setService(r.res, "systemd")
 		if dependMark.MatchString(text) {
 			return wordLevel("warn")
@@ -288,6 +319,8 @@ func shapeUntagged(r *rec, text string, level severity.Level) severity.Level {
 	case firmware.MatchString(text):
 		setService(r.res, "firmware")
 		return level
+	case firmwareBootTpm.MatchString(text):
+		setService(r.res, "firmware")
 	default:
 		return level
 	}

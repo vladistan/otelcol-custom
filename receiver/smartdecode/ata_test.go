@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package smartdecode
@@ -151,7 +151,7 @@ func TestParseIdentify_ReadsIdentitySizeAndRotation(t *testing.T) {
 	if got.SizeBytes != 1953525168*512 {
 		t.Errorf("size = %d, want %d", got.SizeBytes, uint64(1953525168)*512)
 	}
-	if got.WWN != "5000c5001234abcd" {
+	if got.WWN != "5000c5001234abcd" { // pragma: allowlist secret: made-up WWN
 		t.Errorf("wwn = %q", got.WWN)
 	}
 	if !got.SMARTSupported || !got.SMARTEnabled {

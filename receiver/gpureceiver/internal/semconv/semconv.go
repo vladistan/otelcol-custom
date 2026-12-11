@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package semconv holds the emitted metric names, attribute keys and values,
 // units and toggle keys. Names follow OpenTelemetry semantic conventions
 // v1.44.0 except the three extensions marked below.

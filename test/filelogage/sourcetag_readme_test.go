@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package filelogage
@@ -22,6 +22,9 @@ func sourcetagReadme(t *testing.T) string {
 
 func TestSourcetagReadme_ConfigReferenceMatchesTheConfig(t *testing.T) {
 	def := sourcetagprocessor.NewFactory().CreateDefaultConfig()
+	// file_fallback is a pointer so that absent means true; the reference states that value.
+	on := true
+	def.(*sourcetagprocessor.Config).FileFallback = &on
 
 	if err := ottlparity.CheckConfigReference(sourcetagReadme(t), def); err != nil {
 		t.Error(err)

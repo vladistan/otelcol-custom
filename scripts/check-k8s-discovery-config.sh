@@ -17,8 +17,8 @@ unset CDPATH
 readonly PROGRAM="${0##*/}"
 
 die() {
-	echo "$PROGRAM: $*" >&2
-	exit 2
+  echo "$PROGRAM: $*" >&2
+  exit 2
 }
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
@@ -26,30 +26,30 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot 
 manifests=()
 files=()
 while [ $# -gt 0 ]; do
-	case "$1" in
-	--manifest)
-		[ $# -ge 2 ] || die "--manifest needs a file"
-		manifests+=("$2")
-		shift 2
-		;;
-	-*) die "unknown option $1" ;;
-	*)
-		files+=("$1")
-		shift
-		;;
-	esac
+  case "$1" in
+  --manifest)
+    [ $# -ge 2 ] || die "--manifest needs a file"
+    manifests+=("$2")
+    shift 2
+    ;;
+  -*) die "unknown option $1" ;;
+  *)
+    files+=("$1")
+    shift
+    ;;
+  esac
 done
 [ ${#files[@]} -gt 0 ] || files=("$root"/test/configs/*.yaml)
 [ ${#manifests[@]} -gt 0 ] || manifests=("$root"/builder-*.yaml)
 for file in "${files[@]}" "${manifests[@]}"; do
-	[ -f "$file" ] || die "$file does not exist"
+  [ -f "$file" ] || die "$file does not exist"
 done
 
 # Prints "creator NAME" for each receiver_creator block, and "watch NAME OBSERVER" for each entry of its
 # watch_observers, inline ([a, b]) or as a block list. A block runs to the next line indented no deeper
 # than its key.
 creators() {
-	awk '
+  awk '
 		function strip(text) {
 			sub(/[ ]+#.*$/, "", text)
 			sub(/^[ ]+/, "", text)
@@ -88,7 +88,7 @@ creators() {
 
 # Prints each name under service.extensions, inline or as a block list.
 service_extensions() {
-	awk '
+  awk '
 		function strip(text) {
 			sub(/[ ]+#.*$/, "", text)
 			sub(/^[ ]+/, "", text)
@@ -121,7 +121,7 @@ service_extensions() {
 # Prints a line when a discovery block has enabled: true, in block or flow style, with the value
 # bare or quoted, in any case of true.
 discovery_on() {
-	awk '
+  awk '
 		function is_true(value) {
 			sub(/[ ]+#.*$/, "", value)
 			gsub(/^[ ]+|[ ]+$/, "", value)
@@ -158,31 +158,31 @@ discovery_on() {
 failed=0
 creator_files=0
 for file in "${files[@]}"; do
-	base="${file##*/}"
-	if [ -n "$(discovery_on "$file")" ]; then
-		echo "FAIL: $base: discovery.enabled is on; annotation discovery lets pod annotations start receivers"
-		failed=1
-	fi
-	listing="$(creators "$file")"
-	[ -n "$listing" ] || continue
-	creator_files=$((creator_files + 1))
-	extensions="$(service_extensions "$file")"
-	while read -r kind name observer; do
-		case "$kind" in
-		creator)
-			if ! grep -q "^watch $name " <<<"$listing"; then
-				echo "FAIL: $base: $name has no watch_observers"
-				failed=1
-			fi
-			;;
-		watch)
-			if ! grep -qx -- "$observer" <<<"$extensions"; then
-				echo "FAIL: $base: $observer is not in service.extensions"
-				failed=1
-			fi
-			;;
-		esac
-	done <<<"$listing"
+  base="${file##*/}"
+  if [ -n "$(discovery_on "$file")" ]; then
+    echo "FAIL: $base: discovery.enabled is on; annotation discovery lets pod annotations start receivers"
+    failed=1
+  fi
+  listing="$(creators "$file")"
+  [ -n "$listing" ] || continue
+  creator_files=$((creator_files + 1))
+  extensions="$(service_extensions "$file")"
+  while read -r kind name observer; do
+    case "$kind" in
+    creator)
+      if ! grep -q "^watch $name " <<<"$listing"; then
+        echo "FAIL: $base: $name has no watch_observers"
+        failed=1
+      fi
+      ;;
+    watch)
+      if ! grep -qx -- "$observer" <<<"$extensions"; then
+        echo "FAIL: $base: $observer is not in service.extensions"
+        failed=1
+      fi
+      ;;
+    esac
+  done <<<"$listing"
 done
 
 readonly APP_RECEIVERS='receiver/(redis|postgresql|mysql|mongodb|rabbitmq|nginx)receiver([[:space:]]|$)'
@@ -191,57 +191,57 @@ readonly CONTRIB='github.com/open-telemetry/opentelemetry-collector-contrib'
 
 # Prints the version a manifest gives a contrib module, or nothing.
 module_version() {
-	grep -oE "$CONTRIB/$2 v[0-9][0-9.]*" "$1" | awk '{print $2}' | head -n 1 || [ $? -eq 1 ]
+  grep -oE "$CONTRIB/$2 v[0-9][0-9.]*" "$1" | awk '{print $2}' | head -n 1 || [ $? -eq 1 ]
 }
 
 # The gateway carries the observer, the creator and the redis receiver at the edge version, as released
 # contrib modules (a replaces line would point them at local code).
 check_gateway_components() {
-	local manifest="$1" base="$2" edge want got module
-	edge="$(dirname -- "$manifest")/builder-edge.yaml"
-	for module in extension/observer/k8sobserver receiver/receivercreator receiver/redisreceiver; do
-		got="$(module_version "$manifest" "$module")"
-		if [ -z "$got" ]; then
-			echo "FAIL: $base: does not compile $module"
-			failed=1
-			continue
-		fi
-		want=""
-		[ ! -f "$edge" ] || want="$(module_version "$edge" "$module")"
-		if [ -n "$want" ] && [ "$got" != "$want" ]; then
-			echo "FAIL: $base: $module is at $got, builder-edge.yaml has $want"
-			failed=1
-		fi
-		if grep -qE "$CONTRIB/$module[[:space:]]*=>" "$manifest"; then
-			echo "FAIL: $base: has a replaces line for $module"
-			failed=1
-		fi
-	done
+  local manifest="$1" base="$2" edge want got module
+  edge="$(dirname -- "$manifest")/builder-edge.yaml"
+  for module in extension/observer/k8sobserver receiver/receivercreator receiver/redisreceiver; do
+    got="$(module_version "$manifest" "$module")"
+    if [ -z "$got" ]; then
+      echo "FAIL: $base: does not compile $module"
+      failed=1
+      continue
+    fi
+    want=""
+    [ ! -f "$edge" ] || want="$(module_version "$edge" "$module")"
+    if [ -n "$want" ] && [ "$got" != "$want" ]; then
+      echo "FAIL: $base: $module is at $got, builder-edge.yaml has $want"
+      failed=1
+    fi
+    if grep -qE "$CONTRIB/${module}[[:space:]]*=>" "$manifest"; then
+      echo "FAIL: $base: has a replaces line for $module"
+      failed=1
+    fi
+  done
 }
 
 for manifest in "${manifests[@]}"; do
-	base="${manifest##*/}"
-	if grep -q 'prometheussimple\|prometheus_simple' "$manifest"; then
-		echo "FAIL: $base: compiles prometheus_simple; scrape pods with the prometheus receiver"
-		failed=1
-	fi
-	case "$base" in
-	builder-edge.yaml | builder-edge-static.yaml) ;;
-	builder-gateway.yaml) check_gateway_components "$manifest" "$base" ;;
-	*)
-		if found="$(grep -oE "$APP_RECEIVERS" "$manifest")"; then
-			echo "FAIL: $base: compiles an application receiver (${found//$'\n'/, }); only the Linux edge and gateway manifests carry them"
-			failed=1
-		fi
-		;;
-	esac
-	if found="$(grep -oE "$BANNED_RECEIVERS" "$manifest")"; then
-		echo "FAIL: $base: compiles ${found//$'\n'/, }; no manifest carries memcached or kafka_metrics"
-		failed=1
-	fi
+  base="${manifest##*/}"
+  if grep -q 'prometheussimple\|prometheus_simple' "$manifest"; then
+    echo "FAIL: $base: compiles prometheus_simple; scrape pods with the prometheus receiver"
+    failed=1
+  fi
+  case "$base" in
+  builder-edge.yaml | builder-edge-static.yaml) ;;
+  builder-gateway.yaml) check_gateway_components "$manifest" "$base" ;;
+  *)
+    if found="$(grep -oE "$APP_RECEIVERS" "$manifest")"; then
+      echo "FAIL: $base: compiles an application receiver (${found//$'\n'/, }); only the Linux edge and gateway manifests carry them"
+      failed=1
+    fi
+    ;;
+  esac
+  if found="$(grep -oE "$BANNED_RECEIVERS" "$manifest")"; then
+    echo "FAIL: $base: compiles ${found//$'\n'/, }; no manifest carries memcached or kafka_metrics"
+    failed=1
+  fi
 done
 
 if [ "$failed" -ne 0 ]; then
-	exit 1
+  exit 1
 fi
 echo "PASS: $creator_files receiver_creator configs name their observers, no discovery.enabled, ${#manifests[@]} manifests within the receiver limits"

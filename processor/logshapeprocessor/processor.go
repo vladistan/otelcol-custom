@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -172,7 +172,7 @@ type routed struct {
 // w, and the scratch record replaces the real one only when the parse succeeds.
 func (p *shapeProcessor) route(w *work, r *rec, res pcommon.Resource, scope pcommon.InstrumentationScope, lr plog.LogRecord, unmatched, failed, sampled map[string]int64) routed {
 	*r = rec{lr: lr, res: res, scope: scope, body: bodyText(lr)}
-	if p.cfg.Cron.Drop && cronService(res, lr) && cronMailNoise(r.body) {
+	if p.cfg.Cron.shouldDrop(res, lr, r.body, false) {
 		sampled["cron"]++
 		return routed{drop: true}
 	}
@@ -209,7 +209,7 @@ func (p *shapeProcessor) route(w *work, r *rec, res pcommon.Resource, scope pcom
 			sampled[b.name()]++
 			return routed{drop: true}
 		}
-		if p.cfg.Cron.Drop && (b.name() == "cron" || cronService(sr.res, sr.lr)) && cronMailNoise(bodyText(sr.lr)) {
+		if p.cfg.Cron.shouldDrop(sr.res, sr.lr, p.cronText(b, sr), b.name() == "cron") {
 			sampled["cron"]++
 			return routed{drop: true}
 		}
@@ -489,4 +489,13 @@ func containerNameFromK8s(attrs pcommon.Map) {
 	if v, ok := attrs.Get("k8s.container.name"); ok && v.Type() == pcommon.ValueTypeStr && v.Str() != "" {
 		attrs.PutStr("container.name", v.Str())
 	}
+}
+
+// cronText is the text that cron.drop tests after a branch parsed the record. With sources the cron branch
+// is read before it strips its tag, so `cron: )` is not a lone paren.
+func (p *shapeProcessor) cronText(b branch, sr *rec) string {
+	if len(p.cfg.Cron.Sources) > 0 && b.name() == "cron" {
+		return sr.body
+	}
+	return bodyText(sr.lr)
 }

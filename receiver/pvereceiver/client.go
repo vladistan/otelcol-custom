@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -108,6 +108,16 @@ func isTimeout(err error) bool {
 // failover a 5xx answer and a request timeout move on too; without it they are the answer, so a stuck guest
 // does not cost one timeout per base URL.
 func (c *apiClient) get(ctx context.Context, path string, timeout time.Duration, failover bool, out any) error {
+	return c.do(ctx, http.MethodGet, path, timeout, failover, out)
+}
+
+// post sends an empty POST to path with the auth, redaction and timeout of get. There is no retry: a
+// timeout or an error answer is the answer, and only a dial or TLS failure moves on to the next URL.
+func (c *apiClient) post(ctx context.Context, path string, timeout time.Duration, out any) error {
+	return c.do(ctx, http.MethodPost, path, timeout, false, out)
+}
+
+func (c *apiClient) do(ctx context.Context, method, path string, timeout time.Duration, failover bool, out any) error {
 	c.mu.Lock()
 	start := c.preferred
 	c.mu.Unlock()
@@ -115,7 +125,7 @@ func (c *apiClient) get(ctx context.Context, path string, timeout time.Duration,
 	var lastErr error
 	for i := range c.urls {
 		idx := (start + i) % len(c.urls)
-		err := c.getOne(ctx, c.urls[idx], path, timeout, out)
+		err := c.doOne(ctx, method, c.urls[idx], path, timeout, out)
 		if err == nil {
 			c.mu.Lock()
 			c.preferred = idx
@@ -134,10 +144,10 @@ func (c *apiClient) get(ctx context.Context, path string, timeout time.Duration,
 	return lastErr
 }
 
-func (c *apiClient) getOne(ctx context.Context, base, path string, timeout time.Duration, out any) error {
+func (c *apiClient) doOne(ctx context.Context, method, base, path string, timeout time.Duration, out any) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/api2/json"+path, http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(base, "/")+"/api2/json"+path, http.NoBody)
 	if err != nil {
 		return &transportError{msg: c.redact(err.Error()), err: err}
 	}

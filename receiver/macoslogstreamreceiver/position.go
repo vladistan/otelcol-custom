@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // cspell:ignore macos nosec
@@ -25,10 +25,10 @@ const (
 	// whose events `log show` times a little later than `log stream` did.
 	truncationSlack = 250 * time.Millisecond
 	// keyWindow keeps the keys of delivered events for stream lines that arrive late.
-	keyWindow  = 30 * time.Second
-	pruneEvery = 1024
-	maxKeys    = 200_000
-	maxSaved   = 2048
+	keyWindow       = 30 * time.Second
+	pruneEvery      = 1024
+	maxKeys         = 200_000
+	defaultMaxSaved = 2048
 )
 
 type eventKey [sha256.Size / 2]byte
@@ -218,7 +218,7 @@ const savedSize = 8 + sha256.Size/2
 // snapshot encodes the floor, then time and key of each event delivered after
 // the floor less boundary: an event below the floor in stream time can be above
 // it in the later time of `log show`.
-func (p *position) snapshot() []byte {
+func (p *position) snapshot(limit int) []byte {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	floor := p.resumeLocked().Add(-boundary)
@@ -233,15 +233,15 @@ func (p *position) snapshot() []byte {
 		}
 	}
 	slices.SortFunc(events, func(a, b saved) int { return cmp.Compare(a.at.UnixNano(), b.at.UnixNano()) })
-	if len(events) > maxSaved {
+	if len(events) > limit {
 		// Keep the keys next to the resume time, with room for a stream that is ahead of a backfill.
 		resume := p.resumeLocked()
 		ahead, _ := slices.BinarySearchFunc(events, resume.UnixNano()+1, func(e saved, t int64) int { return cmp.Compare(e.at.UnixNano(), t) })
-		end := max(maxSaved, min(len(events), ahead+maxSaved/4))
+		end := max(limit, min(len(events), ahead+limit/4))
 		if !p.backfilling {
 			end = len(events)
 		}
-		if start := end - maxSaved; start > 0 {
+		if start := end - limit; start > 0 {
 			if lifted := events[start-1].at.Add(truncationSlack); lifted.After(floor) {
 				floor = lifted
 			}
@@ -249,7 +249,7 @@ func (p *position) snapshot() []byte {
 				floor = resume
 			}
 		}
-		events = events[end-maxSaved : end]
+		events = events[end-limit : end]
 	}
 	if p.floor.After(floor) {
 		floor = p.floor

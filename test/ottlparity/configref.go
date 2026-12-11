@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package ottlparity
@@ -69,6 +69,9 @@ func referenceKeys(v reflect.Value, prefix string, out map[string]string) {
 			continue
 		}
 		field := v.Field(i)
+		if field.Kind() == reflect.Pointer && !field.IsNil() {
+			field = field.Elem()
+		}
 		value := "empty"
 		if field.Kind() == reflect.Bool || !field.IsZero() {
 			value = fmt.Sprintf("`%v`", field.Interface())

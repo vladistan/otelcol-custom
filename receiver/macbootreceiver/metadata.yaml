@@ -1,0 +1,11 @@
+display_name: macOS Boot Receiver
+type: macboot
+scope_name: github.com/vladistan/otelcol-custom/receiver/macbootreceiver
+description: |
+  Emits one log record and one gauge, system.boot.time, once when the
+  collector starts. The record holds the boot time and the previous shutdown
+  cause. It builds into the macOS edge only.
+status:
+  class: receiver
+  stability:
+    development: [metrics, logs]

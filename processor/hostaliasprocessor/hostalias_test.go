@@ -1,10 +1,11 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package hostaliasprocessor
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -224,5 +225,34 @@ func TestFactory_TypeAndDefault(t *testing.T) {
 	}
 	if f.CreateDefaultConfig().(*Config).Table != "" {
 		t.Error("default table must be empty")
+	}
+}
+
+func TestValidate_UnknownRowKey_NamesTheFileTheRowAndTheKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "table.yaml")
+	if err := os.WriteFile(path, []byte("- host: a\n  display_name: A\n- host: b\n  display_nme: B\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	err := (&Config{Table: path}).Validate()
+
+	if err == nil {
+		t.Fatal("Validate accepted a row with an unknown key")
+	}
+	for _, want := range []string{path, "row 2", `"display_nme"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to hold %q", err, want)
+		}
+	}
+}
+
+func TestValidate_EmptyList_IsAnEmptyTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "table.yaml")
+	if err := os.WriteFile(path, []byte("[]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := (&Config{Table: path}).Validate(); err != nil {
+		t.Fatal(err)
 	}
 }

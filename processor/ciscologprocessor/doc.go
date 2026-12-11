@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package ciscologprocessor extracts %FACILITY-SEV-MNEMONIC fields from Cisco and HP device logs that

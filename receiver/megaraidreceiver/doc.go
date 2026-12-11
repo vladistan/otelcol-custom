@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package megaraidreceiver reads LSI MegaRAID controllers (megaraid_sas driver) through the

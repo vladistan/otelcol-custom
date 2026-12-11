@@ -1,10 +1,11 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
@@ -22,11 +23,9 @@ func newCronBranch() *cronBranch { return &cronBranch{} }
 
 var cronMailText = regexp.MustCompile(`MAIL \(mailed .* bytes of output but got status`)
 
-// cronMailNoise reports the two lines cron writes when it cannot mail a job's output: the text
-// "MAIL (mailed ... bytes of output but got status ..." anywhere in the line, and a lone ")".
-func cronMailNoise(text string) bool {
-	return text == ")" || cronMailText.MatchString(text)
-}
+// cronLoneParen is the second line cron writes when it cannot mail a job's output, the tail of the
+// split MAIL line.
+const cronLoneParen = ")"
 
 // cronService reports whether the record's service.name, on the resource or else on the record, is
 // "/usr/sbin/cron" or ends in "cron" (case-sensitive).
@@ -36,6 +35,26 @@ func cronService(res pcommon.Resource, lr plog.LogRecord) bool {
 		v, ok = lr.Attributes().Get(serviceKey)
 	}
 	return ok && strings.HasSuffix(v.AsString(), "cron")
+}
+
+// isFromListedSource reports whether the record comes from an address of cron.sources.
+func (c CronConfig) isFromListedSource(lr plog.LogRecord) bool {
+	v, ok := lr.Attributes().Get("net.peer.ip")
+	return ok && slices.Contains(c.Sources, v.AsString())
+}
+
+// shouldDrop reports whether cron.drop removes the record with this text. With sources, only a record of
+// a listed address is dropped, whatever its service. With no sources, a lone ")" is dropped whatever its
+// service, and the MAIL text only for a record of the cron branch or of the cron service.
+func (c CronConfig) shouldDrop(res pcommon.Resource, lr plog.LogRecord, text string, isCronBranch bool) bool {
+	loneParen := text == cronLoneParen
+	if !c.Drop || (!loneParen && !cronMailText.MatchString(text)) {
+		return false
+	}
+	if len(c.Sources) > 0 {
+		return c.isFromListedSource(lr)
+	}
+	return loneParen || isCronBranch || cronService(res, lr)
 }
 
 func (*cronBranch) name() string { return "cron" }

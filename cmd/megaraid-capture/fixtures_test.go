@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -15,7 +15,7 @@ const (
 	rawHostname   = "labhost-7"
 	rawLDName     = "labhost-7-vd0"
 	rawMAC        = "00:25:90:ab:cd:ef"
-	rawWWN        = "5000c500a1b2c3d4"
+	rawWWN        = "5000c500a1b2c3d4" // pragma: allowlist secret: made-up WWN
 	rawDriveSN0   = "ZA1B2C3D4E5F"
 	rawDriveSN1   = "WD-WCC4N0XYZ123"
 	rawBBUSerial  = 0x4D2B

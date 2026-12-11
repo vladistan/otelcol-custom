@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -32,6 +32,7 @@ type fakePVE struct {
 	mu          sync.Mutex
 	routes      map[string]route
 	hits        []string
+	methods     []string
 	escaped     []string
 	tokens      []string
 	inflight    int
@@ -66,6 +67,7 @@ func (f *fakePVE) serve(w http.ResponseWriter, r *http.Request) {
 		f.maxInflight = f.inflight
 	}
 	f.hits = append(f.hits, r.URL.Path)
+	f.methods = append(f.methods, r.Method)
 	f.escaped = append(f.escaped, r.URL.EscapedPath())
 	f.tokens = append(f.tokens, r.Header.Get("Authorization"))
 	rt, ok := f.routes[r.URL.Path]
@@ -109,6 +111,12 @@ func (f *fakePVE) hitList() []string {
 	return append([]string(nil), f.hits...)
 }
 
+func (f *fakePVE) methodList() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.methods...)
+}
+
 func (f *fakePVE) escapedList() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -135,6 +143,33 @@ func (f *fakePVE) maxConcurrent() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.maxInflight
+}
+
+// stamp is the start and the end of one request as the client sees them.
+type stamp struct{ start, end time.Time }
+
+// stampTransport records a stamp for every request it carries. The fake cannot do this: a handler of
+// a request that the client has dropped keeps running until the server sees the closed connection.
+type stampTransport struct {
+	inner  http.RoundTripper
+	mu     sync.Mutex
+	stamps []stamp
+}
+
+func (s *stampTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	st := stamp{start: time.Now()}
+	resp, err := s.inner.RoundTrip(r)
+	st.end = time.Now()
+	s.mu.Lock()
+	s.stamps = append(s.stamps, st)
+	s.mu.Unlock()
+	return resp, err
+}
+
+func (s *stampTransport) all() []stamp {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]stamp(nil), s.stamps...)
 }
 
 // writeCA writes the certificate of a TLS fake as a PEM file and returns its path.

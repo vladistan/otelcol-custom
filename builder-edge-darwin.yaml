@@ -1,8 +1,9 @@
 # macOS edge (darwin/amd64): the components that build and run on macOS. It
 # reads crash reports with filelog, the unified log with the local
 # macos_log_stream receiver (one `log stream` child) and host metrics with
-# hostmetrics, memory pressure with the local macmempressure receiver (two
-# sysctl reads, no root), TCP socket state with the local tcpstate receiver
+# hostmetrics, the boot time with the local macboot receiver (once at start),
+# memory pressure with the local macmempressure receiver (two
+# sysctl reads, no root), a heartbeat gauge with the local heartbeat receiver, TCP socket state with the local tcpstate receiver
 # (sysctl, no root) and fan speed, temperature and power with the local
 # macthermal receiver (SMC through IOKit, so this build runs with CGO on).
 # None of the Linux-only receivers (psi, ethtool, smart, hwmon,
@@ -32,6 +33,10 @@ replaces:
   - github.com/vladistan/otelcol-custom/processor/sourcetagprocessor => ../../processor/sourcetagprocessor
   # Memory pressure from sysctl; darwin only, no other manifest lists it
   - github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver => ../../receiver/macmempressurereceiver
+  # Boot time record and gauge, once at start; darwin only, no other manifest lists it
+  - github.com/vladistan/otelcol-custom/receiver/macbootreceiver => ../../receiver/macbootreceiver
+  # Heartbeat gauge with the collector start time; darwin only, no other manifest lists it
+  - github.com/vladistan/otelcol-custom/receiver/heartbeatreceiver => ../../receiver/heartbeatreceiver
   - github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver => ../../receiver/tcpstatereceiver
   # Unified log from one `log stream` child; darwin only, no other manifest lists it
   - github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver => ../../receiver/macoslogstreamreceiver
@@ -53,21 +58,25 @@ replaces:
 # =============================================================================
 extensions:
   # Health check endpoint for monitoring and launchd
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.166.0
   # Persistent queue storage for sending_queue resilience (survives restarts)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.166.0
 # =============================================================================
 # Receivers
 # =============================================================================
 receivers:
   # Crash reports (.ips, .diag, .panic, .crash)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.166.0
   # Host metrics (cpu, load, memory, paging, disk, filesystem, network, processes)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.166.0
   # Unified log from one long-running `log stream` child, with a `log show` backfill
   - gomod: github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver v0.0.0
   # Memory pressure level and available percent from two sysctl values; replaces system.memory.utilization on the Mac
   - gomod: github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver v0.0.0
+  # Boot time as one log record and one gauge, emitted once at start
+  - gomod: github.com/vladistan/otelcol-custom/receiver/macbootreceiver v0.0.0
+  # Heartbeat gauge every interval with the collector start time; tells a host hang from a collector stall
+  - gomod: github.com/vladistan/otelcol-custom/receiver/heartbeatreceiver v0.0.0
   # TCP connections by state and ephemeral port use from the kernel socket list (sysctl, no root)
   - gomod: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver v0.0.0
   # Fan speed, CPU temperature, package power and thermal level; reads the SMC through IOKit with cgo
@@ -77,15 +86,15 @@ receivers:
 # =============================================================================
 processors:
   # --- Core ---
-  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.164.0
-  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.164.0
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.166.0
+  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.166.0
   # --- Resource ---
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.166.0
   # --- Transform ---
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.164.1
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.166.0
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.166.0
   # --- Custom (local) ---
   - gomod: github.com/vladistan/otelcol-custom/processor/normalizedloadprocessor v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/processor/resourceversionprocessor v0.0.0
@@ -96,5 +105,5 @@ processors:
 # Exporters - Forward to the gateway
 # =============================================================================
 exporters:
-  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.164.0
-  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.164.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.166.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.166.0

@@ -13,22 +13,22 @@ unset CDPATH
 readonly PROGRAM="${0##*/}"
 
 die() {
-	echo "$PROGRAM: $*" >&2
-	exit 2
+  echo "$PROGRAM: $*" >&2
+  exit 2
 }
 
 if [ $# -gt 0 ]; then
-	files=("$@")
+  files=("$@")
 else
-	root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
-	files=("$root/test/configs/local-edge.yaml" "$root/test/configs/gpu-edge.yaml")
+  root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
+  files=("$root/test/configs/local-edge.yaml" "$root/test/configs/gpu-edge.yaml")
 fi
 
 # Prints SCRAPER when the processes scraper is under receivers.host_metrics.scrapers, and PIPELINE when
 # host_metrics is a receiver of a metrics pipeline. The files are indented YAML read by indent: a block ends at
 # the first line indented no deeper than its key.
 scan() {
-	awk '
+  awk '
 	function indent(s) { match(s, /^ */); return RLENGTH }
 	function clean(s) { sub(/[ \t]+#.*$/, "", s); sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
 	function has_receiver(list,   n, i, parts) {
@@ -73,21 +73,21 @@ scan() {
 
 status=0
 for file in "${files[@]}"; do
-	[ -f "$file" ] || die "$file does not exist"
-	found="$(scan "$file")"
-	ok=1
-	if ! grep -q '^SCRAPER$' <<<"$found"; then
-		echo "FAIL: $file has no processes scraper in its host_metrics receiver"
-		ok=0
-	fi
-	if ! grep -q '^PIPELINE$' <<<"$found"; then
-		echo "FAIL: $file has no metrics pipeline with host_metrics in its receivers"
-		ok=0
-	fi
-	if [ "$ok" -eq 1 ]; then
-		echo "PASS: $file sends the processes scraper in a metrics pipeline"
-	else
-		status=1
-	fi
+  [ -f "$file" ] || die "$file does not exist"
+  found="$(scan "$file")"
+  ok=1
+  if ! grep -q '^SCRAPER$' <<<"$found"; then
+    echo "FAIL: $file has no processes scraper in its host_metrics receiver"
+    ok=0
+  fi
+  if ! grep -q '^PIPELINE$' <<<"$found"; then
+    echo "FAIL: $file has no metrics pipeline with host_metrics in its receivers"
+    ok=0
+  fi
+  if [ "$ok" -eq 1 ]; then
+    echo "PASS: $file sends the processes scraper in a metrics pipeline"
+  else
+    status=1
+  fi
 done
 exit "$status"

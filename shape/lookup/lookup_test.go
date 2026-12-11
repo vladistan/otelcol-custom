@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package lookup
@@ -145,5 +145,72 @@ func TestSource_HasNoCommandAndNoNetworkImport(t *testing.T) {
 				t.Errorf("%s imports %s", f, path)
 			}
 		}
+	}
+}
+
+func TestLoad_UnknownKey_FailsAndNamesTheFileTheRowAndTheKey(t *testing.T) {
+	p := write(t, "- {key: a, name: one}\n- {key: b, extra: two}\n")
+
+	_, err := Load(p, rowKey, false)
+
+	if err == nil {
+		t.Fatal("Load accepted a row with an unknown key")
+	}
+	for _, want := range []string{p, "row 2", `"extra"`} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to hold %q", err, want)
+		}
+	}
+}
+
+func TestLoad_UnknownKeyInTheFirstRow_NamesRowOne(t *testing.T) {
+	p := write(t, "- key: a\n  colour: red\n")
+
+	_, err := Load(p, rowKey, false)
+
+	if err == nil || !strings.Contains(err.Error(), "row 1") || !strings.Contains(err.Error(), `"colour"`) {
+		t.Fatalf("err = %v, want row 1 and the key", err)
+	}
+}
+
+func TestLoad_EmptyFileEmptyListAndComments_LoadAsEmptyTables(t *testing.T) {
+	for name, body := range map[string]string{
+		"empty file":      "",
+		"empty list":      "[]\n",
+		"empty list flow": "[ ]",
+		"only comments":   "# nothing here\n",
+		"document marker": "---\n",
+		"null":            "~\n",
+	} {
+		tab, err := Load(write(t, body), rowKey, false)
+
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if tab.Len() != 0 {
+			t.Errorf("%s: %d rows, want none", name, tab.Len())
+		}
+		if _, ok := tab.Get("a"); ok {
+			t.Errorf("%s: an empty table matched a name", name)
+		}
+	}
+}
+
+func TestLoad_ARowThatIsNotAMapping_FailsAndNamesTheRow(t *testing.T) {
+	p := write(t, "- {key: a}\n- just text\n")
+
+	_, err := Load(p, rowKey, false)
+
+	if err == nil || !strings.Contains(err.Error(), "row 2") {
+		t.Fatalf("err = %v, want it to name row 2", err)
+	}
+}
+
+func TestLoad_AFileThatIsNotAList_StillFails(t *testing.T) {
+	_, err := Load(write(t, "key: a\n"), rowKey, false)
+
+	if err == nil || !strings.Contains(err.Error(), "list") {
+		t.Fatalf("err = %v, want a list error", err)
 	}
 }

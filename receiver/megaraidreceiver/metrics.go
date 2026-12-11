@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package megaraidreceiver
@@ -53,6 +53,8 @@ const (
 	typeLogicalDisk  = "logical_disk"
 	typePhysicalDisk = hwschema.TypePhysicalDisk
 	typeBattery      = "battery"
+	// noType is the type of a series that carries no hw.type.
+	noType = ""
 
 	errorOther      = "other"
 	errorPredictive = "predictive_failure"
@@ -148,12 +150,15 @@ type ident struct {
 	extra            []string
 }
 
+// put writes the identity of a component. An empty typ writes no hw.type, as for a temperature series.
 func (i ident) put(attrs pcommon.Map, typ string) {
 	attrs.PutStr(hwschema.AttrID, hwschema.ValidUTF8(i.id))
 	if i.name != "" {
 		attrs.PutStr(hwschema.AttrName, hwschema.ValidUTF8(i.name))
 	}
-	attrs.PutStr(hwschema.AttrType, typ)
+	if typ != "" {
+		attrs.PutStr(hwschema.AttrType, typ)
+	}
 	if i.parent != "" {
 		attrs.PutStr(hwschema.AttrParent, hwschema.ValidUTF8(i.parent))
 	}

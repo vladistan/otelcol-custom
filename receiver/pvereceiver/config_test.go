@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -43,7 +43,7 @@ func TestConfigNeedsAnEnabledScraper(t *testing.T) {
 	cfg := validConfig()
 	cfg.Resources.Enabled = false
 
-	assert.ErrorContains(t, cfg.Validate(), "resources or guests")
+	assert.ErrorContains(t, cfg.Validate(), "resources, guests or agent")
 }
 
 func TestEnabledScraperWithAnEmptyTokenKeyIsRejected(t *testing.T) {
@@ -137,4 +137,48 @@ func TestTokenSecretIsMaskedWhenTheConfigIsMarshalled(t *testing.T) {
 
 	assert.NotContains(t, fmt.Sprint(out.ToStringMap()), "resources-secret")
 	assert.Equal(t, configopaque.String("resources-secret"), cfg.Resources.TokenSecret)
+}
+
+func TestAgentDefaultsAreTheDocumentedOnes(t *testing.T) {
+	cfg := createDefaultConfig().(*Config)
+
+	assert.False(t, cfg.Agent.Enabled)
+	assert.Equal(t, 60*time.Second, cfg.Agent.CollectionInterval)
+	assert.Equal(t, 5*time.Second, cfg.Agent.Timeout)
+	assert.Equal(t, 16, cfg.Agent.MaxAddressesPerGuest)
+	assert.Equal(t, []string{"lo", "docker*", "br-*", "veth*", "virbr*", "cni*", "flannel*", "cali*"}, cfg.Agent.ExcludeInterfaces)
+}
+
+func TestAgentAloneIsAnEnabledScraper(t *testing.T) {
+	cfg := validConfig()
+	cfg.Resources.Enabled = false
+	cfg.Agent.Enabled, cfg.Agent.TokenID, cfg.Agent.TokenSecret = true, "otel@pve!agent", "s" // pragma: allowlist secret
+
+	assert.NoError(t, cfg.Validate())
+}
+
+func TestEnabledAgentNeedsATokenAndPositiveTimes(t *testing.T) {
+	for name, mutate := range map[string]func(*Config){
+		"token_id":            func(c *Config) { c.Agent.TokenID = "" },
+		"token_secret":        func(c *Config) { c.Agent.TokenSecret = "" },
+		"collection_interval": func(c *Config) { c.Agent.CollectionInterval = 0 },
+		"timeout":             func(c *Config) { c.Agent.Timeout = 0 },
+		"max_addresses":       func(c *Config) { c.Agent.MaxAddressesPerGuest = 0 },
+		"bad exclude pattern": func(c *Config) { c.Agent.ExcludeInterfaces = []string{"[a-"} },
+	} {
+		cfg := validConfig()
+		cfg.Agent.Enabled, cfg.Agent.TokenID, cfg.Agent.TokenSecret = true, "otel@pve!agent", "s" // pragma: allowlist secret
+		mutate(cfg)
+
+		assert.Error(t, cfg.Validate(), name)
+	}
+}
+
+func TestAgentTokenSecretIsMaskedWhenTheConfigIsMarshalled(t *testing.T) {
+	cfg := validConfig()
+	cfg.Agent.TokenSecret = "agent-secret" // pragma: allowlist secret
+	out := confmap.New()
+	require.NoError(t, out.Marshal(cfg))
+
+	assert.NotContains(t, fmt.Sprint(out.ToStringMap()), "agent-secret")
 }

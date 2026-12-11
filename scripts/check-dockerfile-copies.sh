@@ -13,15 +13,15 @@ unset CDPATH
 readonly PROGRAM="${0##*/}"
 
 die() {
-	echo "$PROGRAM: $*" >&2
-	exit 2
+  echo "$PROGRAM: $*" >&2
+  exit 2
 }
 
 [ $# -le 1 ] || die "usage: $PROGRAM [DIR]"
 if [ $# -eq 1 ]; then
-	dir="$1"
+  dir="$1"
 else
-	dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
+  dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
 fi
 [ -d "$dir" ] || die "$dir is not a directory"
 
@@ -31,27 +31,27 @@ dockerfiles=("$dir"/Dockerfile.*)
 failed=0
 checked=0
 for dockerfile in "${dockerfiles[@]}"; do
-	name="${dockerfile##*/}"
-	while read -r manifest; do
-		if [ ! -f "$dir/$manifest" ]; then
-			echo "FAIL: $name copies $manifest, which is not in $dir"
-			failed=1
-			continue
-		fi
-		while read -r top; do
-			checked=$((checked + 1))
-			if ! grep -Eq -- "^COPY[[:space:]]+(--[^[:space:]]+[[:space:]]+)*${top}/?[[:space:]]" "$dockerfile"; then
-				echo "FAIL: $name builds from $manifest, which replaces modules in ../../$top, but never copies $top"
-				failed=1
-			fi
-		done < <(sed -nE 's#^[[:space:]]*-[[:space:]]+[^[:space:]]+[[:space:]]+=>[[:space:]]+\.\./\.\./([^/[:space:]]+).*#\1#p' "$dir/$manifest" | sort -u)
-	done < <(sed -nE 's#^COPY[[:space:]]+(builder-[^[:space:]]+\.yaml)[[:space:]].*#\1#p' "$dockerfile")
+  name="${dockerfile##*/}"
+  while read -r manifest; do
+    if [ ! -f "$dir/$manifest" ]; then
+      echo "FAIL: $name copies $manifest, which is not in $dir"
+      failed=1
+      continue
+    fi
+    while read -r top; do
+      checked=$((checked + 1))
+      if ! grep -Eq -- "^COPY[[:space:]]+(--[^[:space:]]+[[:space:]]+)*${top}/?[[:space:]]" "$dockerfile"; then
+        echo "FAIL: $name builds from $manifest, which replaces modules in ../../$top, but never copies $top"
+        failed=1
+      fi
+    done < <(sed -nE 's#^[[:space:]]*-[[:space:]]+[^[:space:]]+[[:space:]]+=>[[:space:]]+\.\./\.\./([^/[:space:]]+).*#\1#p' "$dir/$manifest" | sort -u)
+  done < <(sed -nE 's#^COPY[[:space:]]+(builder-[^[:space:]]+\.yaml)[[:space:]].*#\1#p' "$dockerfile")
 done
 
 if [ "$checked" -eq 0 ]; then
-	die "no Dockerfile in $dir copies a builder manifest with local replaces; nothing was checked"
+  die "no Dockerfile in $dir copies a builder manifest with local replaces; nothing was checked"
 fi
 if [ "$failed" -ne 0 ]; then
-	exit 1
+  exit 1
 fi
 echo "PASS: $checked replace directories are copied by the Dockerfiles that use them"

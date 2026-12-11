@@ -1,3 +1,4 @@
+# cspell:ignore mdworker coreaudiod backupd
 # macOS edge sample (darwin/amd64): crash reports, the unified log and host metrics.
 # Run it as the root LaunchDaemon in docs/macos-edge.md: /Library/Logs and the
 # system log need root. Every component here builds on macOS; the Linux-only
@@ -33,6 +34,8 @@ receivers:
             enabled: false
       paging:
       load:
+      # Sends system.uptime, which the heartbeat gap query compares with otelcol.edge.heartbeat.
+      system:
       processes:
       disk:
       network:
@@ -42,6 +45,11 @@ receivers:
             enabled: false
   # Memory pressure level and available percent from two sysctl values; needs no root.
   macmempressure:
+    collection_interval: 60s
+  # Boot time as one log record and one gauge, written once when the collector starts; the cause comes from log show and needs no root.
+  macboot:
+  # One gauge at start and then every interval, with the collector start time; shows a host hang apart from a collector stall.
+  heartbeat:
     collection_interval: 60s
   # TCP connections by state and ephemeral port use from the kernel socket list; needs no root.
   tcpstate:
@@ -56,6 +64,28 @@ receivers:
         exclude_fs_types:
           match_type: strict
           fs_types: [devfs, autofs, nullfs]
+  # CPU and memory of a short list of named processes. The include list keeps the series under 50: with
+  # the three metrics below each process gives four series, so ten names give at most forty. It needs
+  # root (the LaunchDaemon runs as root); without root the other users' processes cannot be read, and
+  # mute_process_all_errors keeps those reads from logging an error every minute.
+  host_metrics/process:
+    collection_interval: 60s
+    scrapers:
+      process:
+        include:
+          match_type: strict
+          names: [kernel_task, launchd, WindowServer, logd, mds_stores, mdworker_shared, coreaudiod, backupd]
+        mute_process_all_errors: true
+        metrics:
+          process.cpu.time:
+            enabled: true
+          process.memory.usage:
+            enabled: true
+          process.memory.virtual:
+            enabled: true
+          # macOS gives no per-process disk counters; with the metric on every process would fail to read.
+          process.disk.io:
+            enabled: false
   # One record per report file. The pattern never matches, so a file stays one entry until it has
   # been quiet for force_flush_period; a file that is still being written is not sent half way. The
   # include list names every user folder, because the root daemon has no folder of its own. The brace
@@ -101,10 +131,15 @@ processors:
     check_interval: 1s
     limit_mib: 256
     spike_limit_mib: 64
+  # One write to the persistent queue per batch instead of per record: fewer, larger writes.
+  batch:
+    timeout: 10s
+    send_batch_size: 512
   resource_detection:
     detectors: [system]
     system:
-      hostname_sources: [os]
+      # cname first: one host.name whether the Mac answers to its short or its canonical name.
+      hostname_sources: [cname, os]
       resource_attributes:
         host.name:
           enabled: true
@@ -154,14 +189,26 @@ service:
       level: warn
   pipelines:
     metrics:
-      receivers: [host_metrics, host_metrics/filesystem, macmempressure, tcpstate, macthermal]
-      processors: [memory_limiter, normalizedload, resource_detection, resource/host, resourceversion]
+      receivers: [host_metrics, host_metrics/filesystem, host_metrics/process, macmempressure, tcpstate, macthermal]
+      processors: [memory_limiter, normalizedload, resource_detection, resource/host, resourceversion, batch]
+      exporters: [otlp_http]
+    metrics/heartbeat:
+      receivers: [heartbeat]
+      processors: [memory_limiter, normalizedload, resource_detection, resource/host, resourceversion, batch]
       exporters: [otlp_http]
     logs/macos_diag:
       receivers: [file_log/macos_diag]
-      processors: [memory_limiter, sourcetag/macos_diag, logshape/macos_diag, resource_detection, resource/host, resourceversion]
+      processors: [memory_limiter, sourcetag/macos_diag, logshape/macos_diag, resource_detection, resource/host, resourceversion, batch]
       exporters: [otlp_http]
     logs/macos_unified:
       receivers: [macos_log_stream]
-      processors: [memory_limiter, logshape/macos_unified, resource_detection, resource/host, resourceversion]
+      processors: [memory_limiter, logshape/macos_unified, resource_detection, resource/host, resourceversion, batch]
+      exporters: [otlp_http]
+    metrics/macos_boot:
+      receivers: [macboot]
+      processors: [memory_limiter, normalizedload, resource_detection, resource/host, resourceversion, batch]
+      exporters: [otlp_http]
+    logs/macos_boot:
+      receivers: [macboot]
+      processors: [memory_limiter, resource_detection, resource/host, resourceversion, batch]
       exporters: [otlp_http]

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package filestorage
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 )
 
 // bbolt starts a goroutine without a recover() while it opens a file, and a torn file makes that goroutine
@@ -46,11 +47,11 @@ func runCheck(path string, stderr io.Writer) int {
 		NoFreelistSync: true,
 		FreelistType:   bbolt.FreelistMapType,
 	})
-	if errors.Is(err, bbolt.ErrTimeout) {
+	if errors.Is(err, boltErrors.ErrTimeout) {
 		return checkExitBusy
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "open: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "open: %v\n", err)
 		return checkExitCorrupt
 	}
 	defer func() { _ = db.Close() }()
@@ -58,12 +59,12 @@ func runCheck(path string, stderr io.Writer) int {
 	code := 0
 	if viewErr := db.View(func(tx *bbolt.Tx) error {
 		for e := range tx.Check() {
-			fmt.Fprintf(stderr, "check: %v\n", e)
+			_, _ = fmt.Fprintf(stderr, "check: %v\n", e)
 			code = checkExitCorrupt
 		}
 		return nil
 	}); viewErr != nil {
-		fmt.Fprintf(stderr, "view: %v\n", viewErr)
+		_, _ = fmt.Fprintf(stderr, "view: %v\n", viewErr)
 		return checkExitCorrupt
 	}
 	return code

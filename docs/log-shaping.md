@@ -35,6 +35,7 @@ A journald record can arrive with a map body: the text under `text` or `MESSAGE`
 - A branch that shapes the text leaves a map: the shaped text goes back under the key it was read from, and every other key stays. The `journaldprocessor` of the gateway then finds the journal fields it maps to `host.id` and the process attributes.
 - `PRIORITY` is dropped only when the branch changed the severity, because the old value no longer matches the record. A branch that leaves the severity as it was keeps `PRIORITY`.
 - A string body is shaped as before, and no map is built.
+- The `journaldprocessor` needs the receiver's body to stay a map. A stanza parser inside the `journald` receiver that replaces the body with a parsed string (a container log parser, for example) must not run before it, or `container.id`, `container.name`, `service.name`, `log.source` and the image are lost. Put such a parser on the gateway `logshape` instead, before the edge processor is adopted.
 
 A record shaped once is left as it is by a second `logshape` pass at the gateway. `smartd` and `stallcheck` keep an existing `log.record.original`, so the second pass does not replace the raw line with the shaped body.
 
@@ -101,7 +102,7 @@ The detector tries the branches in this order. The first one that claims a recor
 | `calico` | a calico node line (`2026-11-19 22:53:59.699 [INFO][73] felix/summary.go 100: text`) | none |
 | `ssmagent` | an amazon-ssm-agent line (`2026-11-19 23:00:14.0871 WARN Component text`) | none |
 | `litellm` | a litellm proxy line (`23:01:21 - LiteLLM Proxy:INFO: file.py:12 - text`), with or without colour codes; the component name may have several words (`LiteLLM`, `LiteLLM Router`) | none |
-| `stderrhint` | the last text branch: a journal record of a container (`log.source` `journal`, `container.*` in the resource) with the severity ERROR that no branch found a level for | none |
+| `stderrhint` | the last text branch: a journal record of a container (`log.source` `journal`, `container.*` in the resource) with the severity ERROR that no branch found a level for; also a PgBouncer line of any journal record with that severity | none |
 | `lldpd` | an lldpd neighbour record, a JSON body with `interface`, `chassis_id` and `port_id` | none |
 | `k8s` | a Kubernetes pod status line, an event as a JSON object (the `note` of the event, else its `message`) or as `k8s.event.*` attributes, or a record with Kubernetes lift keys | none |
 | `charon` | a strongSwan charon line (`07[IKE] <conn\|2> text`) of a record whose resource `service.name` is `strongswan-starter` or `charon` | `charonlogprocessor` |
@@ -208,6 +209,15 @@ in:    2026-11-19 19:47:24.232 UTC [708688] ERROR:  duplicate key value violates
 body:  duplicate key value violates unique constraint "example_key"
 sev:   ERROR
 attrs: process.pid=708688
+```
+
+A line that starts with `DETAIL:`, `STATEMENT:`, `HINT:` or `CONTEXT:` instead of a level is shaped on its own, and in a body of several lines the first line decides. The text after the colon is the Body, `process.pid` and the record time are set, and the text goes to `vstan.postgres.detail`, `.statement`, `.hint` or `.context` (the later lines fill the other three). The severity is INFO for `STATEMENT` and unset for the other three, which cannot know the level of the line before them. A `QUERY` or `LOCATION` line, a `csvlog` line and another `log_line_prefix` form stay unclaimed, as before.
+
+```text
+in:    2026-01-01 00:00:00.000 UTC [123] STATEMENT:  select 1
+body:  select 1
+sev:   INFO
+attrs: process.pid=123  vstan.postgres.statement=select 1
 ```
 
 **`redis`**
@@ -487,7 +497,7 @@ attrs: (resource: service.name=cron)
 
 A journald record of the identifier `CRON` with no tag keeps its text and gets the service `cron`.
 
-With `cron.drop` on, a record is dropped and counted in `otelcol_logshape_sampled_out` with the format `cron` when its text matches `MAIL \(mailed .* bytes of output but got status` or is exactly `)`, and either the `cron` branch claimed it or its `service.name` is `/usr/sbin/cron` or ends in `cron` (case-sensitive). The service is read from the resource, else from the record attributes, after the `syslog` branch has set it from the app name; the text is the body after the syslog unwrap, so an untagged syslog row of the cron service is dropped and the same text from another service is kept. Other `MAIL` lines are kept. With it off (the default) nothing is dropped. The option does not look at `net.peer.ip`; run it only in the pipeline of the firewall whose cron cannot mail job output.
+With `cron.drop` on, a record is dropped and counted in `otelcol_logshape_sampled_out` with the format `cron` when its text is exactly `)`, whatever its service, or when its text matches `MAIL \(mailed .* bytes of output but got status` and either the `cron` branch claimed it or its `service.name` is `/usr/sbin/cron` or ends in `cron` (case-sensitive). The service is read from the resource, else from the record attributes, after the `syslog` branch has set it from the app name; the text is the body after the syslog unwrap, so an untagged syslog row of the cron service is dropped and the same MAIL text from another service is kept. Other `MAIL` lines are kept. With it off (the default) nothing is dropped. With `cron.sources` empty (the default) the option does not look at `net.peer.ip`; run it only in the pipeline of the firewall whose cron cannot mail job output. Known cost of the lone `)` rule: a `)` line that is not the tail of a split cron line, such as the last line of a wrapped message of another program, is dropped as well. With `cron.sources` set to a list of exact `net.peer.ip` strings, the service does not matter: a record is dropped only when its `net.peer.ip` is in the list and its text matches the MAIL pattern or is exactly `)` (the text of the record after the other branches, but a `cron: )` body is not exactly `)`); a record with no `net.peer.ip` is kept. A CIDR range in the list fails the config validation.
 
 **`sshd`** and **`systemd`** read the identifier from the journald map body (`SYSLOG_IDENTIFIER`) and claim nothing without it. `systemd` also claims an identifier that starts with `systemd-` and keeps it as `service.name`, so `systemd-networkd` stays `systemd-networkd`. The shaped text goes back into the map under its key.
 
@@ -553,9 +563,9 @@ sev:   INFO
 attrs: process.pid=2957  (resource: service.name=gcfsd-v2)
 ```
 
-When the record carries the label `gcp.label.is_text_escaped` (as `true` or the text `true`), the escaped quotes of a node line are undone before `level=` and `msg=` are read, up to three layers (`\"` and `\\\"` both become `"`), so `msg=\"example message\"` gives the body `example message`. Backslashes still left before quotes are then removed from the Body (see below). A record without the label is read as written. A node line whose text starts with a klog header with a valid date (`I1123 02:00:02.000000 1234 server.go:55] ...`) goes to the `klog` branch: the Body loses the header, `code.file.path` and `code.line.number` carry the source position, the record time is the klog time, and the severity comes from the first letter (`I`, `W`, `E` or `F`). `service.name` and `process.pid` stay as the tag set them. A klog look-alike with no valid date (month 13, for example) is not handed over: its text keeps the `serialconsole` shape and the severity of the first letter. A record whose body is a map with no `text` or `MESSAGE` string passes unchanged.
+When the record carries the label `gcp.label.is_text_escaped` (as `true` or the text `true`), the escaped quotes of a node line are undone before `level=` and `msg=` are read, up to three layers (`\"` and `\\\"` both become `"`), so `msg=\"example message\"` gives the body `example message`. Backslashes still left before quotes are then removed from the Body (see below). A record without the label is read as written: a `msg="..."` value that holds `\"` still ends at its true closing quote, and the Body keeps the backslashes (`msg="unable \"x\" to open"` gives `unable \"x\" to open`). A node line whose text starts with a klog header with a valid date (`I1123 02:00:02.000000 1234 server.go:55] ...`) goes to the `klog` branch: the Body loses the header, `code.file.path` and `code.line.number` carry the source position, the record time is the klog time, and the severity comes from the first letter (`I`, `W`, `E` or `F`). `service.name` and `process.pid` stay as the tag set them. A klog look-alike with no valid date (month 13, for example) is not handed over: its text keeps the `serialconsole` shape and the severity of the first letter. A record whose body is a map with no `text` or `MESSAGE` string passes unchanged.
 
-A line with no `tag[pid]` part gets `service.name` from its shape: a kernel uptime line gives its program and `process.pid`, or `kernel`; a systemd progress line gives `systemd`: one that starts with the marker `[ OK ]`, `[FAILED]`, `[DEPEND]` or a running job marker of asterisks such as `[***]`, or with the verb `Starting`, `Stopping`, `Mounting`, `Unmounting`, `Started`, `Stopped`, `Mounted`, `Unmounted`, `Reached` or `Finished` followed by a space (`[FAILED]` ERROR, `[DEPEND]` WARN, a running job WARN, else INFO); a containerd dump line gives `containerd` (INFO unless a `level=` word says else); a PCI or EFI driver line gives `firmware`, with no severity. Other lines keep no `service.name`. A `[cloud.kubernetes.monitoring.proto.SerialportLog]` line gives `serialportlog` and INFO. A tagged line that starts with a date, a time and a level word takes that severity. A record that is only the `ESC M` cursor code is dropped. A `service.name` or severity the record already has is kept. With `gcp.label.is_text_escaped`, backslashes left before quotes are removed from the Body, except in text that holds JSON.
+A line with no `tag[pid]` part gets `service.name` from its shape: a kernel uptime line gives its program and `process.pid`, or `kernel`; a systemd progress line gives `systemd`: one that starts with the marker `[ OK ]`, `[FAILED]`, `[DEPEND]` or a running job marker of asterisks such as `[***]`, or with the verb `Starting`, `Stopping`, `Mounting`, `Unmounting`, `Started`, `Stopped`, `Stopped target`, `Mounted`, `Unmounted`, `Reached`, `Finished`, `Activating`, `Deactivating`, `Reloading`, `Reloaded`, `Listening on` or `Created slice` followed by a space and a word that is not plain lower-case text, or by any word when the line ends with a period (`Starting point of text` gets no service) (`[FAILED]` ERROR, `[DEPEND]` WARN, a running job WARN, else INFO); a containerd dump line gives `containerd` (INFO unless a `level=` word says else); a PCI or EFI driver line gives `firmware`, with no severity; a UEFI boot menu or TPM line gives `firmware` too, and INFO only when the record has no severity. The shapes are `Select Item: N x N`, `LogFormat - N x H`, `Tcg2Protocol = ...`, `Dxe...MeasureBootHandler - Success`, `Supported PCRs - Count`, `GetSupportedAndActivePcrs - Count` and `ReadPcr - N`; a text line such as `Select the item` gets none. Other lines keep no `service.name`. A `[cloud.kubernetes.monitoring.proto.SerialportLog]` line gives `serialportlog` and INFO. A tagged line that starts with a date, a time and a level word takes that severity. A record that is only the `ESC M` cursor code is dropped. A kernel line that reports a CPU going online or offline, a link coming up or ready, or a carrier acquired, lost, on or off gets INFO and keeps its service. So does every kernel line of the program `retag-preloaded-images.sh`, which writes its tag lines, its bare digests and a containerd deprecation notice there; a severity the record already has is kept. An installer line `YYYY-MM-DD HH:MM:SS LEVEL text`, also with `,ms` or a zone (`+0000`, `UTC`), takes the level word as its severity and gets no service; an indented continuation line gets none either. A row that no rule names keeps an empty `service.name`; there is no catch-all service. A `service.name` or severity the record already has is kept. With `gcp.label.is_text_escaped`, backslashes left before quotes are removed from the Body, except in text that holds JSON.
 
 **`logfmt`**
 
@@ -607,6 +617,14 @@ attrs: code.file.path=policy_registry.py  code.line.number=577
 in:    listening on 0.0.0.0:3000   (log.source=journal, container.id in the resource, severity ERROR from stderr)
 body:  listening on 0.0.0.0:3000
 sev:   unset
+```
+
+A PgBouncer line takes its own level word instead: a journal record with the severity ERROR whose text starts `YYYY-MM-DD HH:MM:SS.mmm ZONE [pid] LEVEL` with LEVEL `LOG`, `DEBUG`, `WARNING`, `ERROR` or `FATAL`, and whose `service.name` (resource, else record) holds `pgbouncer` or whose journal identifier is `pgbouncer`, gets INFO, DEBUG, WARN, ERROR or FATAL. The record needs no `container.*` key, and the text stays as it is. A line of that shape from another service is cleared as above, and a line of a record that is not of the journal is not touched.
+
+```text
+in:    2026-01-01 00:00:00.000 UTC [1] WARNING pooler error: no such database: appdb   (log.source=journal, service.name stack-pgbouncer-1, severity ERROR from stderr)
+body:  2026-01-01 00:00:00.000 UTC [1] WARNING pooler error: no such database: appdb
+sev:   WARN
 ```
 
 **`lldpd`**
@@ -767,6 +785,7 @@ A line that a standalone row interrupts (a console line in the middle of a hash 
 | `otelcol_logrecombine_glued` | Records made of two or more fragments. |
 | `otelcol_logrecombine_uid_not_rising` | Records whose uid did not rise above the previous one of their node. |
 | `otelcol_logrecombine_empty_dropped` | Empty records dropped after the glue. |
+| `otelcol_logrecombine_closed` | Sequences passed on, by label `close_reason`: `timeout`, `size`, `never_glue`, `short_row` or `new_first_row`. A bare row, a node eviction and the shutdown are not counted. |
 
 ### Python traceback in `full_message`
 
@@ -817,6 +836,7 @@ Code holds every default. A scalar in the configuration replaces it, a list exte
 | `macosdiag.original_max_bytes` | int | `16384` | The most bytes of a macOS report kept in `log.record.original`; a longer report is cut on a character boundary and gets `log.record.original.truncated`. A value below 1 fails validation. |
 | `macosdiag.panic_summary_max_bytes` | int | `256` | The most bytes of the first panic line kept in `macos.panic.summary`; a longer line is cut on a character boundary. A value below 1 fails validation. |
 | `macosunified.message_max_bytes` | int | `2048` | The most bytes of a macOS unified log message kept in the Body; a longer message is cut on a character boundary and gets `macos.message.truncated`. A value below 1 fails validation. |
+| `cron.sources` | list of strings | empty | Exact `net.peer.ip` strings, no CIDR (an entry with `/` or an empty entry fails the config validation). When it is not empty, `cron.drop` drops only the records of a listed address that match the MAIL pattern or are exactly `)`, whatever their service. A record with no `net.peer.ip` is kept. Empty keeps the service rule below. |
 | `cron.drop` | bool | `false` | Drops cron-claimed records, and records of a service named `/usr/sbin/cron` or ending in `cron`, whose text matches `MAIL \(mailed .* bytes of output but got status` or is a lone `)`. Off drops nothing. |
 | `severity_from_line.services` | list | none | The `service.name` values whose records arrive with severity 0. A listed record with no severity takes the level token of its line; a record with a severity keeps it. An empty entry fails validation and the message names its position. |
 | `normalize_severity_text` | bool | `false` | Upper-cases a non-empty `severity_text` of every record, then changes `WARNING` to `WARN`. An empty text and the severity number are untouched. It runs after the branches, so it also covers a text a branch or `severity_from_line` set. |
@@ -1077,11 +1097,44 @@ processors:
       drop: true
 ```
 
-Differences from the filter: `cron.drop` does not check `net.peer.ip`, so give it a pipeline of its own; it reads the text after the `cron: ` tag; and it needs a cron `service.name` for a line with no tag.
+Differences from the filter, with `cron.sources` empty: `cron.drop` does not check `net.peer.ip`, so a MAIL line or a lone `)` from another host is dropped and the option applies to the whole pipeline it is configured in, so give it a pipeline of its own; it reads the text after the `cron: ` tag, so `cron: )` is dropped where the filter kept it; and it needs a cron `service.name` for a MAIL line with no tag, so that line from another service is kept where the filter dropped it. A lone `)` of any service is dropped, as the filter does. Set `sources: ["192.0.2.7"]` (the address of the filter) and the option drops and keeps what the filter does.
 
 ### Container log parsers
 
-The edge container parsers for PostgreSQL, GoCD and litellm (a regular expression and a severity map each) were followed by one statement that built the HTTP body:
+The edge container parsers for PostgreSQL, GoCD and litellm (a regular expression and a severity map each) were followed by one statement that built the HTTP body. The parsers:
+
+```yaml
+# The edge container parsers as the parity test runs them. A parser with `match` reads only
+# the records that match; `ansi_strip` removes colour codes first; `body_from` moves one group to
+# the body; `rename_http` copies the HTTP groups to their dotted names. `severity_map` is shared.
+postgres:
+  regex: '^(?P<log_timestamp>[\d\-]+\s[\d:\.]+)\s+(?P<timezone>\w+)\s+\[(?P<pid>\d+)\]\s+(?P<log_level>\w+):\s*(?P<log_message>.*)'
+  body_from: log_message
+gocd:
+  regex: '^jvm\s+\d+\s+\|\s+(?P<log_timestamp>[\d\-]+\s[\d:,]+)\s+(?P<log_level>\w+)\s+\[(?P<component>[^\]]+)\]\s+(?P<class>[\w\.]+):(?P<line>\d+)\s+-\s+(?P<log_message>.*)'
+  body_from: log_message
+litellm_http:
+  match: '^(INFO|DEBUG|WARNING|ERROR|CRITICAL):\s+\d'
+  regex: '^(?P<log_level>\w+):\s+(?P<client_address>[\d\.]+):(?P<client_port>\d+)\s+-\s+"(?P<http_request_method>\w+)\s+(?P<url_path>\S+)\s+HTTP/[\d\.]+"?\s+(?P<http_response_status_code>\d+)'
+  rename_http: true
+litellm_app:
+  match: '- LiteLLM:'
+  ansi_strip: true
+  regex: '^\d{2}:\d{2}:\d{2}\s+-\s+(?P<component>\w+):(?P<log_level>\w+):\s+(?P<source_file>[^:]+):(?P<source_line>\d+)\s+-\s+(?P<log_message>.*)'
+  body_from: log_message
+severity_map:
+  debug: debug
+  info: info
+  statement: info
+  log: info
+  notice: info
+  warn: warn
+  warning: warn
+  error: error
+  fatal: fatal
+```
+
+The statement:
 
 ```yaml
 processors:

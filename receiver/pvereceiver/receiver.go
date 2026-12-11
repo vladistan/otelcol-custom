@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -25,6 +25,7 @@ type pveReceiver struct {
 
 	resources *resourcesScraper
 	guests    *guestsScraper
+	agent     *agentScraper
 	clients   []*apiClient
 	// nodeSource says where the guests node came from: "guests.node" or "host name".
 	nodeSource string
@@ -69,6 +70,20 @@ func newReceiver(settings receiver.Settings, cfg *Config) (*pveReceiver, error) 
 		r.clients = append(r.clients, client)
 		r.guests = newGuestsScraper(settings.Logger, cfg, client, node)
 	}
+	if cfg.Agent.Enabled {
+		client, err := newAPIClient(cfg, cfg.Agent.TokenID, cfg.Agent.TokenSecret)
+		if err != nil {
+			return nil, err
+		}
+		node := cfg.Agent.Node
+		if node == "" {
+			if node, err = localNode(); err != nil {
+				return nil, fmt.Errorf("agent.node is empty and the host name is unknown; set agent.node: %w", err)
+			}
+		}
+		r.clients = append(r.clients, client)
+		r.agent = newAgentScraper(settings.Logger, cfg, client, node)
+	}
 	return r, nil
 }
 
@@ -101,6 +116,9 @@ func (r *pveReceiver) Start(context.Context, component.Host) error {
 	if r.guests != nil {
 		r.run(ctx, r.cfg.Guests.CollectionInterval, r.sweepGuestsOnce)
 	}
+	if r.agent != nil {
+		r.run(ctx, r.cfg.Agent.CollectionInterval, r.sweepAgentOnce)
+	}
 	if r.guests != nil {
 		msg := "guests node"
 		if r.nodeSource == "host name" {
@@ -112,7 +130,7 @@ func (r *pveReceiver) Start(context.Context, component.Host) error {
 		r.logger.Warn("insecure_skip_verify is on: the PVE certificate is not verified")
 	}
 	r.logger.Info("pve receiver started",
-		zap.Bool("resources", r.resources != nil), zap.Bool("guests", r.guests != nil))
+		zap.Bool("resources", r.resources != nil), zap.Bool("guests", r.guests != nil), zap.Bool("agent", r.agent != nil))
 	return nil
 }
 
@@ -203,6 +221,22 @@ func (r *pveReceiver) sweepGuestsOnce(ctx context.Context) {
 	r.logScrapeError("guests", err)
 }
 
+// sweepAgentOnce runs one interval of the agent scraper.
+func (r *pveReceiver) sweepAgentOnce(ctx context.Context) {
+	md, err := r.agent.sweep(ctx, time.Now())
+	if ctx.Err() != nil {
+		return
+	}
+	metrics, _ := r.consumers()
+	if metrics != nil && md.MetricCount() > 0 {
+		r.cfg.applyMetrics(md)
+		if cerr := metrics.ConsumeMetrics(ctx, md); cerr != nil {
+			r.logger.Error("Failed to send PVE metrics", zap.String("scraper", "agent"), zap.Error(cerr))
+		}
+	}
+	r.logScrapeError("agent", err)
+}
+
 // logScrapeError writes one line for the failure of one interval: a WARN for a refused token or role, an
 // error for anything else. The text never holds the token secret.
 func (r *pveReceiver) logScrapeError(scraper string, err error) {
@@ -217,7 +251,7 @@ func (r *pveReceiver) logScrapeError(scraper string, err error) {
 			return
 		case http.StatusForbidden:
 			hint := "the resources token needs the PVEAuditor role on /"
-			if scraper == "guests" {
+			if scraper == "guests" || scraper == "agent" {
 				hint = privilegeMessage(apiErr)
 			}
 			r.logger.Warn("PVE refused the request (HTTP 403)", zap.String("scraper", scraper), zap.String("hint", hint), zap.Error(err))

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -137,9 +137,48 @@ func TestCron_DropOn_ServiceNameDropsAfterTheSyslogBranchSetsIt(t *testing.T) {
 	}
 }
 
-func TestCron_DropOn_OtherServiceKeepsTheSameText(t *testing.T) {
+func TestCron_DropOn_OtherServiceKeepsTheMailText(t *testing.T) {
 	for _, svc := range []string{"sshd", "/usr/sbin/Cron", "crond-x", ""} {
-		for _, line := range []string{"(root) MAIL (mailed 12 bytes of output but got status 0x0001)", ")"} {
+		res := map[string]any{}
+		if svc != "" {
+			res["service.name"] = svc
+		}
+		line := "(root) MAIL (mailed 12 bytes of output but got status 0x0001)"
+		if cronServiceDrops(t, cronDropConfig(true), input{body: line, resource: res}) {
+			t.Errorf("%q from %q was dropped", line, svc)
+		}
+	}
+}
+
+// A lone ")" is dropped whatever the service, with cron.sources empty or not: the rule needs no
+// other sign that the line is the tail of a split cron line.
+func TestCron_DropOn_LoneParenIsDroppedFromAnyService(t *testing.T) {
+	for _, svc := range []string{"sshd", "/usr/sbin/Cron", "crond-x", "app", ""} {
+		res := map[string]any{}
+		if svc != "" {
+			res["service.name"] = svc
+		}
+		if !cronServiceDrops(t, cronDropConfig(true), input{body: ")", resource: res}) {
+			t.Errorf("a lone paren from %q was kept with drop on", svc)
+		}
+		if cronServiceDrops(t, cronDropConfig(false), input{body: ")", resource: res}) {
+			t.Errorf("a lone paren from %q was dropped with drop off", svc)
+		}
+	}
+}
+
+// Known cost of the rule: a ")" that is not the tail of a split cron line, such as the last line of
+// a wrapped message of any program, is dropped as well.
+func TestCron_DropOn_LoneParenOfAnotherProgramIsDroppedKnownCost(t *testing.T) {
+	in := input{body: ")", resource: map[string]any{"service.name": "backup-job"}}
+	if !cronServiceDrops(t, cronDropConfig(true), in) {
+		t.Error("a lone paren of another program was kept")
+	}
+}
+
+func TestCron_DropOn_OrdinaryLinesAreKeptWhateverTheService(t *testing.T) {
+	for _, svc := range []string{"sshd", "/usr/sbin/cron", ""} {
+		for _, line := range []string{"Accepted publickey for root", "(root) CMD (/usr/local/bin/backup.sh)", "(", "()", "a)", ") x"} {
 			res := map[string]any{}
 			if svc != "" {
 				res["service.name"] = svc

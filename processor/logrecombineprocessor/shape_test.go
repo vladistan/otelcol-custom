@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logrecombineprocessor
@@ -57,7 +57,9 @@ func (s *recordSink) records() []plog.LogRecord {
 func startRecordProcessor(t *testing.T) (*logsProcessor, *recordSink) {
 	t.Helper()
 	sink := &recordSink{}
-	p, err := newLogsProcessor(processortest.NewNopSettings(component.MustNewType(typeStr)), createDefaultConfig().(*Config), sink)
+	cfg := createDefaultConfig().(*Config)
+	slowTimers(cfg)
+	p, err := newLogsProcessor(processortest.NewNopSettings(component.MustNewType(typeStr)), cfg, sink)
 	require.NoError(t, err)
 	require.NoError(t, p.Start(context.Background(), nil))
 	t.Cleanup(func() { assert.NoError(t, p.Shutdown(context.Background())) })
@@ -73,7 +75,7 @@ func TestDaemonLogfmtLines_EachStartAnEntry(t *testing.T) {
 	p, sink := startRecordProcessor(t)
 	send(t, p, journalLog("", "", "900", `time="2026-11-20T01:00:00.1+01:00" level=info msg="first"`))
 	send(t, p, journalLog("", "", "900", `time="2026-11-20T01:00:00.2+01:00" level=error msg="second"`))
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 2, "each logfmt line keeps its own record, and with it its own priority")
@@ -92,7 +94,7 @@ func TestPythonTraceback_IsOneErrorRecordWithTheException(t *testing.T) {
 	for _, l := range lines {
 		send(t, p, journalLog("bbbb", "py", "900", l))
 	}
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 1)
@@ -112,7 +114,7 @@ func TestTracebackAfterATimestampedLine_IsAlsoAnErrorRecord(t *testing.T) {
 	send(t, p, journalLog("bbbb", "py", "900", "2026-11-20T01:00:00 ERROR job failed"))
 	send(t, p, journalLog("bbbb", "py", "900", "Traceback (most recent call last):"))
 	send(t, p, journalLog("bbbb", "py", "900", "KeyError: 'id'"))
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 1)
@@ -125,7 +127,7 @@ func TestTracebackThatNeverEnds_IsFlushedAsOneErrorRecord(t *testing.T) {
 	p, sink := startRecordProcessor(t)
 	send(t, p, journalLog("bbbb", "py", "900", "Traceback (most recent call last):"))
 	send(t, p, journalLog("bbbb", "py", "900", `  File "app.py", line 3, in <module>`))
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 1)
@@ -146,7 +148,7 @@ func TestOtherTraceShapes_AreMergedByGapButNotMarkedAsExceptions(t *testing.T) {
 			for _, l := range lines {
 				send(t, p, journalLog("cccc", "app", "900", l))
 			}
-			settle()
+			settle(p)
 
 			got := sink.records()
 			require.Len(t, got, 1)
@@ -160,7 +162,7 @@ func TestOtherTraceShapes_AreMergedByGapButNotMarkedAsExceptions(t *testing.T) {
 func TestPlainRecord_KeepsItsSeverityAndGetsNoException(t *testing.T) {
 	p, sink := startRecordProcessor(t)
 	send(t, p, journalLog("bbbb", "web", "900", "2026-11-20T01:00:00 INFO served"))
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 1)
@@ -172,7 +174,7 @@ func TestPlainRecord_KeepsItsSeverityAndGetsNoException(t *testing.T) {
 func TestAnsiCodes_AreStrippedFromTheMessage(t *testing.T) {
 	p, sink := startRecordProcessor(t)
 	send(t, p, journalLog("bbbb", "web", "900", "2026-11-20T01:00:00 "+ansiRed+"red"+ansiReset+" alert"))
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 1)
@@ -183,7 +185,7 @@ func TestBlankRecords_AreDropped(t *testing.T) {
 	for _, blank := range []string{"   ", "\n\n", "\x1b[0m", "\r\n", `\r\n`, `\x1b[0m\r\n`} {
 		p, sink := startRecordProcessor(t)
 		send(t, p, journalLog("bbbb", "web", "900", blank))
-		settle()
+		settle(p)
 
 		assert.Empty(t, sink.records(), "blank %q", blank)
 	}
@@ -196,7 +198,7 @@ func TestPlainStringBody_HasItsAnsiStrippedAndBlankDropped(t *testing.T) {
 		ld.ResourceLogs().AppendEmpty().ScopeLogs().AppendEmpty().LogRecords().AppendEmpty().Body().SetStr(text)
 		send(t, p, ld)
 	}
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 1)
@@ -214,7 +216,7 @@ func TestShapeOptions_OffKeepTheRecordsAsTheyWere(t *testing.T) {
 
 	send(t, p, journalLog("bbbb", "web", "900", ansiRed+"red"))
 	send(t, p, journalLog("cccc", "web2", "901", "  "))
-	settle()
+	settle(p)
 
 	got := sink.records()
 	require.Len(t, got, 2)

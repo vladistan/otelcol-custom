@@ -15,61 +15,62 @@ readonly SCRATCH
 readonly LAUNCH="$SCRATCH/otelcol-edge-launch"
 cp "$ROOT/deploy/macos/otelcol-edge-launch" "$LAUNCH"
 chmod +x "$LAUNCH"
+# shellcheck disable=SC2154 # s is the loop variable inside the trap string
 trap 'for s in "$SCRATCH"/case.*/; do touch "${s}stop"; done; rm -rf "$SCRATCH"' EXIT
 
 failures=0
 pass() { echo "PASS: $1"; }
 fail() {
-	echo "FAIL: $1"
-	failures=$((failures + 1))
+  echo "FAIL: $1"
+  failures=$((failures + 1))
 }
 check() {
-	local name=$1
-	shift
-	if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi
+  local name=$1
+  shift
+  if "$@" >/dev/null 2>&1; then pass "$name"; else fail "$name"; fi
 }
 
 # wait_until SECONDS COMMAND...: polls a quarter second apart.
 wait_until() {
-	local limit=$(($1 * 4)) n=0
-	shift
-	until "$@" >/dev/null 2>&1; do
-		n=$((n + 1))
-		[ "$n" -le "$limit" ] || return 1
-		sleep 0.25
-	done
+  local limit=$(($1 * 4)) n=0
+  shift
+  until "$@" >/dev/null 2>&1; do
+    n=$((n + 1))
+    [ "$n" -le "$limit" ] || return 1
+    sleep 0.25
+  done
 }
 
 # new_case sets D to a fresh directory with a stub collector that runs until D/stop exists.
 new_case() {
-	D="$(mktemp -d "$SCRATCH/case.XXXXXX")"
-	cat >"$D/stub" <<'EOF'
+  D="$(mktemp -d "$SCRATCH/case.XXXXXX")"
+  cat >"$D/stub" <<'EOF'
 #!/bin/sh
 while [ ! -e "$STOPFILE" ]; do sleep 0.2; done
 EOF
-	chmod +x "$D/stub"
-	mkdir "$D/bin"
+  chmod +x "$D/stub"
+  mkdir "$D/bin"
 }
 
 # make_log FILE LINES writes numbered lines of 50 bytes; the last one ends in a newline.
 make_log() {
-	local i
-	: >"$1"
-	for ((i = 1; i <= $2; i++)); do printf 'line %03d xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$i" >>"$1"; done
+  local i
+  : >"$1"
+  for ((i = 1; i <= $2; i++)); do printf 'line %03d xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n' "$i" >>"$1"; done
 }
 
 # start_launcher runs the launcher with one-second checks and a 1000 byte limit.
 start_launcher() {
-	STOPFILE="$D/stop" OTELCOL_EDGE_BIN="$D/stub" OTELCOL_EDGE_CONFIG="$D/c.yaml" \
-		OTELCOL_EDGE_REPORT_DIRS="$D/none" OTELCOL_EDGE_LOG="$D/log" \
-		OTELCOL_EDGE_LOG_MAX_BYTES=1000 OTELCOL_EDGE_LOG_CHECK_SECS="${CHECK_SECS:-1}" \
-		PATH="${EXTRA_PATH:+$EXTRA_PATH:}$PATH" \
-		"$LAUNCH" >"$D/out" 2>"$D/err" &
-	pid=$!
+  STOPFILE="$D/stop" OTELCOL_EDGE_BIN="$D/stub" OTELCOL_EDGE_CONFIG="$D/c.yaml" \
+    OTELCOL_EDGE_REPORT_DIRS="$D/none" OTELCOL_EDGE_LOG="$D/log" \
+    OTELCOL_EDGE_LOG_MAX_BYTES=1000 OTELCOL_EDGE_LOG_CHECK_SECS="${CHECK_SECS:-1}" \
+    PATH="${EXTRA_PATH:+$EXTRA_PATH:}$PATH" \
+    "$LAUNCH" >"$D/out" 2>"$D/err" &
+  pid=$!
 }
 stop_launcher() {
-	touch "$D/stop"
-	wait "$pid" 2>/dev/null || true
+  touch "$D/stop"
+  wait "$pid" 2>/dev/null || true
 }
 inode() { ls -i "$1" | awk '{print $1}'; }
 gz_is() { [ "$(gunzip -c "$1")" = "$2" ]; }
@@ -107,7 +108,7 @@ start_launcher
 check "the newest archive is the rotated log" wait_until 8 bash -c 'gunzip -c "$1" | cmp -s - "$2"' _ "$D/log.1.gz" "$D/orig"
 stop_launcher
 for i in 1 2 3 4; do
-	check "archive $i moved to $((i + 1))" gz_is "$D/log.$((i + 1)).gz" "old$i"
+  check "archive $i moved to $((i + 1))" gz_is "$D/log.$((i + 1)).gz" "old$i"
 done
 check "the oldest archive is dropped" test ! -e "$D/log.6.gz"
 check "no temporary file is left" test "$(find "$D" -name 'log*' | wc -l | tr -d ' ')" -eq 6
@@ -152,7 +153,7 @@ stop_launcher
 check "the loop ends when the launcher ends" wait_until 15 gone
 
 if [ "$failures" -gt 0 ]; then
-	echo "$failures case(s) failed"
-	exit 1
+  echo "$failures case(s) failed"
+  exit 1
 fi
 echo "all cases passed"

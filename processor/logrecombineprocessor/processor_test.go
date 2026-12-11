@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logrecombineprocessor
@@ -71,6 +71,7 @@ func journalLog(containerID, container, pid, msg string) plog.Logs {
 func startProcessor(t *testing.T, mutate func(*Config)) (*logsProcessor, *sinkConsumer) {
 	t.Helper()
 	cfg := createDefaultConfig().(*Config)
+	slowTimers(cfg)
 	if mutate != nil {
 		mutate(cfg)
 	}
@@ -88,15 +89,21 @@ func send(t *testing.T, p *logsProcessor, ld plog.Logs) {
 	time.Sleep(time.Millisecond)
 }
 
-// settle waits for the gap timer to release every buffer.
-func settle() { time.Sleep(150 * time.Millisecond) }
+// slowTimers sets timeouts so long that the flush ticker never splits a group while a test sends.
+func slowTimers(cfg *Config) {
+	cfg.GapTimeout = time.Hour
+	cfg.MaxTimeout = time.Hour
+}
+
+// settle releases every buffer the way the gap timer would after the timeouts have passed.
+func settle(p *logsProcessor) { p.flushStale(time.Now().Add(2 * time.Hour)) }
 
 func TestTwoContainersWithOnePIDStaySeparate(t *testing.T) {
 	p, sink := startProcessor(t, nil)
 	send(t, p, journalLog("aaaa", "busy-app", "900", "request served"))
 	send(t, p, journalLog("bbbb", "otel-ac-test", "900", "hello"))
 	send(t, p, journalLog("bbbb", "otel-ac-test", "900", "second line"))
-	settle()
+	settle(p)
 
 	assert.ElementsMatch(t, []outRecord{
 		{"busy-app", "request served"},
@@ -110,7 +117,7 @@ func TestDaemonLineDoesNotAbsorbContainerLines(t *testing.T) {
 	for i := 1; i <= 7; i++ {
 		send(t, p, journalLog("bbbb", "otel-ac-test", "900", fmt.Sprintf("line %d", i)))
 	}
-	settle()
+	settle(p)
 
 	assert.ElementsMatch(t, []outRecord{
 		{"", "time=\"2026-11-15\" level=info msg=\"shim started\""},
@@ -123,7 +130,7 @@ func TestContainerContinuationLinesStillCombine(t *testing.T) {
 	send(t, p, journalLog("bbbb", "py", "900", "2026-11-15T14:00:01 ERROR failed"))
 	send(t, p, journalLog("bbbb", "py", "900", "Traceback (most recent call last):"))
 	send(t, p, journalLog("bbbb", "py", "900", "ValueError: boom"))
-	settle()
+	settle(p)
 
 	assert.Equal(t, []outRecord{
 		{"py", "2026-11-15T14:00:01 ERROR failed\nTraceback (most recent call last):\nValueError: boom"},
@@ -135,7 +142,7 @@ func TestNonContainerEntriesStillGroupByPID(t *testing.T) {
 	send(t, p, journalLog("", "", "42", "2026-11-15T14:00:01 service failed"))
 	send(t, p, journalLog("", "", "42", "  detail line"))
 	send(t, p, journalLog("", "", "43", "other process"))
-	settle()
+	settle(p)
 
 	assert.ElementsMatch(t, []outRecord{
 		{"", "2026-11-15T14:00:01 service failed\n  detail line"},
@@ -156,7 +163,7 @@ func TestEmptyContainerIdentifierKeepsPIDGrouping(t *testing.T) {
 	p, sink := startProcessor(t, func(cfg *Config) { cfg.ContainerIdentifier = "" })
 	send(t, p, journalLog("aaaa", "busy-app", "900", "request served"))
 	send(t, p, journalLog("bbbb", "otel-ac-test", "900", "hello"))
-	settle()
+	settle(p)
 
 	assert.Equal(t, []outRecord{{"busy-app", "request served\nhello"}}, sink.records())
 }

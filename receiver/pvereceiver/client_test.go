@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -244,4 +244,73 @@ func TestCloseDropsTheIdleConnections(t *testing.T) {
 	c.close()
 
 	require.Eventually(t, func() bool { return f.closedConns.Load() == 1 }, 5*time.Second, 5*time.Millisecond)
+}
+
+func TestPost_SendsAPostWithTheTokenHeaderAndDecodesTheAnswer(t *testing.T) {
+	f := newFakePVE(t, false)
+	f.ok("/api2/json/x", `{"data":{"ok":true}}`)
+	c := clientFor(t, []string{f.url()}, "", false)
+
+	var out map[string]any
+	require.NoError(t, c.post(context.Background(), "/x", time.Second, &out))
+
+	assert.Equal(t, []string{http.MethodPost}, f.methodList())
+	assert.Equal(t, []string{"PVEAPIToken=" + testTokenID + "=" + testSecret}, f.tokenList())
+	assert.Equal(t, map[string]any{"data": map[string]any{"ok": true}}, out)
+}
+
+func TestPost_ErrorTextNeverHoldsTheSecret(t *testing.T) {
+	f := newFakePVE(t, false)
+	f.set("/api2/json/x", http.StatusForbidden, "token "+testSecret+" is not allowed")
+	c := clientFor(t, []string{f.url()}, "", false)
+
+	var out map[string]any
+	err := c.post(context.Background(), "/x", time.Second, &out)
+
+	var apiErr *apiError
+	require.ErrorAs(t, err, &apiErr)
+	assert.NotContains(t, err.Error(), testSecret)
+}
+
+func TestPost_TimeoutIsTheAnswerAndMovesOnToNoOtherURL(t *testing.T) {
+	slow := newFakePVE(t, false)
+	slow.ok("/api2/json/x", `{"data":1}`)
+	slow.delay = 300 * time.Millisecond
+	fast := newFakePVE(t, false)
+	fast.ok("/api2/json/x", `{"data":1}`)
+	c := clientFor(t, []string{slow.url(), fast.url()}, "", false)
+
+	var out map[string]any
+	err := c.post(context.Background(), "/x", 50*time.Millisecond, &out)
+
+	require.Error(t, err)
+	assert.True(t, isTimeout(err))
+	assert.Zero(t, fast.countOf("/api2/json/x"), "no failover on a timeout")
+	assert.Equal(t, 1, slow.countOf("/api2/json/x"), "no retry")
+}
+
+func TestPost_DialErrorMovesOnToTheNextURL(t *testing.T) {
+	dead := httptest.NewServer(http.NotFoundHandler())
+	deadURL := dead.URL
+	dead.Close()
+	good := newFakePVE(t, false)
+	good.ok("/api2/json/x", `{"data":1}`)
+	c := clientFor(t, []string{deadURL, good.url()}, "", false)
+
+	var out map[string]any
+	require.NoError(t, c.post(context.Background(), "/x", time.Second, &out))
+}
+
+func TestPost_ServerErrorIsReturnedAtOnce(t *testing.T) {
+	first := newFakePVE(t, false)
+	first.set("/api2/json/x", http.StatusInternalServerError, "QEMU guest agent is not running")
+	second := newFakePVE(t, false)
+	second.ok("/api2/json/x", `{"data":1}`)
+	c := clientFor(t, []string{first.url(), second.url()}, "", false)
+
+	var out map[string]any
+	err := c.post(context.Background(), "/x", time.Second, &out)
+
+	require.True(t, isAgentNotRunning(err))
+	assert.Zero(t, second.countOf("/api2/json/x"))
 }

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package flowlogexporter
@@ -31,7 +31,7 @@ func TestManifest_TheGatewayListsTheReceiverAndTheExporterWithTheirLocalReplaces
 	for _, line := range []string{
 		"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/netflowreceiver => ../../receiver/netflowreceiver",
 		"github.com/vladistan/otelcol-custom/exporter/flowlogexporter => ../../exporter/flowlogexporter",
-		"gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/netflowreceiver v0.164.1",
+		"gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/netflowreceiver v0.166.0",
 		"gomod: github.com/vladistan/otelcol-custom/exporter/flowlogexporter v0.0.0",
 	} {
 		assert.Contains(t, gateway, line)

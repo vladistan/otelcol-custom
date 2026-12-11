@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package main
@@ -23,7 +23,7 @@ func runRescrub(args []string, random io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() != 2 {
-		fmt.Fprintln(stderr, "usage: megaraid-capture rescrub [-salt SALT] IN_DIR OUT_DIR")
+		_, _ = fmt.Fprintln(stderr, "usage: megaraid-capture rescrub [-salt SALT] IN_DIR OUT_DIR")
 		return 2
 	}
 	in, out := fs.Arg(0), fs.Arg(1)
@@ -31,26 +31,26 @@ func runRescrub(args []string, random io.Reader, stdout, stderr io.Writer) int {
 	if *salt == "" {
 		saltBytes = make([]byte, 16)
 		if _, err := io.ReadFull(random, saltBytes); err != nil {
-			fmt.Fprintln(stderr, "megaraid-capture: cannot read random bytes for the salt:", err)
+			_, _ = fmt.Fprintln(stderr, "megaraid-capture: cannot read random bytes for the salt:", err)
 			return 1
 		}
 	}
 	if _, err := os.Lstat(out); err == nil {
-		fmt.Fprintf(stderr, "megaraid-capture: %s exists; refusing to write into it\n", out)
+		_, _ = fmt.Fprintf(stderr, "megaraid-capture: %s exists; refusing to write into it\n", out)
 		return 1
 	}
 	if err := rescrubDir(in, out, saltBytes); err != nil {
-		fmt.Fprintln(stderr, "megaraid-capture:", err)
+		_, _ = fmt.Fprintln(stderr, "megaraid-capture:", err)
 		return 1
 	}
 	if problems := verifyDir(out); len(problems) > 0 {
 		for _, p := range problems {
-			fmt.Fprintln(stderr, "unscrubbed:", p)
+			_, _ = fmt.Fprintln(stderr, "unscrubbed:", p)
 		}
-		fmt.Fprintf(stderr, "megaraid-capture: rescrub failed: %s was written but does not verify\n", out)
+		_, _ = fmt.Fprintf(stderr, "megaraid-capture: rescrub failed: %s was written but does not verify\n", out)
 		return 1
 	}
-	fmt.Fprintln(stdout, out)
+	_, _ = fmt.Fprintln(stdout, out)
 	return 0
 }
 

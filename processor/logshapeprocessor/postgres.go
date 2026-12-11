@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -54,7 +54,7 @@ func (b *postgresBranch) parse(r *rec) error {
 		putNonEmpty(a, "vstan.postgres.context", info.Context)
 	}
 	if b.cfg.AdjustSeverity {
-		if level, ok := severity.FromSource(severity.Postgres, info.Level); ok {
+		if level, ok := severity.FromSource(severity.Postgres, severityWord(info)); ok {
 			r.lr.SetSeverityNumber(plog.SeverityNumber(level.Number))
 			r.lr.SetSeverityText(level.Text)
 		}
@@ -68,4 +68,16 @@ func (b *postgresBranch) parse(r *rec) error {
 		r.lr.Body().SetStr(text)
 	}
 	return nil
+}
+
+// severityWord is the level word of the severity table. A standalone STATEMENT line gives INFO. A DETAIL,
+// HINT or CONTEXT line gives none, because it cannot know the level of the line before it.
+func severityWord(info *postgres.PostgresLogInfo) string {
+	switch info.StandaloneKind {
+	case "":
+		return info.Level
+	case "statement":
+		return "INFO"
+	}
+	return ""
 }

@@ -4,21 +4,21 @@
 # Compiles a collector, so it takes a few minutes.
 #
 # Usage: test/scrape/validate-scrape.sh
-# Env: OCB_VERSION overrides the builder version (default 0.164.0).
+# Env: OCB_VERSION overrides the builder version (default 0.166.0).
 # Exit: 0 the config validates, 1 validation or build failed.
 set -euo pipefail
 unset CDPATH
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 readonly ROOT
-readonly OCB_VERSION="${OCB_VERSION:-0.164.0}"
+readonly OCB_VERSION="${OCB_VERSION:-0.166.0}"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$ROOT"
 mkdir -p build
 sed -E 's#^([[:space:]]*output_path:).*#\1 ./build/scratch-scrape#; /skip_compilation/d' \
-	builder-scrape.yaml >"$work/builder.yaml"
+  builder-scrape.yaml >"$work/builder.yaml"
 go run "go.opentelemetry.io/collector/cmd/builder@v${OCB_VERSION}" --config "$work/builder.yaml"
 
 export OTEL_MAIN_OTLP_ENDPOINT=http://otel-hub.example:4318 AWS_REGION=us-east-1
@@ -29,7 +29,7 @@ export S3ACCESS_SQS_URL=https://sqs.us-east-1.amazonaws.com/111122223333/s3acces
 export ALB_BUCKET=alb-bucket ALB_PREFIX=elb/
 export ALB_SQS_URL=https://sqs.us-east-1.amazonaws.com/111122223333/alb
 export AUTH0_SQS_URL=https://sqs.eu-central-1.amazonaws.com/111122223333/auth0
-export AUTH0_SQS_REGION=eu-central-1 AUTH0_ROLE_ARN= AUTH0_EXTERNAL_ID=
+export AUTH0_SQS_REGION=eu-central-1 AUTH0_ROLE_ARN='' AUTH0_EXTERNAL_ID=''
 export GCP_PROJECT=proj-example
 export GCP_MON_PROJECT_A=proj-example-a GCP_MON_PROJECT_B=proj-example-b
 export GCP_CLOUDRUN_SUBSCRIPTION=projects/proj-example/subscriptions/cloudrun

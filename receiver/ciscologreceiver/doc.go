@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package ciscologreceiver implements a receiver that parses Cisco device logs
 // (switches, APs, routers) with proper field extraction.
 //

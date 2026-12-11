@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // cspell:ignore macos
@@ -30,8 +30,8 @@ const (
 	scopeName = "github.com/vladistan/otelcol-custom/receiver/macoslogstreamreceiver"
 	cursorKey = "last_event_time"
 	recentKey = "recent_events"
-	// saveInterval bounds the storage writes; a collector killed hard repeats at most this much.
-	saveInterval = 5 * time.Second
+	// defaultSaveInterval bounds the storage writes; a collector killed hard repeats at most this much.
+	defaultSaveInterval = 5 * time.Second
 	// attachWait is how long a backfill waits for the stream before it runs anyway.
 	attachWait = 10 * time.Second
 	// A refused record is offered again after a delay that doubles between these.
@@ -184,16 +184,16 @@ func (r *logStreamReceiver) openStorage(ctx context.Context, host component.Host
 	return nil
 }
 
-// save writes the resume time when it moved; unless forced, at most once per saveInterval.
+// save writes the resume time when it moved; unless forced, at most once per save_interval.
 func (r *logStreamReceiver) save(ctx context.Context, force bool) error {
 	r.saveMu.Lock()
 	defer r.saveMu.Unlock()
 	at, now := r.position.resume(), r.clock.Now()
-	if r.client == nil || at.IsZero() || (!force && now.Sub(r.savedAt) < saveInterval) {
+	if r.client == nil || at.IsZero() || (!force && now.Sub(r.savedAt) < r.cfg.SaveInterval) {
 		return nil
 	}
 	// The keys go first: with old time and new keys a backfill repeats nothing.
-	if err := r.client.Set(ctx, recentKey, r.position.snapshot()); err != nil {
+	if err := r.client.Set(ctx, recentKey, r.position.snapshot(r.cfg.MaxSavedKeys)); err != nil {
 		return fmt.Errorf("save the event keys: %w", err)
 	}
 	if err := r.client.Set(ctx, cursorKey, []byte(at.Format(time.RFC3339Nano))); err != nil {

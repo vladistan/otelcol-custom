@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package journaldparity compares the container identity operators of the edge role with the
@@ -313,15 +313,8 @@ func TestParity_FixtureRecords_DifferOnlyInTheApprovedFields(t *testing.T) {
 
 // TestMigrationSnippet_NamesTheOptionLines checks the doc block an operator copies.
 func TestMigrationSnippet_NamesTheOptionLines(t *testing.T) {
-	doc, err := os.ReadFile("../../processor/journaldprocessor/README.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	snippet, err := ottlparity.MigrationSnippet(string(doc))
-	if err != nil {
-		t.Fatal(err)
-	}
+	oldConfig, newConfig := migrationBlocks(t)
+	snippet := oldConfig + newConfig
 
 	for _, want := range []string{"container_identity: true", "set_resource: true", "array_to_string", "resource[\"service.name\"]"} {
 		if !strings.Contains(snippet, want) {

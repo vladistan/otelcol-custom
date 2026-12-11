@@ -1,3 +1,3 @@
 module github.com/vladistan/otelcol-custom/processor/internal/probesample
 
-go 1.25.0
+go 1.26.0

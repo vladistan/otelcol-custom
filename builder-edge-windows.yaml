@@ -54,29 +54,29 @@ replaces:
 # =============================================================================
 extensions:
   # Health check endpoint for monitoring
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/healthcheckextension v0.166.0
   # Debug endpoints (/debug/tracez, /debug/pipelinez)
-  - gomod: go.opentelemetry.io/collector/extension/zpagesextension v0.164.0
+  - gomod: go.opentelemetry.io/collector/extension/zpagesextension v0.166.0
   # Persistent queue storage and event-log bookmarks (survive restarts)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage v0.166.0
 # =============================================================================
 # Receivers - Edge-specific sources only
 # =============================================================================
 receivers:
   # --- Logs ---
   # File-based logs (application logs)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.166.0
   # Windows Event Log channels
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowseventlogreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowseventlogreceiver v0.166.0
   # One log record per new file under watched directories
   - gomod: github.com/vladistan/otelcol-custom/receiver/fswatchreceiver v0.0.0
   # --- Metrics ---
   # Host metrics (CPU, memory, network, filesystem, paging, process)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/hostmetricsreceiver v0.166.0
   # Windows performance counters
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowsperfcountersreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowsperfcountersreceiver v0.166.0
   # SQL Server on one host (direct connection; query text is dropped in the sample config)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/sqlserverreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/sqlserverreceiver v0.166.0
   # NVIDIA GPU metrics through nvml.dll (no cgo)
   - gomod: github.com/vladistan/otelcol-custom/receiver/gpureceiver v0.0.0
   # Physical disk health through DeviceIoControl (no external program)
@@ -84,28 +84,28 @@ receivers:
   # Daily hardware facts (CPU, memory modules, board, drives, GPU) as info gauges
   - gomod: github.com/vladistan/otelcol-custom/receiver/inventoryreceiver v0.0.0
   # TCP connectivity probe (IPv4 and bracketed IPv6 targets)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/tcpcheckreceiver v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/tcpcheckreceiver v0.166.0
 # =============================================================================
 # Processors - Minimal processing for edge
 # =============================================================================
 processors:
   # --- Core ---
   # Batch telemetry for network efficiency
-  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.164.0
+  - gomod: go.opentelemetry.io/collector/processor/batchprocessor v0.166.0
   # Prevent OOM conditions
-  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.164.0
+  - gomod: go.opentelemetry.io/collector/processor/memorylimiterprocessor v0.166.0
   # --- Resource ---
   # Auto-detect host info (hostname, OS, etc.)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor v0.166.0
   # Add/modify resource attributes (for resource/host config)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor v0.166.0
   # --- Transform ---
   # OTTL-based metric/log transformations
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.166.0
   # OTTL-based filtering (drop low-resource process metrics)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor v0.166.0
   # Modify log/metric attributes (upsert, delete, extract, convert, hash)
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.166.0
   # --- Custom (local) ---
   # Normalized load average (load / CPU count)
   - gomod: github.com/vladistan/otelcol-custom/processor/normalizedloadprocessor v0.0.0
@@ -127,21 +127,21 @@ processors:
 # =============================================================================
 exporters:
   # OTLP gRPC (edge → gateway via gRPC)
-  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.164.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlpexporter v0.166.0
   # OTLP HTTP (edge → gateway via HTTP/protobuf)
-  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.164.0
+  - gomod: go.opentelemetry.io/collector/exporter/otlphttpexporter v0.166.0
   # File exporter for local metrics validation
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/fileexporter v0.164.1
+  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/exporter/fileexporter v0.166.0
   # Debug output for troubleshooting
-  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.164.0
+  - gomod: go.opentelemetry.io/collector/exporter/debugexporter v0.166.0
 # =============================================================================
 # Providers - the five that cmd/otelcol-custom registers. An explicit list replaces the builder default, so
 # every provider the entrypoint imports is named here to keep its pinned version; check-edge-windows-manifest
 # compares the list with the imports of main.go.
 # =============================================================================
 providers:
-  - gomod: go.opentelemetry.io/collector/confmap/provider/envprovider v1.70.0
-  - gomod: go.opentelemetry.io/collector/confmap/provider/fileprovider v1.70.0
-  - gomod: go.opentelemetry.io/collector/confmap/provider/httpprovider v1.70.0
-  - gomod: go.opentelemetry.io/collector/confmap/provider/httpsprovider v1.70.0
-  - gomod: go.opentelemetry.io/collector/confmap/provider/yamlprovider v1.70.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/envprovider v1.72.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/fileprovider v1.72.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/httpprovider v1.72.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/httpsprovider v1.72.0
+  - gomod: go.opentelemetry.io/collector/confmap/provider/yamlprovider v1.72.0

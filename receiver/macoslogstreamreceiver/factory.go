@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // cspell:ignore macos
@@ -40,6 +40,8 @@ func createDefaultConfig() component.Config {
 		Predicate:       defaultPredicate,
 		MaxLogAge:       time.Hour,
 		MaxLineBytes:    1 << 20,
+		SaveInterval:    defaultSaveInterval,
+		MaxSavedKeys:    defaultMaxSaved,
 		RestartMinDelay: time.Second,
 		RestartMaxDelay: time.Minute,
 	}

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package ippreceiver
@@ -15,6 +15,8 @@ import (
 	"go.opentelemetry.io/collector/consumer"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/receiver/receivertest"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 )
 
 // arrival is one batch with the time the receiver delivered it.
@@ -139,4 +141,111 @@ func TestRetry_ASecondPrintersPollStartsOnTime(t *testing.T) {
 	assert.Less(t, a[0].at.Sub(start), 100*time.Millisecond, "the first poll of the second printer is not held up by the retry")
 	assert.Less(t, a[1].at.Sub(start), interval+150*time.Millisecond, "its second poll comes at the interval")
 	assert.Equal(t, 1.0, a[0].point.value)
+}
+
+// startCounted runs the receiver with its own telemetry read by the returned reader.
+func startCounted(t *testing.T, cfg *Config) (*timedSink, sdkmetric.Reader) {
+	t.Helper()
+	reader := sdkmetric.NewManualReader()
+	settings := receivertest.NewNopSettings(NewFactory().Type())
+	settings.MeterProvider = sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	sink := &timedSink{}
+	next, err := consumer.NewMetrics(sink.consume)
+	require.NoError(t, err)
+	r, err := NewFactory().CreateMetrics(context.Background(), settings, cfg, next)
+	require.NoError(t, err)
+	require.NoError(t, r.Start(context.Background(), componenttest.NewNopHost()))
+	t.Cleanup(func() { require.NoError(t, r.Shutdown(context.Background())) })
+	return sink, reader
+}
+
+func retryCount(t *testing.T, reader sdkmetric.Reader, printer string) int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(context.Background(), &rm))
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != retriesMetric {
+				continue
+			}
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			require.True(t, ok)
+			for _, dp := range sum.DataPoints {
+				if v, found := dp.Attributes.Value("printer"); found && v.AsString() == printer {
+					return dp.Value
+				}
+			}
+		}
+	}
+	return 0
+}
+
+func TestRetryCounter_OneTimeoutThenAnswerCountsOneRetry(t *testing.T) {
+	p := newFakePrinter(t, healthyAttrs()...)
+	p.hangNext(1)
+	sink, reader := startCounted(t, retryConfig(2*time.Second, 100*time.Millisecond, Printer{Name: "lab-a", Endpoint: p.endpoint()}))
+
+	first := firstArrival(t, sink, "lab-a")
+
+	assert.Equal(t, 1.0, first.point.value)
+	assert.Equal(t, int64(1), retryCount(t, reader, "lab-a"))
+}
+
+func TestRetryCounter_TwoTimeoutsCountOneRetryAndReachableZero(t *testing.T) {
+	p := newFakePrinter(t, healthyAttrs()...)
+	p.hangNext(2)
+	sink, reader := startCounted(t, retryConfig(2*time.Second, 100*time.Millisecond, Printer{Name: "lab-a", Endpoint: p.endpoint()}))
+
+	first := firstArrival(t, sink, "lab-a")
+
+	assert.Equal(t, 0.0, first.point.value)
+	assert.Equal(t, int64(1), retryCount(t, reader, "lab-a"), "one retry attempt, not one per timeout")
+}
+
+func TestRetryCounter_HealthyPollCountsNothing(t *testing.T) {
+	p := newFakePrinter(t, healthyAttrs()...)
+	sink, reader := startCounted(t, retryConfig(2*time.Second, 100*time.Millisecond, Printer{Name: "lab-a", Endpoint: p.endpoint()}))
+
+	first := firstArrival(t, sink, "lab-a")
+
+	assert.Equal(t, 1.0, first.point.value)
+	assert.Zero(t, retryCount(t, reader, "lab-a"))
+}
+
+func TestRetryCounter_ErrorThatIsNotATimeoutCountsNothing(t *testing.T) {
+	p := newFakePrinter(t, healthyAttrs()...)
+	p.set(0x0400, 0)
+	sink, reader := startCounted(t, retryConfig(2*time.Second, 100*time.Millisecond, Printer{Name: "lab-a", Endpoint: p.endpoint()}))
+
+	firstArrival(t, sink, "lab-a")
+
+	assert.Zero(t, retryCount(t, reader, "lab-a"))
+}
+
+// The first request outlasts the interval, so no retry is made and none is counted.
+func TestRetryCounter_FirstRequestThatUsedTheIntervalCountsNothing(t *testing.T) {
+	p := newFakePrinter(t, healthyAttrs()...)
+	p.hangNext(1)
+	sink, reader := startCounted(t, retryConfig(150*time.Millisecond, 300*time.Millisecond, Printer{Name: "lab-a", Endpoint: p.endpoint()}))
+
+	first := firstArrival(t, sink, "lab-a")
+
+	assert.Equal(t, 0.0, first.point.value)
+	assert.Zero(t, retryCount(t, reader, "lab-a"))
+}
+
+func TestRetryCounter_CountsPerPrinter(t *testing.T) {
+	sleeper := newFakePrinter(t, healthyAttrs()...)
+	sleeper.hangNext(1)
+	fast := newFakePrinter(t, healthyAttrs()...)
+	sink, reader := startCounted(t, retryConfig(2*time.Second, 100*time.Millisecond,
+		Printer{Name: "sleeper", Endpoint: sleeper.endpoint()},
+		Printer{Name: "fast", Endpoint: fast.endpoint()},
+	))
+
+	firstArrival(t, sink, "sleeper")
+	firstArrival(t, sink, "fast")
+
+	assert.Equal(t, int64(1), retryCount(t, reader, "sleeper"))
+	assert.Zero(t, retryCount(t, reader, "fast"))
 }

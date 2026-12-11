@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package cloudtrailparity compares the 0.3.19 output of CloudTrail rows with the output of the current

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -428,4 +428,66 @@ func TestShutdownClosesTheIdleConnections(t *testing.T) {
 	require.NoError(t, r.Shutdown(context.Background()))
 
 	require.Eventually(t, func() bool { return f.closedConns.Load() >= 1 }, 5*time.Second, 5*time.Millisecond)
+}
+
+func agentOnlyConfig(f *fakePVE) *Config {
+	cfg := validConfig()
+	cfg.BaseURLs = []string{f.url()}
+	cfg.Resources.Enabled = false
+	cfg.Agent.Enabled, cfg.Agent.TokenID, cfg.Agent.TokenSecret = true, "otel@pve!agent", "agent-secret" // pragma: allowlist secret
+	cfg.Agent.Node, cfg.Agent.Timeout = "node1", time.Second
+	return cfg
+}
+
+func TestAgentScraperFeedsTheMetricsConsumer(t *testing.T) {
+	f := agentFake(t)
+	set, _ := settingsWithLogs()
+	metrics := new(consumertest.MetricsSink)
+	r, err := newReceiver(set, agentOnlyConfig(f))
+	require.NoError(t, err)
+	r.setMetrics(metrics)
+
+	r.sweepAgentOnce(context.Background())
+
+	require.Len(t, metrics.AllMetrics(), 1)
+	m := agentMetrics(metrics.AllMetrics()[0])
+	assert.Contains(t, m, "pve.guest.agent.up")
+	assert.Nil(t, r.guests)
+	assert.Nil(t, r.resources)
+}
+
+func TestAgentScraperRunsOnItsIntervalAfterStart(t *testing.T) {
+	f := agentFake(t)
+	old := initialDelay
+	initialDelay = 10 * time.Millisecond
+	t.Cleanup(func() { initialDelay = old })
+	set, _ := settingsWithLogs()
+	metrics := new(consumertest.MetricsSink)
+	cfg := agentOnlyConfig(f)
+	cfg.Agent.CollectionInterval = 100 * time.Millisecond
+	r, err := newReceiver(set, cfg)
+	require.NoError(t, err)
+	r.setMetrics(metrics)
+
+	require.NoError(t, r.Start(context.Background(), componenttest.NewNopHost()))
+	t.Cleanup(func() { _ = r.Shutdown(context.Background()) })
+
+	require.Eventually(t, func() bool { return len(metrics.AllMetrics()) >= 2 }, 5*time.Second, 10*time.Millisecond,
+		"the scraper runs again after one interval")
+}
+
+func TestAgentAuthErrorLogsOneWarnNamingThePrivilege(t *testing.T) {
+	f := agentFake(t)
+	f.set(agentPrefix+"/100/agent/ping", http.StatusForbidden, "Permission check failed (/vms/100, VM.GuestAgent.Audit)")
+	set, logs := settingsWithLogs()
+	r, err := newReceiver(set, agentOnlyConfig(f))
+	require.NoError(t, err)
+	r.setMetrics(consumertest.NewNop())
+
+	r.sweepAgentOnce(context.Background())
+
+	warns := logs.FilterLevelExact(zapcore.WarnLevel).All()
+	require.Len(t, warns, 1)
+	assert.Contains(t, allLogText(logs), "VM.GuestAgent.Audit")
+	assert.NotContains(t, allLogText(logs), "agent-secret")
 }

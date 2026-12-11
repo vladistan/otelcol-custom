@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -452,7 +452,7 @@ var missingPrivilege = regexp.MustCompile(`Permission check failed \([^,]+, ([^)
 // privilegeMessage names what a 403 on a guest agent call lacks. The PVE answer names the privilege when
 // it can; the text also lists both names, because the name differs by PVE version.
 func privilegeMessage(err *apiError) string {
-	msg := "the guests token needs VM.Audit plus VM.Monitor (PVE 8 and earlier) or VM.GuestAgent.Audit (PVE 9) on /vms"
+	msg := "the token needs VM.Audit plus VM.Monitor (PVE 8 and earlier) or VM.GuestAgent.Audit (PVE 9) on /vms"
 	if m := missingPrivilege.FindStringSubmatch(err.Message); m != nil {
 		return "PVE reports the missing privilege " + m[1] + "; " + msg
 	}

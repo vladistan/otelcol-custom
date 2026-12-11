@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Custom main.go for otelcol-custom with Sentry integration
 // This file replaces the OCB-generated main.go to add error tracking
 package main
@@ -327,6 +330,7 @@ func sentryClientOptions(environment string) sentry.ClientOptions {
 func main() {
 	// Set collector version for resourceversion processor
 	resourceversionprocessor.SetCollectorVersion(version)
+	resourceversionprocessor.SetCollectorCommit(commit)
 
 	// Get environment from env var, default to "production"
 	environment := os.Getenv("SENTRY_ENVIRONMENT")

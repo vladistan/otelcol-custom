@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package filterlogprocessor
@@ -59,7 +59,7 @@ func TestParseFilterLog_IPv4_TCP(t *testing.T) {
 	require.NotNil(t, info)
 
 	assert.Equal(t, "11", info.RuleID)
-	assert.Equal(t, "02f4bab031b57d1e30553ce08e0ec131", info.RuleTracker)
+	assert.Equal(t, "02f4bab031b57d1e30553ce08e0ec131", info.RuleTracker) // pragma: allowlist secret: pf rule tracker id
 	assert.Equal(t, "em1", info.Interface)
 	assert.Equal(t, "match", info.Reason)
 	assert.Equal(t, "block", info.Action)
@@ -92,7 +92,7 @@ func TestParseFilterLog_IPv4_UDP(t *testing.T) {
 	require.NotNil(t, info)
 
 	assert.Equal(t, "5", info.RuleID)
-	assert.Equal(t, "abc123def456", info.RuleTracker)
+	assert.Equal(t, "abc123def456", info.RuleTracker) // pragma: allowlist secret: pf rule tracker id
 	assert.Equal(t, "igb0", info.Interface)
 	assert.Equal(t, "pass", info.Action)
 	assert.Equal(t, "out", info.Direction)

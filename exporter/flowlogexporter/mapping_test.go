@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package flowlogexporter
@@ -200,7 +200,7 @@ func ddlColumns(t *testing.T) []string {
 	t.Helper()
 	f, err := os.Open("testdata/flow_log_columns.txt")
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var names []string
 	for s := bufio.NewScanner(f); s.Scan(); {
 		if name, _, ok := strings.Cut(s.Text(), " "); ok {

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tightvncprocessor
@@ -332,14 +332,17 @@ func TestEvent_TypesEachKeptLine(t *testing.T) {
 	}
 }
 
-func TestAttributes_ConnectionLineGivesClientAddressAndServerPort(t *testing.T) {
+func TestAttributes_ConnectionLineGivesClientAddressAndClientPortAndNoServerPort(t *testing.T) {
 	got := runOne(t, lineIncoming)
 
 	if v := attrString(got, "client.address"); v != "192.0.2.10" {
 		t.Errorf("client.address = %q, want 192.0.2.10", v)
 	}
-	if v := attrInt(got, "server.port"); v != 5900 {
-		t.Errorf("server.port = %d, want 5900", v)
+	if v := attrInt(got, "client.port"); v != 5900 {
+		t.Errorf("client.port = %d, want 5900", v)
+	}
+	if v := attrInt(got, "server.port"); v != -1 {
+		t.Errorf("server.port = %d, want it absent", v)
 	}
 }
 
@@ -349,8 +352,8 @@ func TestAttributes_ConnectionLineWithABadPortLeavesThePortOut(t *testing.T) {
 	if v := attrString(got, "client.address"); v != "192.0.2.10" {
 		t.Errorf("client.address = %q, want 192.0.2.10", v)
 	}
-	if v := attrInt(got, "server.port"); v != -1 {
-		t.Errorf("server.port = %d, want it absent", v)
+	if v := attrInt(got, "client.port"); v != -1 {
+		t.Errorf("client.port = %d, want it absent", v)
 	}
 }
 
@@ -380,6 +383,9 @@ func TestAttributes_ServerStartLineGivesServerAddressAndPort(t *testing.T) {
 	}
 	if v := attrInt(got, "server.port"); v != 5900 {
 		t.Errorf("server.port = %d, want 5900", v)
+	}
+	if v := attrInt(got, "client.port"); v != -1 {
+		t.Errorf("client.port = %d, want it absent", v)
 	}
 }
 

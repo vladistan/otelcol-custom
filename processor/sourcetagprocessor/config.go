@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package sourcetagprocessor
@@ -22,7 +22,11 @@ const (
 type Config struct {
 	Provider  string     `mapstructure:"provider"`
 	FilePaths []FilePath `mapstructure:"file_paths"`
+	// FileFallback is true when absent. False limits the file tags to the records whose path a row matches.
+	FileFallback *bool `mapstructure:"file_fallback"`
 }
+
+func (cfg *Config) fileFallback() bool { return cfg.FileFallback == nil || *cfg.FileFallback }
 
 // FilePath is one row of the path table: a record whose log.file.path contains the substring gets the
 // service.name and the log.source of the row. A row sets either or both. Rows are tried in order and the

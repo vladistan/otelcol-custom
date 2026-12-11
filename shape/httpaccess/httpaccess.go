@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package httpaccess reads access log lines (nginx, Influx httpd, oauth2-proxy, uvicorn) into one Entry.

@@ -16,32 +16,32 @@ trap 'rm -rf "$SCRATCH"' EXIT
 failures=0
 
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 expect_output() {
-	if grep -q -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -q -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # scratch_config NAME LINE : a directory with one config holding LINE under an snmp instance.
 scratch_config() {
-	mkdir -p "$SCRATCH/$1"
-	printf 'receivers:\n  snmp:\n    version: v3\n    %s\n' "$2" >"$SCRATCH/$1/c.yaml"
+  mkdir -p "$SCRATCH/$1"
+  printf 'receivers:\n  snmp:\n    version: v3\n    %s\n' "$2" >"$SCRATCH/$1/c.yaml"
 }
 
 expect_exit_code "the committed sample configs pass" 0 "$CHECK"

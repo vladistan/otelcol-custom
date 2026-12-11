@@ -1,0 +1,41 @@
+# Linux edge on a Proxmox VE node: the guest agent metrics pve.guest.agent.*.
+#
+# Validate: PVE_AGENT_TOKEN=x otelcol-edge validate --config test/configs/edge-pve-agent.yaml
+#
+# The token is read-only and the collector runs with no root. It needs VM.Monitor (PVE 8) or
+# VM.GuestAgent.Audit (PVE 9) on /vms; the host's PVE version decides which. The token secret reaches the
+# collector through a root-only environment file, for example /etc/otelcol/pve-agent.env (owner root, mode
+# 0600) with the line PVE_AGENT_TOKEN=<secret>, which the service manager loads as EnvironmentFile. The
+# secret is never in this file, in a log line or in the output. The CA file of the cluster is a config key;
+# `insecure_skip_verify` is not used.
+
+receivers:
+  pve:
+    base_urls:
+      - https://node1.example.com:8006
+    ca_file: /etc/otelcol/pve-ca.pem
+    agent:
+      enabled: true
+      token_id: otel@pve!agent
+      token_secret: ${env:PVE_AGENT_TOKEN}
+      node: node1
+      collection_interval: 60s
+      timeout: 5s
+      sweep_timeout: 25s
+      max_concurrency: 4
+      retain_last_for: 24h
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch: {}
+exporters:
+  debug:
+    verbosity: basic
+service:
+  pipelines:
+    metrics:
+      receivers: [pve]
+      processors: [memory_limiter, batch]
+      exporters: [debug]

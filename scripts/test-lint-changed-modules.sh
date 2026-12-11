@@ -15,12 +15,15 @@ trap 'rm -rf "$SCRATCH"' EXIT
 failures=0
 readonly TREE="$SCRATCH/tree"
 for m in receiver/alpha processor/beta processor/logrecombineprocessor; do
-	mkdir -p "$TREE/$m/internal/deep"
-	: >"$TREE/$m/go.mod"
-	: >"$TREE/$m/internal/deep/x.go"
-	: >"$TREE/$m/x.go"
+  mkdir -p "$TREE/$m/internal/deep"
+  : >"$TREE/$m/go.mod"
+  : >"$TREE/$m/internal/deep/x.go"
+  : >"$TREE/$m/x.go"
 done
 mkdir -p "$TREE/processor/rootstub" "$TREE/cmd"
+# The skip list of these cases is a scratch file, so they do not depend on the entries of the real one.
+printf '# reason: a module that stays off the lint run\nprocessor/logrecombineprocessor\n' >"$SCRATCH/skip-list.txt"
+export LINT_SKIP_FILE="$SCRATCH/skip-list.txt"
 : >"$TREE/go.mod"
 : >"$TREE/processor/rootstub/x.go"
 
@@ -35,27 +38,27 @@ chmod +x "$SCRATCH/stub"
 
 # plan NAME WANT_LINES ARGS... : dry run; compares the number of planned runs.
 plan() {
-	local name="$1" want="$2" got
-	shift 2
-	LINT_ROOT="$TREE" LINT_DRY_RUN=1 "$LINT" "$@" >"$SCRATCH/out" 2>&1 || true
-	got="$(grep -c . "$SCRATCH/out" || true)"
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want $want runs, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got
+  shift 2
+  LINT_ROOT="$TREE" LINT_DRY_RUN=1 "$LINT" "$@" >"$SCRATCH/out" 2>&1 || true
+  got="$(grep -c . "$SCRATCH/out" || true)"
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want $want runs, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 has_line() {
-	if grep -qxF -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no line $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -qxF -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no line $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 tab=$'\t'
@@ -76,33 +79,33 @@ has_line "the prefixed path maps to the module" "receiver/alpha${tab}./..."
 
 # Real runs through the stub.
 run_stub() {
-	: >"$SCRATCH/calls"
-	STUB_LOG="$SCRATCH/calls" LINT_CMD="$SCRATCH/stub" LINT_ROOT="$TREE" "$LINT" "$@" >"$SCRATCH/out" 2>&1
+  : >"$SCRATCH/calls"
+  STUB_LOG="$SCRATCH/calls" LINT_CMD="$SCRATCH/stub" LINT_ROOT="$TREE" "$LINT" "$@" >"$SCRATCH/out" 2>&1
 }
 
 run_stub receiver/alpha/x.go processor/beta/x.go
 echo "PASS: a passing stub exits 0"
 got="$(grep -c . "$SCRATCH/calls")"
 if [ "$got" -eq 2 ] && ! grep -q -- "allow-parallel-runners" "$SCRATCH/calls" && grep -q " run ./\.\.\.$" "$SCRATCH/calls"; then
-	echo "PASS: the stub got two plain runs"
+  echo "PASS: the stub got two plain runs"
 else
-	echo "FAIL: the stub calls are wrong"
-	sed 's/^/    /' "$SCRATCH/calls"
-	failures=$((failures + 1))
+  echo "FAIL: the stub calls are wrong"
+  sed 's/^/    /' "$SCRATCH/calls"
+  failures=$((failures + 1))
 fi
 
 got=0
 STUB_FAIL_IN=receiver/alpha STUB_LOG="$SCRATCH/calls" LINT_CMD="$SCRATCH/stub" LINT_ROOT="$TREE" \
-	"$LINT" receiver/alpha/x.go processor/beta/x.go >"$SCRATCH/out" 2>&1 || got=$?
+  "$LINT" receiver/alpha/x.go processor/beta/x.go >"$SCRATCH/out" 2>&1 || got=$?
 if [ "$got" -ne 0 ] && [ "$(grep -c . "$SCRATCH/calls")" -ge 2 ]; then
-	echo "PASS: a failing run exits non-zero and the other run still happens"
+  echo "PASS: a failing run exits non-zero and the other run still happens"
 else
-	echo "FAIL: a failing run (exit $got)"
-	failures=$((failures + 1))
+  echo "FAIL: a failing run (exit $got)"
+  failures=$((failures + 1))
 fi
 
 if [ "$failures" -ne 0 ]; then
-	echo "$failures case(s) failed"
-	exit 1
+  echo "$failures case(s) failed"
+  exit 1
 fi
 echo "all cases passed"

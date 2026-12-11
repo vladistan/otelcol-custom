@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package ippreceiver
@@ -14,7 +14,14 @@ import (
 	"go.opentelemetry.io/collector/consumer"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/receiver"
+	otelattr "go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.uber.org/zap"
+)
+
+const (
+	retriesMetric       = "otelcol_ipp_retries"
+	printerAttributeKey = "printer"
 )
 
 type ippReceiver struct {
@@ -23,6 +30,7 @@ type ippReceiver struct {
 	consumer consumer.Metrics
 	identity Identity
 	pollers  []*poller
+	retries  metric.Int64Counter
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -37,7 +45,13 @@ func newReceiver(settings receiver.Settings, cfg *Config, next consumer.Metrics)
 		}
 		pollers = append(pollers, pl)
 	}
+	retries, err := settings.MeterProvider.Meter(scopeName).Int64Counter(retriesMetric,
+		metric.WithDescription("Requests sent again after a timeout, by printer"), metric.WithUnit("{retry}"))
+	if err != nil {
+		settings.Logger.Warn("Cannot create the retry counter", zap.Error(err))
+	}
 	return &ippReceiver{
+		retries:  retries,
 		logger:   settings.Logger,
 		interval: cfg.CollectionInterval,
 		consumer: next,
@@ -85,13 +99,15 @@ func (r *ippReceiver) run(ctx context.Context, p *poller) {
 }
 
 // fetchWithRetry asks the printer and, after a timeout, asks once more for a printer that
-// sleeps. The retry stops at one collection interval after the poll began, so the poll ends
-// inside the interval; when the first request used the interval up there is no retry.
+// sleeps. The retry ends one collection interval after the poll starts, and each one is counted.
 func (r *ippReceiver) fetchWithRetry(ctx context.Context, p *poller) (map[string][]value, error) {
 	deadline := time.Now().Add(r.interval)
 	attrs, err := p.fetch(ctx)
 	if err == nil || !isTimeout(err) || ctx.Err() != nil || !time.Now().Before(deadline) {
 		return attrs, err
+	}
+	if r.retries != nil {
+		r.retries.Add(ctx, 1, metric.WithAttributes(otelattr.String(printerAttributeKey, p.name)))
 	}
 	retryCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()

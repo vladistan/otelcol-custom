@@ -1,10 +1,11 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tightvncprocessor
 
 import (
 	"context"
+	"time"
 
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/consumer"
@@ -27,7 +28,8 @@ func NewFactory() processor.Factory {
 
 func createDefaultConfig() component.Config {
 	return &Config{
-		TimeZone: "Local",
+		TimeZone:        "Local",
+		CloseTimeWindow: 30 * time.Second,
 		// "Recieved" is the server's own spelling; the prefix has to match the log text.
 		DropPrefixes: []string{
 			"Control client", "Recieved control message", "process memory usage",
@@ -60,5 +62,5 @@ func createLogsProcessor(
 	if err != nil {
 		return nil, err
 	}
-	return &processorImpl{prefixes: conf.DropPrefixes, loc: loc, next: nextConsumer, tel: tel}, nil
+	return &processorImpl{prefixes: conf.DropPrefixes, closeTimePrefixes: conf.CloseTimePrefixes, closeWindow: conf.CloseTimeWindow, loc: loc, next: nextConsumer, tel: tel}, nil
 }

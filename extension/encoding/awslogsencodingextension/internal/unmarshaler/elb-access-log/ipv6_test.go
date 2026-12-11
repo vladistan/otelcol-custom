@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package elbaccesslogs
@@ -219,28 +219,19 @@ func TestNLB_TheBracketedAndIPv4FormsStillDecode(t *testing.T) {
 	assert.Equal(t, recordView{client: "2001:db8::1", clientPort: 51341, destination: "2001:db8::2", destinationPort: 443, hasDestination: true}, got[1])
 }
 
-// A CLB line with an unbracketed IPv6 address is a bad line: CLB is outside the IPv6 fix until a live CLB line with
-// an IPv6 address is on record. The line is skipped and counted, and the rest of the object is kept.
-func TestCLB_AnUnbracketedIPv6ClientOrBackendIsSkippedAndCounted(t *testing.T) {
-	cases := map[string]string{
-		"client":  clbLine("2001:db8:0:1::bea9:2817", "198.51.100.7:80"),
-		"backend": clbLine("192.0.2.10:2817", "2001:db8:0:2::10:80"),
-		"both":    clbLine("2001:db8:0:1::bea9:2817", "2001:db8:0:2::10:80"),
-		"mapped":  clbLine("::ffff:192.0.2.1:2817", "198.51.100.7:80"),
-	}
-	for name, bad := range cases {
-		ld, logs, err := decodeALB(t, clbLine("192.0.2.10:1", "198.51.100.7:80"), bad, clbLine("192.0.2.10:3", "-"))
-		require.NoError(t, err, name)
-		assert.Len(t, views(ld), 2, name+": the good lines are kept")
-
-		warns := logs.FilterLevelExact(zapcore.WarnLevel).All()
-		require.Len(t, warns, 1, name+": one warning for the object")
-		assert.Equal(t, int64(1), warns[0].ContextMap()["skipped_lines"], name)
-		for _, e := range logs.All() {
-			text := e.Message + fmt.Sprint(e.ContextMap())
-			assert.NotContains(t, text, "2001:db8", name+": no line content in logs")
-		}
-	}
+// CLB writes an IPv6 address without brackets like ALB and NLB, and the contrib splitHostPort cuts at the last colon,
+// so such a CLB line decodes.
+func TestCLB_AnUnbracketedIPv6ClientOrBackendIsDecoded(t *testing.T) {
+	ld, logs, err := decodeALB(t,
+		clbLine("2001:db8:0:1::bea9:2817", "198.51.100.7:80"),
+		clbLine("192.0.2.10:2817", "2001:db8:0:2::10:80"),
+	)
+	require.NoError(t, err)
+	got := views(ld)
+	require.Len(t, got, 2)
+	assert.Equal(t, recordView{client: "2001:db8:0:1::bea9", clientPort: 2817, destination: "198.51.100.7", destinationPort: 80, hasDestination: true}, got[0])
+	assert.Equal(t, recordView{client: "192.0.2.10", clientPort: 2817, destination: "2001:db8:0:2::10", destinationPort: 80, hasDestination: true}, got[1])
+	assert.Empty(t, logs.FilterLevelExact(zapcore.WarnLevel).All(), "no line is skipped")
 }
 
 func TestCLB_TheBracketedAndIPv4FormsStillDecode(t *testing.T) {

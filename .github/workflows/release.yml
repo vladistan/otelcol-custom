@@ -49,7 +49,7 @@ jobs:
       - name: Install Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.8"
+          go-version: "1.26.9"
       - name: Install just
         uses: extractions/setup-just@v2
       # Cheap first: a version-file/tag mismatch fails here in seconds

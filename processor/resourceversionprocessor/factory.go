@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourceversionprocessor
@@ -18,9 +18,18 @@ const (
 // collectorVersion is set by the main package at startup
 var collectorVersion = "unknown"
 
+// collectorCommit is the commit the binary was built from; empty or "unknown" means it is not known.
+var collectorCommit = ""
+
 // SetCollectorVersion sets the collector version (called from main.go)
 func SetCollectorVersion(version string) {
 	collectorVersion = version
+}
+
+// SetCollectorCommit sets the build commit (called from main.go). The processor writes no commit
+// attribute for an empty or "unknown" commit.
+func SetCollectorCommit(commit string) {
+	collectorCommit = commit
 }
 
 // NewFactory creates a factory for the resourceversion processor.

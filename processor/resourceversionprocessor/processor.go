@@ -1,4 +1,4 @@
-// Copyright 2024 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package resourceversionprocessor
@@ -18,12 +18,17 @@ import (
 // stamper holds what the three signal processors share: the version attribute
 // key, the host name option and the no-op lifecycle.
 type stamper struct {
-	config  *Config
-	attrKey string
+	config    *Config
+	attrKey   string
+	commitKey string
 }
 
 func newStamper(cfg *Config) stamper {
-	return stamper{config: cfg, attrKey: fmt.Sprintf("collector.%s.version", cfg.Role)}
+	return stamper{
+		config:    cfg,
+		attrKey:   fmt.Sprintf("collector.%s.version", cfg.Role),
+		commitKey: fmt.Sprintf("collector.%s.commit", cfg.Role),
+	}
 }
 
 func (stamper) Capabilities() consumer.Capabilities {
@@ -37,6 +42,9 @@ func (stamper) Shutdown(context.Context) error { return nil }
 // stamp writes the version attribute and, when configured, shortens host.name.
 func (s stamper) stamp(attrs pcommon.Map) {
 	attrs.PutStr(s.attrKey, collectorVersion)
+	if collectorCommit != "" && collectorCommit != "unknown" {
+		attrs.PutStr(s.commitKey, collectorCommit)
+	}
 	if s.config.ShortHostName {
 		shortenHostName(attrs)
 	}

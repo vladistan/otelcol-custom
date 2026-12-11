@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Finds AWS account ids in the published files: 12 digits in an ECR host, ARN,
 # account key, quoted map key, SQS URL, AWSLogs/ key, "account <id>" prose, table
-# cell, owner or account flag, or bucket name. Documentation ids pass.
+# cell, owner or account flag, bucket name, id or principal key, YAML list item, CSV
+# cell, console URL, role/ fragment, or an id written as 1234-5678-9012.
+# Documentation ids pass.
 # Skips exclude_files: in PUB_MANIFEST.md, .git/, dist/ and binary files.
 #
 # Usage: check-account-ids.sh [DIR]    (default: the tool directory)
@@ -14,22 +16,32 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT
 
 readonly END='([^0-9A-Za-z]|$)'
+# After a group of four: not a letter, not a digit and not another hyphenated group.
+readonly GROUP_END='([^0-9A-Za-z-]|-[^0-9]|-?$)'
 readonly Q="(\\\\?[\"'])?"
-readonly REGISTRY="(^|[^0-9A-Za-z])[0-9]{12}\\.dkr[.-]ecr"
+readonly REGISTRY='(^|[^0-9A-Za-z])[0-9]{12}\.dkr[.-]ecr'
 readonly CONTEXTS=(
-	"$REGISTRY"
-	"arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:[0-9]{12}$END"
-	"(account|Account)[A-Za-z0-9_.]*${Q}[[:space:]]*(:|=|:=|,)[[:space:]]*${Q}[0-9]{12}$END"
-	"^[[:space:]]*[\"'][0-9]{12}[\"'][[:space:]]*:"
-	"sqs[.-][a-z0-9-]+\\.amazonaws\\.com/[0-9]{12}$END"
-	"AWSLogs/(o-[a-z0-9]+/)?[0-9]{12}$END"
-	"[Aa]ccount([[:space:]]+([Ii][Dd]|number))?([[:space:]]+is)?[[:space:]]+[\"'\`(]?[0-9]{12}$END"
-	"\\|[[:space:]]*\`?[0-9]{12}\`?[[:space:]]*\\|"
-	"(account|Account)[A-Za-z0-9_.]*${Q}\\][[:space:]]*(,|=|==|!=)[[:space:]]*${Q}[0-9]{12}$END"
-	"--(owners?|account|registry)(-ids?)?([[:space:]]+|=)${Q}[0-9]{12}$END"
-	"(s3://|s3:::)([a-z0-9.-]*[.-])?[0-9]{12}$END"
-	"[Bb]ucket[A-Za-z0-9_]*${Q}[[:space:]]*[:=]?[[:space:]]*[\"'\`]?[a-z0-9.-]*[.-][0-9]{12}$END"
-	"aws-[a-z]+-logs-[0-9]{12}$END"
+  "$REGISTRY"
+  "arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:[0-9]{12}$END"
+  "(account|Account)[A-Za-z0-9_.]*${Q}[[:space:]]*(:|=|:=|,)[[:space:]]*${Q}[0-9]{12}$END"
+  "^[[:space:]]*[\"'][0-9]{12}[\"'][[:space:]]*:"
+  "sqs[.-][a-z0-9-]+\\.amazonaws\\.com/[0-9]{12}$END"
+  "AWSLogs/(o-[a-z0-9]+/)?[0-9]{12}$END"
+  "[Aa]ccount([[:space:]]+([Ii][Dd]|number))?([[:space:]]+is)?[[:space:]]+[\"'\`(]?[0-9]{12}$END"
+  '\|[[:space:]]*`?[0-9]{12}`?[[:space:]]*\|'
+  "(account|Account)[A-Za-z0-9_.]*${Q}\\][[:space:]]*(,|=|==|!=)[[:space:]]*${Q}[0-9]{12}$END"
+  "--(owners?|account|registry)(-ids?)?([[:space:]]+|=)${Q}[0-9]{12}$END"
+  "(s3://|s3:::)([a-z0-9.-]*[.-])?[0-9]{12}$END"
+  "[Bb]ucket[A-Za-z0-9_]*${Q}[[:space:]]*[:=]?[[:space:]]*[\"'\`]?[a-z0-9.-]*[.-][0-9]{12}$END"
+  "aws-[a-z]+-logs-[0-9]{12}$END"
+  "(^|[^0-9A-Za-z])(Id|id|ID|OwnerId|ownerId|UserId|userId|Principal|principal|AWS)[A-Za-z0-9_.]*${Q}[[:space:]]*[:=][[:space:]]*${Q}[0-9]{12}$END"
+  "^[[:space:]]*-[[:space:]]+${Q}[0-9]{12}${Q}[[:space:]]*$"
+  "^([^,(){}]*,)*[[:space:]]*${Q}[0-9]{12}${Q}[[:space:]]*(,|$)"
+  "(^|[^0-9A-Za-z-])[0-9]{4}-[0-9]{4}-[0-9]{4}$GROUP_END"
+  '(^|[^0-9A-Za-z])[0-9]{12}\.signin\.aws\.amazon\.com'
+  "(console|signin)\\.aws\\.amazon\\.com/[^[:space:]]*[=/:#]${Q}[0-9]{12}$END"
+  "(^|[^0-9A-Za-z])[0-9]{12}:role/"
+  "role/[A-Za-z0-9+=,.@_-]*[0-9]{12}$END"
 )
 # Upstream fixtures with sample ids of their own: "path hits". A file passes
 # with up to that many hits. A registry host is never allowed.
@@ -50,15 +62,11 @@ extension/encoding/awslogsencodingextension/internal/unmarshaler/waf/testdata/va
 extension/encoding/awslogsencodingextension/internal/unmarshaler/waf/testdata/valid_log_multi.json 4
 extension/encoding/awslogsencodingextension/internal/unmarshaler/waf/testdata/valid_log_multi_1.yaml 1
 extension/encoding/awslogsencodingextension/internal/unmarshaler/waf/testdata/valid_log_multi_2.yaml 1
-receiver/awscloudwatchreceiver/logs_test.go 1
-receiver/awscloudwatchreceiver/testdata/log-groups/group-1.json 1
-receiver/awscloudwatchreceiver/testdata/processed/prefixed-with-accountid.yaml 4
-receiver/awscloudwatchreceiver/testdata/processed/prefixed.yaml 4
 "
 
 die() {
-	echo "$PROGRAM: $*" >&2
-	exit 2
+  echo "$PROGRAM: $*" >&2
+  exit 2
 }
 
 [ $# -le 1 ] || die "usage: $PROGRAM [DIR]"
@@ -70,7 +78,7 @@ cd -- "$dir" || die "cannot enter $dir"
 # Entries under "exclude_files:" in a manifest: "  - path (note)".
 excludes=""
 if [ -f PUB_MANIFEST.md ]; then
-	excludes="$(awk '
+  excludes="$(awk '
 		/^exclude_files:/ { on = 1; next }
 		on && /^[[:space:]]+-[[:space:]]/ {
 			sub(/^[[:space:]]+-[[:space:]]+/, "")
@@ -84,7 +92,7 @@ fi
 
 args=()
 for context in "${CONTEXTS[@]}"; do
-	args+=(-e "$context")
+  args+=(-e "$context")
 done
 
 status=0
@@ -121,8 +129,13 @@ hits="$(printf '%s\n' "$raw" | EXCLUDES="$excludes" ALLOWED="$FIXTURES" awk '
 			e = excluded[i]
 			if (e == path || (e ~ /\/$/ && index(path, e) == 1)) next
 		}
-		if (!match(match_text, /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/)) next
-		if (documentation(substr(match_text, RSTART, 12))) next
+		if (match(match_text, /[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]/)) {
+			id = substr(match_text, RSTART, 12)
+		} else if (match(match_text, /[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]/)) {
+			id = substr(match_text, RSTART, 14)
+			gsub(/-/, "", id)
+		} else next
+		if (documentation(id)) next
 		where = path ":" line
 		if (match_text !~ /dkr[.-]ecr/ && (path in allowed)) {
 			if (++used[path] <= allowed[path]) next
@@ -132,8 +145,8 @@ hits="$(printf '%s\n' "$raw" | EXCLUDES="$excludes" ALLOWED="$FIXTURES" awk '
 ' | LC_ALL=C sort -u)"
 
 if [ -n "$hits" ]; then
-	printf '%s\n' "$hits"
-	echo "FAIL: $(printf '%s\n' "$hits" | wc -l | tr -d ' ') line(s) with an account id in $dir"
-	exit 1
+  printf '%s\n' "$hits"
+  echo "FAIL: $(printf '%s\n' "$hits" | wc -l | tr -d ' ') line(s) with an account id in $dir"
+  exit 1
 fi
 echo "PASS: no account id in the published files of $dir"

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package inventoryreceiver
@@ -8,11 +8,14 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap/zapcore"
 )
 
 type fakeWin struct {
@@ -25,6 +28,11 @@ type fakeWin struct {
 	procErr   error
 	drives    map[int]winDrive
 	driveErrs map[int]error
+	// subsEOF makes every listing return io.EOF with the names, as ReadSubKeyNames(4096) of x/sys
+	// does when the count asked for is larger than the number of subkeys.
+	subsEOF bool
+	// subErrs makes the listing of a key fail.
+	subErrs map[string]error
 
 	totalMem    uint64
 	totalMemErr error
@@ -46,7 +54,13 @@ func (f *fakeWin) registryNumber(key, name string) (uint64, error) {
 	return 0, errWinNotFound
 }
 func (f *fakeWin) registrySubKeys(key string) ([]string, error) {
+	if err := f.subErrs[key]; err != nil {
+		return nil, err
+	}
 	if v, ok := f.subs[key]; ok {
+		if f.subsEOF {
+			return v, io.EOF
+		}
 		return v, nil
 	}
 	return nil, errWinNotFound
@@ -277,6 +291,82 @@ func TestWindowsBMCVideoIsNotAGPU(t *testing.T) {
 	assert.Equal(t, "NVIDIA Quadro P2000", oneFact(t, inv, metricGPU).attrs["hw.model"])
 }
 
+// recordedGPULayout is the display class key of a Windows host: a physical adapter, two remote
+// display adapters and the keys that are not adapters.
+func recordedGPULayout() *fakeWin {
+	w := physicalWin()
+	w.subs[winGPUKey] = []string{"0000", "0001", "0002", "Configuration", "Properties"}
+	w.strs[winGPUKey+`\0000|DriverDesc`] = "NVIDIA Quadro P4000"
+	w.strs[winGPUKey+`\0000|MatchingDeviceId`] = `PCI\VEN_10DE&DEV_1BB1&SUBSYS_11A310DE&REV_A1`
+	w.nums[winGPUKey+`\0000|HardwareInformation.qwMemorySize`] = 8589934592
+	for _, sub := range []string{"0001", "0002"} {
+		w.strs[winGPUKey+`\`+sub+`|DriverDesc`] = "Microsoft Remote Display Adapter"
+		w.strs[winGPUKey+`\`+sub+`|MatchingDeviceId`] = `root\remotedisplay`
+	}
+	w.strs[winGPUKey+`\Configuration|DriverDesc`] = "Configuration"
+	w.strs[winGPUKey+`\Properties|DriverDesc`] = "Properties"
+	return w
+}
+
+func TestWindowsGPUListingThatEndsWithEOFStillGivesTheAdapters(t *testing.T) {
+	w := recordedGPULayout()
+	w.subsEOF = true
+
+	inv := readWin(w)
+
+	gpu := oneFact(t, inv, metricGPU)
+	assert.Equal(t, "10de", gpu.attrs["gpu.vendor_id"])
+	assert.Equal(t, "1bb1", gpu.attrs["gpu.device_id"])
+	assert.Equal(t, int64(8589934592), gpu.attrs["gpu.memory"])
+	assert.True(t, inv.status["gpu"])
+}
+
+func TestWindowsRecordedLayoutGivesOneGPUFact(t *testing.T) {
+	inv := readWin(recordedGPULayout())
+
+	gpus := factsOf(inv, metricGPU)
+	require.Len(t, gpus, 1, "remote display adapters and the Configuration and Properties keys give none")
+	assert.Equal(t, "NVIDIA Quadro P4000", gpus[0].attrs["hw.model"])
+	assert.Equal(t, "10de", gpus[0].attrs["gpu.vendor_id"])
+	assert.Equal(t, "1bb1", gpus[0].attrs["gpu.device_id"])
+	assert.Equal(t, int64(8589934592), gpus[0].attrs["gpu.memory"])
+	assert.True(t, inv.status["gpu"])
+}
+
+func TestWindowsGPUListingThatFailsGivesStatusZeroAndTheRealError(t *testing.T) {
+	w := recordedGPULayout()
+	w.subErrs = map[string]error{winGPUKey: errors.New("Access is denied.")}
+
+	inv := readWin(w)
+
+	assert.Empty(t, factsOf(inv, metricGPU))
+	assert.False(t, inv.status["gpu"])
+	assert.Contains(t, inv.notes, "the display class key is not readable: Access is denied.")
+
+	g := newRig(t, &fakeSource{inv: inv})
+	g.start(t)
+	g.waitBatches(t, 1)
+
+	var logged []any
+	for _, entry := range g.logs.FilterMessage("Inventory fact left out").All() {
+		assert.Equal(t, zapcore.DebugLevel, entry.Level)
+		logged = append(logged, entry.ContextMap()["fact"])
+	}
+	assert.Contains(t, logged, "the display class key is not readable: Access is denied.")
+}
+
+func TestWindowsCPUCountFallbackSurvivesAListingThatEndsWithEOF(t *testing.T) {
+	w := physicalWin()
+	w.procErr = errors.New("failed")
+	w.subs[winCPUKey] = []string{"0", "1", "2", "3"}
+	w.subsEOF = true
+
+	cpu := oneFact(t, readWin(w), metricCPU)
+
+	assert.Equal(t, int64(4), cpu.attrs["cpu.threads"], "the logical count comes from the CPU subkeys when the processor query fails")
+	assert.NotContains(t, cpu.attrs, "cpu.cores")
+}
+
 func TestParseProcessorInfoCountsCoresAndThreadsPerSocket(t *testing.T) {
 	buf := joinTable(
 		procRecord(3, 0x0F), procRecord(3, 0xF0),
@@ -342,5 +432,63 @@ func TestParseStorageDescriptorOffsetsBeyondTheBufferAreAbsent(t *testing.T) {
 		r := make([]byte, rng.Intn(120))
 		rng.Read(r)
 		assert.NotPanics(t, func() { parseStorageDescriptor(r) })
+	}
+}
+
+// inZone makes time.Local a fixed zone for one test.
+func inZone(t *testing.T, name string, offsetHours int) {
+	t.Helper()
+	old := time.Local
+	time.Local = time.FixedZone(name, offsetHours*3600)
+	t.Cleanup(func() { time.Local = old })
+}
+
+// biosTableWin gives a physical host whose SMBIOS table holds the BIOS release date as text.
+func biosTableWin(date string) *fakeWin {
+	w := physicalWin()
+	table := joinTable(
+		structure(0, []byte{1, 2, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "Vendor Test", "F.20", date),
+		structure(1, []byte{1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, "HP", "Z4 G4", "v1", "WSER-1"),
+		endMarker(),
+	)
+	raw := append([]byte{0, 3, 3, 0, 0, 0, 0, 0}, table...)
+	binary.LittleEndian.PutUint32(raw[4:], uint32(len(table)))
+	w.firmware = raw
+	return w
+}
+
+// biosRegistryWin gives a physical host whose SMBIOS table is unreadable, so the registry copy is used.
+func biosRegistryWin(date string) *fakeWin {
+	w := physicalWin()
+	w.firmware, w.firmErr = nil, errors.New("access denied")
+	for name, value := range map[string]string{
+		"SystemManufacturer": "HP", "SystemProductName": "Z4 G4", "BIOSVendor": "Vendor Test",
+		"BIOSVersion": "F.20", "BIOSReleaseDate": date,
+	} {
+		w.strs[winBIOSKey+"|"+name] = value
+	}
+	return w
+}
+
+func TestWindowsBIOSDateIsTheStoredTextInEveryTimeZone(t *testing.T) {
+	zones := []struct {
+		name   string
+		offset int
+	}{{"UTC", 0}, {"UTC-8", -8}, {"UTC+13", 13}}
+	dates := []string{"12/31/2023", "01/01/2024", "03/13/2022"}
+	sources := map[string]func(string) *fakeWin{"smbios table": biosTableWin, "registry": biosRegistryWin}
+
+	for _, z := range zones {
+		for source, build := range sources {
+			for _, date := range dates {
+				t.Run(z.name+"/"+source+"/"+date, func(t *testing.T) {
+					inZone(t, z.name, z.offset)
+
+					inv := readWin(build(date))
+
+					assert.Equal(t, date, oneFact(t, inv, metricBIOS).attrs["bios.date"])
+				})
+			}
+		}
 	}
 }

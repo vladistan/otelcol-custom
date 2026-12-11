@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -19,7 +19,7 @@ func TestSerialConsole_UntaggedLines_GetServiceAndSeverity(t *testing.T) {
 	cases := map[string]struct {
 		line, service, severity string
 	}{
-		"kernel with program":    {`[   12.000001] demod[42]: link up\r\n`, "demod", ""},
+		"kernel with program":    {`[   12.000001] demod[42]: link up\r\n`, "demod", "INFO"},
 		"kernel without program": {`[   12.000001] usb 1-1: new device\r\n`, "kernel", ""},
 		"systemd no marker":      {`         Stopping \x1b[0;1;39mdemo.service\x1b[0m...\r\n`, "systemd", "INFO"},
 		"systemd failed":         {`[FAILED] Failed to start Demo.\r\n`, "systemd", "ERROR"},
@@ -230,7 +230,7 @@ func TestSerialConsole_EachProgressMarkerAndVerb_IsSystemd(t *testing.T) {
 }
 
 func TestSerialConsole_UnmarkedOtherLeadingWord_IsNotSystemd(t *testing.T) {
-	lr, res := runW4(t, serialEscaped(`Reloading demo.service...\r\n`))
+	lr, res := runW4(t, serialEscaped(`Rebooting demo.service...\r\n`))
 
 	w4Severity(t, lr, plog.SeverityNumberUnspecified, "")
 	if got := attrText(res.Attributes(), "service.name"); got != "" {

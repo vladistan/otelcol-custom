@@ -1,5 +1,5 @@
 # otelcol-custom build commands
-# Requires: Go 1.23+, OCB (OpenTelemetry Collector Builder)
+# Requires: Go 1.26.9+, OCB (OpenTelemetry Collector Builder)
 
 # Recipe files: Windows edge, FreeBSD edge, macOS edge and scrape collector.
 import 'just/windows.just'
@@ -8,15 +8,12 @@ import 'just/darwin.just'
 import 'just/scrape.just'
 import 'just/edge-image.just'
 
-# OCB and collector versions
-# Two OCB versions are pinned: default uses v0.115.0, edge/gateway/scrape use
-# v0.164.0. OCB's generated go.mod tracks the OCB release, not the component
-# versions it builds, so a mismatched OCB produces an unresolvable go.mod.
-# Each generate recipe pins its own OCB version
-# via `go run ...@version` instead of sharing one installed `builder` binary.
-ocb_version := "0.115.0"
-ocb_version_v164 := "0.164.0"
-otel_version := "0.115.0"
+# OCB version
+# One OCB version builds every manifest. OCB's generated go.mod tracks the OCB
+# release, not the component versions it builds, so a mismatched OCB produces
+# an unresolvable go.mod. Each generate recipe pins its OCB version via
+# `go run ...@version` instead of sharing one installed `builder` binary.
+ocb_version := "0.166.0"
 
 # Read version from VERSION file (single source of truth)
 version := `cat VERSION | tr -d '\n'`
@@ -98,55 +95,20 @@ bump-major:
 # OCB and Dependencies
 # =============================================================================
 
-# Install OCB (OpenTelemetry Collector Builder) matching the default variant.
+# Install OCB (OpenTelemetry Collector Builder) at the pinned version.
 # Not required by the generate recipes below (each pins its own OCB version via
 # `go run`); this is for interactively invoking `builder` by hand.
 install-ocb:
     go install go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}}
 
 # =============================================================================
-# Full Collector (otelcol-custom) - includes all components
-# =============================================================================
-
-# Generate collector code using OCB (pinned to the default variant's OCB version)
-generate:
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-config.yaml
-
-# Build the full collector
-build: generate
-    @echo "Building otelcol-custom {{version}}..."
-    cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/
-    cd build && go get github.com/getsentry/sentry-go@v0.29.1
-    cd build && go mod tidy
-    cd build && CGO_ENABLED=0 go build -trimpath -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-custom" -o otelcol-custom .
-    @echo "Binary size:"
-    ls -lh build/otelcol-custom
-
-# Build full collector for Linux (cross-compile from macOS)
-build-linux: generate
-    @echo "Building otelcol-custom {{version}} for Linux amd64..."
-    cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/
-    cd build && go get github.com/getsentry/sentry-go@v0.29.1
-    cd build && go mod tidy
-    cd build && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-custom" -o otelcol-custom .
-    @echo "Binary size:"
-    ls -lh build/otelcol-custom
-
-# Verify the built binary
-verify:
-    ./build/otelcol-custom --version
-    @echo ""
-    @echo "Available components:"
-    ./build/otelcol-custom components
-
-# =============================================================================
 # Edge Collector (otelcol-edge) - lean collector for VMs and bare metal
 # =============================================================================
 
-# Generate edge collector code using OCB (pinned to the v0.164-component OCB version)
+# Generate edge collector code using OCB (pinned OCB version)
 generate-edge:
     mkdir -p build
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge.yaml
 
 # Build the edge collector
 build-edge: generate-edge
@@ -178,7 +140,7 @@ build-edge-linux: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=1
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge.yaml
     (cd receiver/gpureceiver && go vet ./... && go test ./...)
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/edge/
     cd build/edge
@@ -204,7 +166,7 @@ build-edge-static-linux: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-static.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-static.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/edge-static/
     cd build/edge-static
     go get github.com/getsentry/sentry-go@v0.29.1
@@ -236,7 +198,7 @@ check-edge-static binary="build/edge-static/otelcol-edge":
 # build recipes arrive with the build-edge-windows work).
 generate-edge-windows:
     mkdir -p build
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-windows.yaml --skip-compilation
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-windows.yaml --skip-compilation
 
 # Fail unless builder-edge-windows.yaml differs from builder-edge-static.yaml
 # only by the allowed list in the script; extend that list when a
@@ -347,6 +309,30 @@ check-snmp-secrets:
 test-check-snmp-secrets:
     scripts/test-check-snmp-secrets.sh
 
+# Fail when the old default build is back: its builder file, a use of the old version outside the history files, or a second OCB pin.
+check-no-old-builder:
+    scripts/check-no-old-builder.sh
+
+# Tests for check-no-old-builder; no network.
+test-check-no-old-builder:
+    scripts/test-check-no-old-builder.sh
+
+# Fail when a config under test/configs or deploy uses a key that collector v0.166.0 removed.
+check-removed-config-keys:
+    scripts/check-removed-config-keys.sh
+
+# Tests for check-removed-config-keys; no network.
+test-check-removed-config-keys:
+    scripts/test-check-removed-config-keys.sh
+
+# Run validate of the built edge-static, gateway and scrape binaries on every sample config (no network).
+validate-sample-configs image="alpine:3.20":
+    scripts/validate-sample-configs.sh --image {{image}}
+
+# Tests for validate-sample-configs; stub container, no collector.
+test-validate-sample-configs:
+    scripts/test-validate-sample-configs.sh
+
 # Fail when a published file holds an AWS account id that is not a documentation id
 check-account-ids:
     scripts/check-account-ids.sh
@@ -413,9 +399,9 @@ all-edge: test-custom build-edge verify-edge
 # Scrape Collector (otelcol-scrape) - cloud source scraping (future)
 # =============================================================================
 
-# Generate scrape collector code using OCB (pinned to the v0.164-component OCB version)
+# Generate scrape collector code using OCB (pinned OCB version)
 generate-scrape:
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-scrape.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-scrape.yaml
 
 # Build the scrape collector
 build-scrape: generate-scrape
@@ -458,9 +444,9 @@ docker-build-scrape:
 # Gateway Collector (otelcol-gateway) - central aggregation (future)
 # =============================================================================
 
-# Generate gateway collector code using OCB (pinned to the v0.164-component OCB version)
+# Generate gateway collector code using OCB (pinned OCB version)
 generate-gateway:
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-gateway.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-gateway.yaml
 
 # Build the gateway collector
 build-gateway: generate-gateway
@@ -541,12 +527,12 @@ docker-push-ghcr:
 # =============================================================================
 
 # Build all collector profiles for current OS
-build-all: build build-edge
+build-all: build-edge build-gateway build-scrape
     @echo ""
     @echo "All profiles built for {{version}}"
 
 # Build all collector profiles for Linux
-build-all-linux: build-linux build-edge-linux
+build-all-linux: build-edge-linux build-gateway-linux build-scrape-linux
     @echo ""
     @echo "All profiles built for Linux ({{version}})"
 
@@ -570,11 +556,11 @@ run-local-edge: build-edge
 run-local-edge-watch:
     find . -name '*.go' -o -name '*.yaml' | grep -v build/ | entr -r just run-local-edge
 
-# Run full collector locally with test config
-run-local: build
-    ./build/otelcol-custom --config test/configs/local-gateway.yaml
+# Run the gateway collector locally with test config
+run-local: build-gateway
+    ./build/gateway/otelcol-gateway --config test/configs/local-gateway.yaml
 
-# Run full collector with hot-reload
+# Run the gateway collector with hot-reload
 run-local-watch:
     find . -name '*.go' -o -name '*.yaml' | grep -v build/ | entr -r just run-local
 
@@ -636,6 +622,16 @@ test-custom:
     @echo "Checking the SNMP secrets in the sample configs..."
     just test-check-snmp-secrets
     just check-snmp-secrets
+    @echo "Checking the sample configs for removed keys..."
+    just test-check-removed-config-keys
+    just check-removed-config-keys
+    just test-check-no-old-builder
+    just check-no-old-builder
+    just test-lint-modules
+    just check-lint-coverage
+    just test-check-go-tidy
+    just check-go-tidy
+    just test-validate-sample-configs
     @echo ""
     @echo "Checking the SQL Server sample config..."
     just test-sqlserver
@@ -712,7 +708,7 @@ test-nested-modules:
 # version against test/baselines/gomod. Arguments
 # pass to the script: manifest names, or --update to rewrite baselines.
 check-gomod-graph *args:
-    OCB_VERSION={{ocb_version_v164}} scripts/check-gomod-graph.sh {{args}}
+    OCB_VERSION={{ocb_version}} scripts/check-gomod-graph.sh {{args}}
 
 # Tests for check-gomod-graph against scratch go.mod files; no network.
 test-check-gomod-graph:
@@ -724,19 +720,15 @@ test-check-gomod-graph:
 test-gpu-real minutes="10" gateway_image="ghcr.io/vladistan/otelcol-gateway:v0.1.64":
     DOCKER="{{docker_bin}}" scripts/test-gpu-real.sh --minutes {{minutes}} --gateway-image {{gateway_image}}
 
-# Run tests for generated build
-test-build:
-    cd build && go test ./...
-
-# Run all tests (custom + build). test-nested-modules is intentionally not
+# Run all tests (custom). test-nested-modules is intentionally not
 # included here: 3 of its 28 modules carry pre-existing,
 # known baseline defects (missing go.sum / a stale assertion),
 # so wiring it in would make this aggregate fail by default over issues
 # unrelated to whatever change triggered the run. Invoke it directly.
-test: test-custom test-build
+test: test-custom
 
-# 28 nested Go modules under processor/, receiver/, and stanza/ have their own
-# go.mod. A root-level glob cannot see them, so each one is checked directly.
+# Every Go module of the tree (processor, receiver, stanza, exporter, extension, shape, cmd, test)
+# has its own go.mod. A root-level glob cannot see them, so each one is checked directly.
 _check-all-modules name +cmd:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -746,9 +738,9 @@ _check-all-modules name +cmd:
     rc=$?
     echo "{{name}} exit: $rc"
     [ "$rc" -ne 0 ] && status=1
-    modules=$(find processor receiver stanza -name go.mod -exec dirname {} \; | sort)
+    modules=$(find . -name go.mod -not -path './build/*' -not -path './go.mod' -exec dirname {} \; | sed 's#^\./##' | sort)
     if [ -z "$modules" ]; then
-        echo "error: no nested Go modules found under processor/, receiver/, stanza/" >&2
+        echo "error: no nested Go modules found" >&2
         exit 1
     fi
     for mod in $modules; do
@@ -768,14 +760,46 @@ _check-all-modules name +cmd:
 # Lint custom components, including every nested Go module
 lint: (_check-all-modules "lint" "golangci-lint" "run")
 
+# Lint cmd/otelcol-custom, the main of every manifest. It builds only inside a generated module,
+# so it is copied into the generated gateway module with its tests and linted there for Linux and Windows.
+lint-cmd:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p build
+    just generate-gateway
+    cp cmd/otelcol-custom/*.go build/gateway/
+    cd build/gateway
+    go get github.com/getsentry/sentry-go@v0.29.1
+    go mod tidy
+    for os in linux windows; do
+        echo "=== cmd/otelcol-custom ($os) ==="
+        GOOS=$os golangci-lint run .
+    done
+
+# Print what the lint sweep runs on and fail when a Go module or directory is neither linted nor listed with a reason.
+check-lint-coverage:
+    scripts/lint-modules.sh
+
+# Tests for lint-modules; no network.
+test-lint-modules:
+    scripts/test-lint-modules.sh
+
+# Fail when go mod tidy would change the go.mod or go.sum of any Go module (stale go.sum entries).
+check-go-tidy:
+    scripts/check-go-tidy.sh
+
+# Tests for check-go-tidy; no network.
+test-check-go-tidy:
+    scripts/test-check-go-tidy.sh
+
 # Format custom components, including every nested Go module
 fmt: (_check-all-modules "fmt" "go" "fmt")
 
 # Check custom components for issues, including every nested Go module
 vet: (_check-all-modules "vet" "go" "vet")
 
-# Full build and verify
-all: lint test-custom build verify
+# Lint, test and build every profile
+all: lint test-custom build-all
 
 # =============================================================================
 # Sentry Release Management
@@ -917,9 +941,12 @@ check-base-images-sync:
     status=0
 
     ref_justfile="../../.claude/templates/go-cli-release/justfile.reference"
-    for f in Dockerfile.gateway Dockerfile.scrape Dockerfile.edge Dockerfile.edge-build .github/workflows/release.yml "$ref_justfile"; do
+    for f in Dockerfile.gateway Dockerfile.scrape Dockerfile.edge Dockerfile.edge-build .github/workflows/release.yml; do
         [ -f "$f" ] || { echo "error: expected file not found: $f" >&2; exit 1; }
     done
+    # The reference justfile stays out of the public tree: without it, its comparisons are skipped.
+    have_ref=1
+    [ -f "$ref_justfile" ] || { have_ref=; echo "SKIP: no reference justfile in this tree"; }
 
     extract_digest() {
         grep -m1 -oE "${2}@sha256:[0-9a-f]{64}" "$1"
@@ -931,7 +958,8 @@ check-base-images-sync:
     sc_alpine=$(extract_digest Dockerfile.scrape alpine)
     ed_alpine=$(extract_digest Dockerfile.edge alpine)
     jf_alpine=$(grep -m1 -oE 'alpine@sha256:[0-9a-f]{64}' justfile)
-    ref_alpine=$(grep -m1 -oE 'alpine@sha256:[0-9a-f]{64}' "$ref_justfile")
+    ref_alpine=$gw_alpine
+    [ -z "$have_ref" ] || ref_alpine=$(grep -m1 -oE 'alpine@sha256:[0-9a-f]{64}' "$ref_justfile")
 
     echo "golang pins: Dockerfile.gateway=${gw_go} Dockerfile.scrape=${sc_go}"
     if [ "$sc_go" != "$gw_go" ]; then
@@ -962,7 +990,8 @@ check-base-images-sync:
     edge_go=$(grep -m1 -oE '^ARG GO_VERSION=[0-9.]+' Dockerfile.edge-build | cut -d= -f2)
     eb_ubuntu=$(extract_digest Dockerfile.edge-build ubuntu)
     jf_ubuntu=$(grep -m1 -oE 'ubuntu@sha256:[0-9a-f]{64}' justfile)
-    ref_ubuntu=$(grep -m1 -oE 'ubuntu@sha256:[0-9a-f]{64}' "$ref_justfile")
+    ref_ubuntu=$eb_ubuntu
+    [ -z "$have_ref" ] || ref_ubuntu=$(grep -m1 -oE 'ubuntu@sha256:[0-9a-f]{64}' "$ref_justfile")
     ubuntu_resolved=$({{docker_bin}} run --rm --platform linux/amd64 "$eb_ubuntu" cat /etc/os-release | grep '^VERSION_ID=' | cut -d= -f2 | tr -d '"')
 
     echo "edge-build: go=${edge_go} ubuntu=${ubuntu_resolved} (${eb_ubuntu})"
@@ -988,7 +1017,8 @@ check-base-images-sync:
         repo="${rest%%:*}"
         want="${rest#*:}"
         jf_pin=$(grep -m1 -oE "^${var} := \"${repo}@sha256:[0-9a-f]{64}" justfile | grep -oE "${repo}@sha256:[0-9a-f]{64}")
-        ref_pin=$(grep -m1 -oE "^${var} := \"${repo}@sha256:[0-9a-f]{64}" "$ref_justfile" | grep -oE "${repo}@sha256:[0-9a-f]{64}" || true)
+        ref_pin=$jf_pin
+        [ -z "$have_ref" ] || ref_pin=$(grep -m1 -oE "^${var} := \"${repo}@sha256:[0-9a-f]{64}" "$ref_justfile" | grep -oE "${repo}@sha256:[0-9a-f]{64}" || true)
         resolved=$({{docker_bin}} run --rm --platform linux/amd64 "$jf_pin" cat /etc/os-release | grep '^VERSION_ID=' | cut -d= -f2 | tr -d '"')
         echo "static-verify: ${var}=${resolved} (${jf_pin})"
         case "$resolved" in
@@ -1182,6 +1212,6 @@ release-public: stage-public-artifacts release-upload publish-site docker-build-
 clean:
     rm -rf build/ dist/
 
-# Show collector components
-components: build
-    ./build/otelcol-custom components
+# Show the edge collector components
+components: build-edge
+    ./build/edge/otelcol-edge components

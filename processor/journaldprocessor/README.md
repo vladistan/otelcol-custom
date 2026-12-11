@@ -20,25 +20,59 @@ identity".
 
 Because `split_resources` is on by default, `set_resource: false` also needs `split_resources: false`.
 
+## The body must stay a map
+
+The processor reads the journal fields from a map body, so the body must still be a map when the record reaches it. A stanza parser inside the `journald` receiver that runs first must not replace the body with a parsed string, for example a container log parser. If it does, `container.id`, `container.name`, `service.name`, `log.source` and the image are lost. Such a parser belongs on the gateway `logshape`, before the edge processor is adopted: a lab canary on a Docker host lost the identity of about 25 rows this way and was rolled back.
+
 ## Migration from OTTL
 
-The edge role sets the container identity with operators of the journald receiver. The option
-`container_identity` does the same work in this processor. Remove the operators and add the processor
-right after the receiver.
+The edge role sets the container identity with operators of the journald receiver, in this order:
 
 ```yaml
-# Remove from the journald receiver operators:
-#   array_to_string for body.MESSAGE, body.CONTAINER_NAME, body.CONTAINER_ID and body.IMAGE_NAME
-#   add attributes["log.source"] with the value journald
-#   add attributes["log.source"] with the value docker, if body.CONTAINER_NAME != nil
-#   copy body.CONTAINER_ID to resource["container.id"]
-#   copy body.CONTAINER_NAME to resource["container.name"]
-#   copy body.IMAGE_NAME to resource["container.image.name"]
-#   copy body.CONTAINER_NAME to resource["service.name"]
-# Add to the processors of the logs pipeline:
-journald:
-  set_resource: true
-  container_identity: true
+receivers:
+  journald:
+    operators:
+      - type: array_to_string
+        field: body.MESSAGE
+      - type: array_to_string
+        field: body.CONTAINER_NAME
+      - type: array_to_string
+        field: body.CONTAINER_ID
+      - type: array_to_string
+        field: body.IMAGE_NAME
+      - type: add
+        field: 'attributes["log.source"]'
+        value: journald
+      - type: add
+        field: 'attributes["log.source"]'
+        value: docker
+        if: body.CONTAINER_NAME != nil
+      - type: copy
+        from: body.CONTAINER_ID
+        to: 'resource["container.id"]'
+        if: body.CONTAINER_ID != nil
+      - type: copy
+        from: body.CONTAINER_NAME
+        to: 'resource["container.name"]'
+        if: body.CONTAINER_NAME != nil
+      - type: copy
+        from: body.IMAGE_NAME
+        to: 'resource["container.image.name"]'
+        if: body.IMAGE_NAME != nil
+      - type: copy
+        from: body.CONTAINER_NAME
+        to: 'resource["service.name"]'
+        if: body.CONTAINER_NAME != nil
+```
+
+The option `container_identity` does the same work in this processor. Remove these operators and add the
+processor right after the receiver:
+
+```yaml
+processors:
+  journald:
+    set_resource: true
+    container_identity: true
 ```
 
 Cut-over effects:

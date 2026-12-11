@@ -291,6 +291,80 @@ agent; their addresses come from `/nodes/{node}/lxc/{id}/interfaces`.
 A fact record is written when a value first appears or changes; a sweep that finds nothing new writes
 none. `addresses` is a sorted, comma-joined list without loopback and link-local addresses, which change with a bridge or a container. A fact is counted as delivered only when the logs pipeline took it; a failed send, or a receiver with no logs pipeline, makes the next sweep write it again. A guest that fails (not "agent not running") logs one WARN when it enters backoff.
 
+**The `agent` scraper** pings the guest agent of every running QEMU guest of one node (`agent.node`, default the short host
+name) every 60 s with the read-only API token and no root. The ping is a POST to `/nodes/{node}/qemu/{id}/agent/ping`; there
+is no retry and no failover to another base URL after a timeout. `get-osinfo` and `network-get-interfaces` are read only
+after a good ping. A pool of `max_concurrency` workers (default 4) probes the guests, one probe per guest at a time, and
+each call ends after `timeout` (5 s) with no other base URL tried. The sweep ends after `sweep_timeout` (25 s): a guest not
+done by then, and a guest whose probe from an earlier sweep still runs, reports `up` 0 without `ping.duration`. A stopped or
+deleted guest and a container give no series. While a running guest's `up` is 0, the scraper writes its last whole
+read of `os.info` and `ip.info` again at every sweep, with `read.age` growing, so the series do not break when an agent is down.
+The read is kept in memory: it ends after `retain_last_for` (default 24 h; 0 keeps nothing), it is dropped when the guest stops or
+is deleted, and a restart of the collector loses it. An agent that is not running (HTTP 500 "QEMU
+guest agent is not running") gives `up` 0 without a warning; another failed ping logs one warning when the guest starts
+failing. A 401 or 403 stops the sweep.
+
+| Name | Type, unit | Attributes |
+|---|---|---|
+| `pve.guest.agent.up` | gauge, `1`: 1 after a good ping, 0 after a failed one, for every running guest | `pve.vmid`, `pve.node`, `name` |
+| `pve.guest.agent.ping.duration` | gauge, `s`: the ping call alone, only after a good ping | same |
+| `pve.guest.agent.os.info` | gauge, always 1, `1` | same, plus `os.id`, `os.name` (the `pretty-name`, else the `name`), `os.version` (the `version-id`, else the `version`) and `kernel` (the kernel release); an empty field is left out |
+| `pve.guest.agent.ip.info` | gauge, always 1, `1`: one point per address | same as `up`, plus `interface`, `ip` and `family` (`ipv4` or `ipv6`) |
+| `pve.guest.agent.read.age` | gauge, `s`: seconds since the last full read of OS and addresses; 0 after a read that worked | same as `up` |
+
+Loopback and link-local addresses give no series. `exclude_interfaces` lists glob patterns of interface names to leave out
+(default `lo`, `docker*`, `br-*`, `veth*`, `virbr*`, `cni*`, `flannel*`, `cali*`; a list you set replaces the defaults), and
+`max_addresses_per_guest` (default 16) keeps the first addresses by interface name and address. Keep `sweep_timeout` below
+`collection_interval`, so one sweep ends before the next starts.
+
+#### Agent scraper options
+
+| Key | Default | Meaning |
+|---|---|---|
+| `agent.enabled` | `false` | Switches the scraper on. |
+| `agent.token_id`, `agent.token_secret` | none | The API token, `user@realm!name` and its secret. Use `${env:NAME}` for the secret. |
+| `agent.node` | the short host name | The node whose running QEMU guests are probed. |
+| `agent.collection_interval` | `60s` | Time between two sweeps. |
+| `agent.timeout` | `5s` | One API call. |
+| `agent.sweep_timeout` | `25s` | The end of a sweep. Must be below `collection_interval`. |
+| `agent.max_concurrency` | `4` | Guests probed at the same time. At least 1. |
+| `agent.retain_last_for` | `24h` | How long the last known OS and addresses stay while an agent is down. 0 keeps nothing; a negative value is refused. |
+| `agent.exclude_interfaces` | `lo`, `docker*`, `br-*`, `veth*`, `virbr*`, `cni*`, `flannel*`, `cali*` | Interface name patterns that give no `ip.info`. |
+| `agent.max_addresses_per_guest` | `16` | The most `ip.info` series of one guest. |
+
+The token needs **VM.Monitor on PVE 8** or **VM.GuestAgent.Audit on PVE 9**, on `/vms`; the owner of the host checks the PVE
+version before the install. The token is read-only and the collector needs no root. The secret reaches the collector through
+a root-only environment file (owner root, mode 0600) that the service manager loads, and the config reads it with
+`${env:NAME}`; it is in no config file, log line or output. The CA file of the cluster is the `ca_file` key, and the sample
+does not use `insecure_skip_verify`. `test/configs/edge-pve-agent.yaml` is a sample. A 401 or 403 stops the sweep with one
+warning that names the privilege; HTTP 500 "agent not running" is `up` 0 without a warning.
+
+#### Name map from the stopgap script
+
+The names are not a drop-in for the stopgap script, which exposes underscore names. A query, alert or dashboard that uses
+the old names needs the new ones:
+
+| Old | New |
+|---|---|
+| `pve_guest_agent_up` | `pve.guest.agent.up` |
+| `pve_guest_agent_ping_seconds` | `pve.guest.agent.ping.duration` |
+| `pve_guest_agent_os_info` | `pve.guest.agent.os.info` |
+| `pve_guest_agent_ip_info` | `pve.guest.agent.ip.info` |
+| `vmid` | `pve.vmid` |
+| `node` | `pve.node` |
+| `os_id` | `os.id` |
+| `os_name` | `os.name` |
+| `os_version` | `os.version` |
+
+The labels `name`, `kernel`, `interface`, `ip` and `family` keep their names. `pve.guest.agent.read.age` is new. To prove the receiver in ClickHouse, list its series:
+
+```sql
+SELECT MetricName, count() AS n
+FROM otel.otel_metrics_gauge
+WHERE MetricName LIKE 'pve.guest.agent.%' AND TimeUnix > now() - INTERVAL 10 MINUTE
+GROUP BY MetricName ORDER BY MetricName
+```
+
 `pve.guest.lock` exists only while a guest is locked: a guest with no lock has no series, and no point
 with value 0 is sent. The series ends at the first sweep after the lock clears. `state` is the lock value
 the node's guest list gives (`backup`, `migrate`, `clone`, `snapshot`, `snapshot-delete`, `rollback`,
@@ -314,11 +388,14 @@ only; see the [README](../README.md#proxmox-ve-metrics).
 Reads `hwmon_path` (default `/sys/class/hwmon`) and the thermal zones in the sibling
 directory `thermal` every `collection_interval` (default `60s`), and on FreeBSD the
 CPU and ACPI temperature sysctls. All metrics are gauges with the attributes `hw.id`,
-`hw.name`, `hw.parent` and `hw.type`; the names follow the `hw.*` semantic conventions.
-`hw.type` comes from the sensor kind and has the OpenTelemetry values `temperature`
-(`hw.temperature` and `hw.temperature.limit`), `fan` (`hw.fan.speed`) and `voltage`
-(`hw.voltage`), so these rows match the RAID rows that already carry it. The value
-`power_supply` is reserved for a power supply sensor; the receiver reads none yet.
+`hw.name` and `hw.parent`; the names follow the `hw.*` semantic conventions.
+**The `hw.type` rule for the `hw.*` series of every hardware receiver:** `hw.type` names the component
+of a device-scoped series, such as `hw.status`, and a temperature series (`hw.temperature` and
+`hw.temperature.limit`) never carries it. `hwmon` and `megaraid` used to set it on temperature and no
+longer do; query a temperature by `hw.id`, `hw.name` and `hw.parent`, or for a RAID component by
+`hw.sensor_location`. `smart` and `windiskhealth` never set it on temperature.
+Here `hw.type` comes from the sensor kind and has the OpenTelemetry values `fan` (`hw.fan.speed`) and `voltage`
+(`hw.voltage`). The value `power_supply` is reserved for a power supply sensor; the receiver reads none yet.
 A kind with no `hw.type` value gives its metrics without the attribute and one debug line.
 
 | Metric | Type | Unit | Extra attribute | Source |
@@ -459,7 +536,7 @@ Linux edge, static Linux edge and Windows edge builds.
 | `inventory.memory_module.info` | one series per populated slot: `hw.id` (the slot name), `hw.vendor`, `hw.model` (part number), `hw.serial_number`, `hw.asset_tag`, `memory.size` (bytes), `memory.type` (for example `DDR4`), `memory.speed` (MT/s), `memory.configured_speed` (MT/s), `memory.form_factor`, `memory.bank` |
 | `inventory.memory.info` | one series per host: `memory.total` (bytes of physical RAM; no `hw.id`, like the board and BIOS series). Linux reads `MemTotal` of `/proc/meminfo` (kB, times 1024), needs no root and does not depend on SMBIOS; Windows reads `ullTotalPhys` of `GlobalMemoryStatusEx`. A missing file or line, a bad, zero or too large number gives no series |
 | `inventory.board.info` | `hw.vendor`, `hw.model`, `hw.version`, `hw.serial_number`, `hw.asset_tag` |
-| `inventory.bios.info` | `hw.vendor`, `hw.firmware_version`, `bios.date` |
+| `inventory.bios.info` | `hw.vendor`, `hw.firmware_version`, `bios.date` (the firmware date as stored, the UTC date of the WMI release date; it is text, not a timestamp, and no time zone is applied; PowerShell CIM shows the same date in local time, which can be a day earlier or later) |
 | `inventory.system.info` | `hw.vendor`, `hw.model`, `hw.version`, `hw.serial_number`, `system.family`, `chassis.vendor`, `chassis.type`, `chassis.serial_number`, `chassis.asset_tag` |
 | `inventory.drive.info` | one series per drive: `hw.id` (serial number, else WWID, else on Linux the place on the bus such as the PCI address, else the device name), `hw.vendor`, `hw.model`, `hw.firmware_version`, `hw.serial_number`, `hw.wwid` (Linux), `drive.size` (bytes), `drive.type` (`HDD` or `SSD`), `drive.bus` (`nvme`, `sata`, `sas`, `mmc`, `usb`, and others on Windows) |
 | `inventory.gpu.info` | one series per GPU (the video controller of a BMC, such as ASPEED or Matrox G200e, is not a GPU and is left out): `hw.id` (PCI address on Linux), `hw.model` (Windows), `hw.driver` (Linux), `hw.driver_version` (Windows), `gpu.vendor_id`, `gpu.device_id`, `gpu.memory` (bytes) |
@@ -654,7 +731,7 @@ sent, and one function checks every frame against a fixed list of 19 opcodes. No
 | Metric | Type | Unit | Attributes |
 |---|---|---|---|
 | `hw.status` | gauge, one point per state | `1` | `hw.id`, `hw.name`, `hw.type` (`disk_controller`, `logical_disk`, `physical_disk`, `battery`), `hw.state` (`ok`, `degraded`, `predicted_failure`, `failed`), `hw.parent`; drives add `raid.enclosure`, `raid.slot` |
-| `hw.temperature` | gauge | `Cel` | `hw.id`, `hw.type`, `hw.sensor_location` (`roc`, `controller`, `drive`, `battery`) |
+| `hw.temperature` | gauge | `Cel` | `hw.id`, `hw.sensor_location` (`roc`, `controller`, `drive`, `battery`) |
 | `hw.errors` | counter | `{error}` | drive `hw.id`, `error.type` (`media`, `other`, `predictive_failure`, `uncorrected`); `uncorrected` adds `raid.error.direction` (`read`, `write`, `verify`) |
 | `hw.physical_disk.size` | gauge | `By` | drive identity |
 | `hw.logical_disk.limit` | gauge | `By` | `hw.id` (`<controller>/ld<target>`), `hw.name` |

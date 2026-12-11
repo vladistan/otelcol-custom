@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package smartreceiver reports the health of NVMe and SATA disks as hw.* metrics: status, temperature,

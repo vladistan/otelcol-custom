@@ -27,24 +27,24 @@ readonly ROOT
 dir="${1:-$ROOT}"
 
 if [ ! -d "$dir" ]; then
-	echo "$PROGRAM: $dir is not a directory" >&2
-	exit 2
+  echo "$PROGRAM: $dir is not a directory" >&2
+  exit 2
 fi
 
 files=()
 while IFS= read -r f; do
-	files+=("$f")
+  files+=("$f")
 done < <(
-	find "$dir" \( -path "$dir/build" -o -name node_modules -o -name .git \) -prune -o -type f \
-		\( -name justfile -o -name '*.just' -o -name Makefile -o -name '*.mk' -o -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.sh' \
-		-o \( -path '*/.github/*' \( -name '*.yml' -o -name '*.yaml' \) \) \) \
-		! -name check-trimpath.sh ! -name test-check-trimpath.sh -print | sort
+  find "$dir" \( -path "$dir/build" -o -name node_modules -o -name .git \) -prune -o -type f \
+    \( -name justfile -o -name '*.just' -o -name Makefile -o -name '*.mk' -o -name 'Dockerfile' -o -name 'Dockerfile.*' -o -name '*.sh' \
+    -o \( -path '*/.github/*' \( -name '*.yml' -o -name '*.yaml' \) \) \) \
+    ! -name check-trimpath.sh ! -name test-check-trimpath.sh -print | sort
 )
 
 status=0
 for f in "${files[@]+"${files[@]}"}"; do
-	rel="${f#"$dir"/}"
-	out="$(awk -v file="$rel" '
+  rel="${f#"$dir"/}"
+  out="$(awk -v file="$rel" '
 		# code drops comments and the inside of quoted strings (each becomes Q,
 		# or Q@ when the string held an @, which marks a pinned package@version).
 		function code(s,   i, n, c, q, out, prev, at) {
@@ -141,10 +141,10 @@ for f in "${files[@]+"${files[@]}"}"; do
 		}
 		END { flush(); exit bad }
 	' "$f")" || status=1
-	[ -n "$out" ] && echo "$out"
+  [ -n "$out" ] && echo "$out"
 done
 
 if [ "$status" -eq 0 ]; then
-	echo "PASS: every go build, install and run passes -trimpath or is exempt"
+  echo "PASS: every go build, install and run passes -trimpath or is exempt"
 fi
 exit "$status"

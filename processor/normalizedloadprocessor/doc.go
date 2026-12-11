@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package normalizedloadprocessor implements a processor that creates normalized
 // load average metrics (load / CPU count) from existing load average metrics.
 //

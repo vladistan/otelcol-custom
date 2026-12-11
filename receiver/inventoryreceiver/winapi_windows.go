@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 //go:build windows
@@ -134,7 +134,7 @@ func (systemAPI) registrySubKeys(key string) ([]string, error) {
 		return nil, err
 	}
 	defer func() { _ = k.Close() }()
-	return k.ReadSubKeyNames(4096)
+	return k.ReadSubKeyNames(-1)
 }
 
 // openDrive opens a physical drive for the length query (read access). When that is refused it opens

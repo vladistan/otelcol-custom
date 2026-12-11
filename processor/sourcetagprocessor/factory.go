@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package sourcetagprocessor
@@ -45,5 +45,5 @@ func createLogsProcessor(
 			return nil, err
 		}
 	}
-	return &processorImpl{provider: conf.Provider, rules: rs, files: newFilePathRules(conf.FilePaths), next: nextConsumer, metrics: tel}, nil
+	return &processorImpl{provider: conf.Provider, rules: rs, files: newFilePathRules(conf.FilePaths, conf.fileFallback()), next: nextConsumer, metrics: tel}, nil
 }

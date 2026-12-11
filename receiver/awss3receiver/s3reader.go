@@ -172,7 +172,7 @@ func (s3Reader *s3TimeBasedReader) readTelemetryForTime(ctx context.Context, t t
 				}
 
 				s3Reader.logger.Debug("Retrieved telemetry", zap.String("key", *obj.Key))
-				if callbackErr := dataCallback(withObjectInfo(ctx, objectInfo{bucket: s3Reader.s3Bucket, key: *obj.Key, lastModified: modified}), *obj.Key, data); callbackErr != nil {
+				if callbackErr := processS3Object(withObjectInfo(ctx, objectInfo{bucket: s3Reader.s3Bucket, key: *obj.Key, lastModified: modified}), *obj.Key, data, dataCallback); callbackErr != nil {
 					return callbackErr
 				}
 

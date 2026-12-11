@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // Package containerparity compares the edge container parsers (regex parse, severity map, and the OTTL
@@ -195,6 +195,20 @@ var groups = []group{
 		`2026-11-13 22:35:25.159 UTC [12188] WARNING:  could not open statistics file`,
 		`2026-11-13 22:35:25.159 UTC [12188] NOTICE:  relation "t" already exists, skipping`,
 	}, postgresRenames},
+	// The standalone continuation lines: the branch also writes the kind attribute, and the parser's severity
+	// word STATEMENT is INFO in the branch.
+	{"postgres standalone statement", "postgres", []string{
+		`2026-01-01 00:00:00.000 UTC [123] STATEMENT:  select 1`,
+	}, append(append([]string(nil), postgresRenames...), attrs("vstan.postgres.statement")...)},
+	{"postgres standalone detail", "postgres", []string{
+		`2026-01-01 00:00:00.000 UTC [123] DETAIL:  Key (id)=(1) already exists.`,
+	}, append(append([]string(nil), postgresRenames...), attrs("vstan.postgres.detail")...)},
+	{"postgres standalone hint", "postgres", []string{
+		`2026-01-01 00:00:00.000 UTC [123] HINT:  Check the table.`,
+	}, append(append([]string(nil), postgresRenames...), attrs("vstan.postgres.hint")...)},
+	{"postgres standalone context", "postgres", []string{
+		`2026-01-01 00:00:00.000 UTC [123] CONTEXT:  while updating tuple`,
+	}, append(append([]string(nil), postgresRenames...), attrs("vstan.postgres.context")...)},
 	{"gocd levels", "gocd", []string{
 		`jvm 1    | 2026-11-19 22:00:01,123 INFO  [qtp1-5] ConfigRepository:123 - Loaded 3 pipelines`,
 		`jvm 1    | 2026-11-19 22:00:02,000 WARN  [qtp1-6] MaterialUpdate:7 - Slow poll`,

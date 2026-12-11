@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package pvereceiver
@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"time"
 
 	"go.opentelemetry.io/collector/component"
@@ -47,6 +48,24 @@ type GuestsConfig struct {
 	Node string `mapstructure:"node"`
 }
 
+// AgentConfig sets the guest agent scraper, which pings the agent of every running QEMU guest.
+type AgentConfig struct {
+	ScraperConfig `mapstructure:",squash"`
+	// Node is the one node whose guests are read; empty means the local host name.
+	Node string `mapstructure:"node"`
+	// ExcludeInterfaces lists glob patterns of interface names that give no ip.info series.
+	ExcludeInterfaces []string `mapstructure:"exclude_interfaces"`
+	// MaxAddressesPerGuest bounds the ip.info series of one guest.
+	MaxAddressesPerGuest int `mapstructure:"max_addresses_per_guest"`
+	// MaxConcurrency is the number of guests probed at the same time.
+	MaxConcurrency int `mapstructure:"max_concurrency"`
+	// SweepTimeout ends a sweep; a guest not done by then reports up 0.
+	SweepTimeout time.Duration `mapstructure:"sweep_timeout"`
+	// RetainLastFor is how long the last known OS and addresses of a guest stay in the output while its agent
+	// does not answer; 0 keeps nothing.
+	RetainLastFor time.Duration `mapstructure:"retain_last_for"`
+}
+
 // Config is the configuration of the pve receiver.
 type Config struct {
 	// BaseURLs lists the API addresses, such as https://node1:8006; the next one is tried after a failure.
@@ -58,6 +77,7 @@ type Config struct {
 
 	Resources ResourcesConfig `mapstructure:"resources"`
 	Guests    GuestsConfig    `mapstructure:"guests"`
+	Agent     AgentConfig     `mapstructure:"agent"`
 	// Identity sets service.name and host.name on every resource sent; both are unset by default.
 	Identity `mapstructure:",squash"`
 }
@@ -74,6 +94,17 @@ func createDefaultConfig() component.Config {
 			CollectionInterval: 15 * time.Minute,
 			Timeout:            5 * time.Second,
 		}},
+		Agent: AgentConfig{
+			ScraperConfig: ScraperConfig{
+				CollectionInterval: 60 * time.Second,
+				Timeout:            5 * time.Second,
+			},
+			ExcludeInterfaces:    []string{"lo", "docker*", "br-*", "veth*", "virbr*", "cni*", "flannel*", "cali*"},
+			MaxAddressesPerGuest: 16,
+			MaxConcurrency:       4,
+			SweepTimeout:         25 * time.Second,
+			RetainLastFor:        24 * time.Hour,
+		},
 	}
 }
 
@@ -91,8 +122,8 @@ func (cfg *Config) Validate() error {
 			return fmt.Errorf("base_urls[%d] must be an http or https URL with a host", i)
 		}
 	}
-	if !cfg.Resources.Enabled && !cfg.Guests.Enabled {
-		return errors.New("enable resources or guests")
+	if !cfg.Resources.Enabled && !cfg.Guests.Enabled && !cfg.Agent.Enabled {
+		return errors.New("enable resources, guests or agent")
 	}
 	if cfg.Resources.Enabled {
 		if err := cfg.Resources.validate("resources"); err != nil {
@@ -102,6 +133,35 @@ func (cfg *Config) Validate() error {
 	if cfg.Guests.Enabled {
 		if err := cfg.Guests.validate("guests"); err != nil {
 			return err
+		}
+	}
+	if cfg.Agent.Enabled {
+		if err := cfg.Agent.validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (a AgentConfig) validate() error {
+	if err := a.ScraperConfig.validate("agent"); err != nil {
+		return err
+	}
+	if a.MaxAddressesPerGuest < 1 {
+		return errors.New("agent.max_addresses_per_guest must be at least 1")
+	}
+	if a.MaxConcurrency < 1 {
+		return errors.New("agent.max_concurrency must be at least 1")
+	}
+	if a.SweepTimeout >= a.CollectionInterval {
+		return errors.New("agent.sweep_timeout must be below agent.collection_interval")
+	}
+	if a.RetainLastFor < 0 {
+		return errors.New("agent.retain_last_for must not be negative")
+	}
+	for i, pattern := range a.ExcludeInterfaces {
+		if _, err := path.Match(pattern, ""); err != nil {
+			return fmt.Errorf("agent.exclude_interfaces[%d] is not a valid pattern: %w", i, err)
 		}
 	}
 	return nil

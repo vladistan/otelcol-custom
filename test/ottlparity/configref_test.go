@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package ottlparity
@@ -34,5 +34,18 @@ func TestCheckConfigReference_ReportsEveryDifference(t *testing.T) {
 				t.Errorf("error = %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+func TestCheckConfigReference_ReadsASetPointerThroughItsValue(t *testing.T) {
+	type pointers struct {
+		Set   *bool `mapstructure:"set"`
+		Unset *bool `mapstructure:"unset"`
+	}
+	on := true
+	doc := "## Config\n\n| `set` | `true` | x |\n| `unset` | empty | x |\n"
+
+	if err := CheckConfigReference(doc, &pointers{Set: &on}); err != nil {
+		t.Error(err)
 	}
 }

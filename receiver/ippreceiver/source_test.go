@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package ippreceiver
@@ -48,9 +48,12 @@ func TestSourceHasOneOperationCode(t *testing.T) {
 func TestConfigHoldsNoCredential(t *testing.T) {
 	src, err := os.ReadFile("config.go")
 	require.NoError(t, err)
+	// The license header names "Authors"; scan from the package clause on.
+	_, code, found := strings.Cut(string(src), "\npackage ")
+	require.True(t, found, "config.go has no package clause")
 
 	for _, word := range []string{"password", "token", "secret", "username", "auth"} {
-		assert.NotContains(t, strings.ToLower(string(src)), word)
+		assert.NotContains(t, strings.ToLower(code), word)
 	}
 }
 

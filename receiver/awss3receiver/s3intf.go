@@ -5,6 +5,7 @@ package awss3receiver // import "github.com/open-telemetry/opentelemetry-collect
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log"
 	"time"
@@ -68,15 +69,10 @@ func (api *s3ListObjectsAPIImpl) NewListObjectsV2Paginator(params *s3.ListObject
 	return s3.NewListObjectsV2Paginator(api.client, params)
 }
 
-// retrieveS3Object retrieves S3 object content for a given bucket and key
-func retrieveS3Object(ctx context.Context, client SingleObjectAPI, bucket, key string) ([]byte, error) {
-	contents, _, err := retrieveS3ObjectWithTime(ctx, client, bucket, key)
-	return contents, err
-}
-
-// retrieveS3ObjectWithTime also returns the last-modified time of the object.
-// The time is zero when the service sends none.
-func retrieveS3ObjectWithTime(ctx context.Context, client SingleObjectAPI, bucket, key string) ([]byte, time.Time, error) {
+// retrieveS3ObjectWithTime retrieves S3 object content for a given bucket and key and returns the
+// last-modified time of the object. The time is zero when the service sends none. The caller must
+// close the returned body.
+func retrieveS3ObjectWithTime(ctx context.Context, client SingleObjectAPI, bucket, key string) (io.ReadCloser, time.Time, error) {
 	params := s3.GetObjectInput{
 		Bucket: &bucket,
 		Key:    &key,
@@ -85,16 +81,18 @@ func retrieveS3ObjectWithTime(ctx context.Context, client SingleObjectAPI, bucke
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	defer output.Body.Close()
-	contents, err := io.ReadAll(output.Body)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
 	var modified time.Time
 	if output.LastModified != nil {
 		modified = *output.LastModified
 	}
-	return contents, modified, nil
+	return output.Body, modified, nil
+}
+
+func processS3Object(ctx context.Context, key string, body io.ReadCloser, callback s3ObjectCallback) (err error) {
+	defer func() {
+		err = errors.Join(err, body.Close())
+	}()
+	return callback(ctx, key, body)
 }
 
 // tagS3Object tags an S3 object for a given bucket and key

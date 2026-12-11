@@ -16,33 +16,33 @@ failures=0
 
 # expect_exit_code NAME WANT_CODE CMD... : runs CMD, compares its exit code; the output stays in $SCRATCH/out.
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 expect_output() {
-	if grep -qF -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -qF -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # tree NAME : creates an empty scratch tree and prints its path.
 tree() {
-	local dir="$SCRATCH/$1"
-	mkdir -p "$dir/just" "$dir/.github/workflows"
-	printf '%s' "$dir"
+  local dir="$SCRATCH/$1"
+  mkdir -p "$dir/just" "$dir/.github/workflows"
+  printf '%s' "$dir"
 }
 
 expect_exit_code "the repository passes" 0 "$CHECK"
@@ -126,11 +126,11 @@ expect_exit_code "a comment that mentions go build is ignored" 0 "$CHECK" "$dir"
 
 # one_file NAME PATH BODY : writes a scratch tree with one file holding BODY and prints the tree path.
 one_file() {
-	local dir
-	dir="$(tree "$1")"
-	mkdir -p "$(dirname "$dir/$2")"
-	printf '%s\n' "$3" >"$dir/$2"
-	printf '%s' "$dir"
+  local dir
+  dir="$(tree "$1")"
+  mkdir -p "$(dirname "$dir/$2")"
+  printf '%s\n' "$3" >"$dir/$2"
+  printf '%s' "$dir"
 }
 
 # Every go build, install and run is checked on its own.
@@ -163,15 +163,15 @@ expect_exit_code "go -C dir build is checked" 1 "$CHECK" "$dir"
 dir="$(one_file chdir-ok justfile $'build:\n    go -C cmd/x build -trimpath -o a .')"
 expect_exit_code "go -C dir build with trimpath passes" 0 "$CHECK" "$dir"
 dir="$(one_file make-var justfile $'build:\n    $(GO) build -o a .')"
-expect_exit_code "\$(GO) build is checked" 1 "$CHECK" "$dir"
+expect_exit_code '$(GO) build is checked' 1 "$CHECK" "$dir"
 dir="$(one_file just-var justfile $'build:\n    {{go}} build -o a .')"
 expect_exit_code "{{go}} build is checked" 1 "$CHECK" "$dir"
 dir="$(one_file just-var2 justfile $'build:\n    {{ go }} build -o a .')"
 expect_exit_code "{{ go }} build is checked" 1 "$CHECK" "$dir"
 dir="$(one_file sh-var justfile $'build:\n    ${GO} build -o a .')"
-expect_exit_code "\${GO} build is checked" 1 "$CHECK" "$dir"
+expect_exit_code '${GO} build is checked' 1 "$CHECK" "$dir"
 dir="$(one_file sh-var2 justfile $'build:\n    $GO build -o a .')"
-expect_exit_code "\$GO build is checked" 1 "$CHECK" "$dir"
+expect_exit_code '$GO build is checked' 1 "$CHECK" "$dir"
 dir="$(one_file abs-go justfile $'build:\n    /usr/local/go/bin/go build -o a .')"
 expect_exit_code "an absolute path to go is checked" 1 "$CHECK" "$dir"
 dir="$(one_file env-go justfile $'build:\n    CGO_ENABLED=0 GOOS=linux /usr/local/go/bin/go build -trimpath -o a .')"
@@ -212,7 +212,7 @@ expect_exit_code "a generated build directory is skipped" 0 "$CHECK" "$dir"
 expect_exit_code "a missing directory is a usage error" 2 "$CHECK" "$SCRATCH/does-not-exist"
 
 if [ "$failures" -ne 0 ]; then
-	echo "$failures case(s) failed"
-	exit 1
+  echo "$failures case(s) failed"
+  exit 1
 fi
 echo "all cases passed"

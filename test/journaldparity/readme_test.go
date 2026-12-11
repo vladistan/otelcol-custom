@@ -1,10 +1,11 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package journaldparity
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"reflect"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"go.opentelemetry.io/collector/pdata/plog"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/vladistan/otelcol-custom/processor/journaldprocessor"
 	"github.com/vladistan/otelcol-custom/test/ottlparity"
@@ -42,11 +44,21 @@ func TestReadme_ConfigReferenceListsEveryKeyWithItsDefault(t *testing.T) {
 	}
 }
 
-func TestMigrationSnippet_LoadsAsAProcessorConfig(t *testing.T) {
-	snippet, err := ottlparity.MigrationSnippet(journaldReadme(t))
+// migrationBlocks returns the old and the new configuration of the README migration section.
+func migrationBlocks(t *testing.T) (oldConfig, newConfig string) {
+	t.Helper()
+	blocks, err := ottlparity.MigrationBlocks(journaldReadme(t), "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(blocks) != 2 {
+		t.Fatalf("%d blocks, want the old and the new configuration", len(blocks))
+	}
+	return blocks[0], blocks[1]
+}
+
+func TestMigrationSnippet_LoadsAsAProcessorConfig(t *testing.T) {
+	_, snippet := migrationBlocks(t)
 
 	cfg, err := ottlparity.SnippetConfig(journaldprocessor.NewFactory(), snippet, "journald")
 
@@ -74,4 +86,39 @@ func TestJournald_RecordWithoutAMapBodyIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	ottlparity.Check(t, diffs, nil)
+}
+
+func TestMigrationSnippet_OldConfigIsRealYAMLCopiedFromTheFixtures(t *testing.T) {
+	oldConfig, _ := migrationBlocks(t)
+	var doc struct {
+		Receivers struct {
+			Journald struct {
+				Operators []map[string]any `yaml:"operators"`
+			} `yaml:"journald"`
+		} `yaml:"receivers"`
+	}
+
+	if err := yaml.Unmarshal([]byte(oldConfig), &doc); err != nil {
+		t.Fatalf("the old configuration is not YAML: %v", err)
+	}
+
+	got, _ := json.Marshal(doc.Receivers.Journald.Operators)
+	want, _ := json.Marshal(roleOperators)
+	if string(got) != string(want) {
+		t.Errorf("the operators of the snippet differ from the fixtures:\n got %s\nwant %s", got, want)
+	}
+}
+
+func TestMigrationSnippet_NewConfigIsYAMLWithTheOptions(t *testing.T) {
+	_, newConfig := migrationBlocks(t)
+	var doc map[string]map[string]map[string]any
+
+	if err := yaml.Unmarshal([]byte(newConfig), &doc); err != nil {
+		t.Fatalf("the new configuration is not YAML: %v", err)
+	}
+
+	opts := doc["processors"]["journald"]
+	if opts["set_resource"] != true || opts["container_identity"] != true {
+		t.Errorf("options = %v", opts)
+	}
 }

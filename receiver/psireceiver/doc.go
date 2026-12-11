@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package psireceiver implements a receiver that collects PSI (Pressure Stall Information)
 // metrics from Linux systems via /proc/pressure/{cpu,memory,io}.
 //

@@ -15,12 +15,12 @@ build-edge-darwin:
     echo "Building otelcol-edge {{version}} for darwin/amd64..."
     mkdir -p {{edge_darwin_dir}}
     export CGO_ENABLED=1 GOFLAGS=-buildvcs=false
-    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version_v164}} --config builder-edge-darwin.yaml
+    go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-darwin.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{edge_darwin_dir}}/
     cd {{edge_darwin_dir}}
     go get github.com/getsentry/sentry-go@v0.29.1
     go mod tidy
-    GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -tags "release_{{version}}" \
+    GOOS=darwin GOARCH=amd64 go build -trimpath -buildvcs=false -tags "release_{{version}},commit_{{commit}}" \
         -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
         -o otelcol-edge .
     echo "Binary size:"

@@ -72,7 +72,7 @@ receivers:
     logs:
       poll_interval: 1m
       # Ends each window 30s before now so late-ingested events are read next poll.
-      settle_lag: 30s
+      delay: 30s
       groups:
         autodiscover:
           prefix: /aws/lambda/

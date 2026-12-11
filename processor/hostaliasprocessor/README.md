@@ -29,8 +29,8 @@ A YAML list of rows. Each row has `host` (the `host.name` value) and `display_na
 
 - A resource whose `host.name` equals a `host` exactly (case-sensitive) gets `host.display_name`. An existing value is overwritten.
 - A resource with no row, or with no `host.name`, is unchanged.
-- An empty file is a valid table and changes nothing.
-- A missing file, a row with an empty `host`, or a repeated `host` fails config validation. The error names the path or the row.
+- An empty file and `[]` are valid tables and change nothing.
+- A missing file, a row with an empty `host`, a repeated `host` or a row with an unknown key fails config validation. The error names the path, the row and, for an unknown key, the key.
 - The file is read once at start.
 
 ## Migration from OTTL

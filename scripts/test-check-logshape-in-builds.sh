@@ -18,33 +18,33 @@ failures=0
 # expect_exit_code NAME WANT_CODE CMD... : runs CMD, compares its exit code.
 # The command output stays in $SCRATCH/out for expect_output.
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # expect_output NAME PATTERN : the last command output contains PATTERN.
 expect_output() {
-	if grep -q -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -q -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 # fixture_tree DIR : a go.mod with two helper replaces and one manifest that carries everything.
 fixture_tree() {
-	mkdir -p "$1/processor/logshapeprocessor"
-	cat >"$1/processor/logshapeprocessor/go.mod" <<'EOF'
+  mkdir -p "$1/processor/logshapeprocessor"
+  cat >"$1/processor/logshapeprocessor/go.mod" <<'EOF'
 module github.com/vladistan/otelcol-custom/processor/logshapeprocessor
 
 go 1.25
@@ -60,7 +60,7 @@ replace github.com/vladistan/otelcol-custom/shape/beta => ../../shape/beta
 
 replace example.com/other => ../../other
 EOF
-	cat >"$1/builder-one.yaml" <<'EOF'
+  cat >"$1/builder-one.yaml" <<'EOF'
 dist:
   name: one
 replaces:
@@ -75,7 +75,7 @@ processors:
 exporters:
   - gomod: example.com/exporter v0.0.0
 EOF
-	sed 's/name: one/name: two/' "$1/builder-one.yaml" >"$1/builder-two.yaml"
+  sed 's/name: one/name: two/' "$1/builder-one.yaml" >"$1/builder-two.yaml"
 }
 
 expect_exit_code "the committed tree passes" 0 "$CHECK"
@@ -132,7 +132,7 @@ expect_exit_code "a missing directory is a usage error" 2 "$CHECK" "$SCRATCH/abs
 expect_exit_code "two arguments are a usage error" 2 "$CHECK" a b
 
 if [ "$failures" -ne 0 ]; then
-	echo "$failures case(s) failed"
-	exit 1
+  echo "$failures case(s) failed"
+  exit 1
 fi
 echo "all cases passed"

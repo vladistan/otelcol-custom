@@ -395,18 +395,19 @@ Severity comes from the message text:
 
 | Value | Message contains |
 |---|---|
-| `disconnect` | `disconnect` |
+| `disconnect` | `Connection from <ip> has been closed for client #<n>`, or `disconnect` |
 | `auth` | `authenticat` |
 | `connect` | `connection from` or `connected` |
 | `error` | an ERROR word |
 | `lifecycle` | none of the above, and the line has a marker |
 | `other` | none of the above |
 
-The word lists are checked against the lines of one host. Real disconnect and failed-authentication lines have not been checked.
+The closed-connection line is typed `disconnect` before the `connect` rule, which `connection from` would match. The word lists are checked against the lines of one host. Real failed-authentication lines have not been checked.
 
 | Attribute | Set when the message is |
 |---|---|
-| `client.address`, `server.port` | `Incoming rfb connection from <ip> to port <port>` |
+| `client.address`, `client.port` | `Incoming rfb connection from <ip> to port <port>` (the port is the one the server listens on; `server.port` is set only by `Rfb server started at`) |
+| `client.address`, `tightvnc.client.id` | `Connection from <ip> has been closed for client #<n>` |
 | `tightvnc.client.id` | a line containing `Client #<n>` |
 | `tightvnc.view_only` | `Authenticated with view-only password = <n>` |
 | `server.address`, `server.port` | `Rfb server started at <ip>:<port>` |
@@ -414,6 +415,8 @@ The word lists are checked against the lines of one host. Real disconnect and fa
 ### Dropped and kept lines
 
 The processor keeps every line with a marker. It drops a line without a marker when the message starts with a prefix from `drop_prefixes` and holds no ERROR word. A line outside the format, an empty line, and a record whose body is not a string are kept unchanged with `tightvnc.parse=failed`.
+
+Keyboard input lines are always dropped, with or without a marker other than `!`, whatever `drop_prefixes` holds, because together they give away what was typed. They are counted as dropped. The same text in a line outside the format, in a piece of a wrapped line or inside a joined record is dropped too, since such a record would be passed on raw. These are the lines that start with `Prepare to inject the key event`, `The modifier states before`, `The modifier states after`, `set keyboard event`, `Current keyboard layout`, `Variable states before generate key events` or `Received the <n> keysym`.
 
 A new TightVNC debug line that no prefix lists is therefore kept, and the kept counter rises. Add its prefix to `drop_prefixes`. A configured list replaces the default list, which holds these prefixes:
 
@@ -447,14 +450,16 @@ tightvnc:
 
 `Recieved` is the server's own spelling.
 
-An empty entry in `drop_prefixes`, and a `time_zone` other than `Local` or `UTC`, fail the config load. The `time_zone` error names `Local` and `UTC` as the accepted values.
+`close_time_prefixes` is empty by default, so the list is replaceable. The sample config lists the seven prefixes of the live close-time lines: `AnonymousPipe::read() failed`, `AnonymousPipe::write() failed`, `The DesktopServerApplication dispatcher has failed with error`, `An error has been occurred in the desktop server`, `An error has been occurred while sending the UPDATE_DETECTED message`, `Exception while processing key event: Unknown` and `The Pipe's write function failed after ReadFile calling`. These lines carry no client number, so the key is the source, the host of the resource and the log file of the record. An ERROR line that starts with a listed prefix becomes INFO when a closed-connection line of the same source came no more than `close_time_window` (default `30s`, read from the record times) before it. A second closed-connection line of the source opens the window again, which matches the live order: connect, close, errors, close, errors. A connection line (`Incoming rfb connection` or `Client #<n> connected`) after the last close ends the window. An error line with no listed prefix, or from another source, stays ERROR. The processor remembers at most 1,024 sources. A keysym line that appears outside a close stays ERROR.
+
+An empty entry in `drop_prefixes` or `close_time_prefixes`, a negative `close_time_window`, and a `time_zone` other than `Local` or `UTC`, fail the config load. The `time_zone` error names `Local` and `UTC` as the accepted values.
 
 ### Counters
 
 | Counter | Counts |
 |---|---|
 | `otelcol_tightvnc_records_kept` | Parsed records passed on |
-| `otelcol_tightvnc_records_dropped` | Records removed as noise |
+| `otelcol_tightvnc_records_dropped` | Records removed as noise or as keyboard input |
 | `otelcol_tightvnc_records_unparsed` | Records outside the format, passed on unchanged |
 
 Every record is counted once, so the three add up to the records read. They leave through the collector's internal telemetry with the resource attributes in `service.telemetry.resource`.

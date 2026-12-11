@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package hwmonreceiver
@@ -129,6 +129,10 @@ func (b *builder) point(g pmetric.Gauge, r reading) pmetric.NumberDataPoint {
 	dp.Attributes().PutStr("hw.id", r.id)
 	dp.Attributes().PutStr("hw.name", r.name)
 	dp.Attributes().PutStr("hw.parent", r.parent)
+	// A temperature series has no hw.type: the attribute names the component of a device-scoped series.
+	if r.kind == kindTemperature {
+		return dp
+	}
 	if t, ok := b.hwType(r.kind); ok {
 		dp.Attributes().PutStr("hw.type", t)
 	}

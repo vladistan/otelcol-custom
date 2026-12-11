@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package logshapeprocessor
@@ -83,12 +83,12 @@ func TestSerialConsole_EscapedText_IsLeftAsItWasWithoutTheLabel(t *testing.T) {
 		body  string
 		sev   plog.SeverityNumber
 	}{
-		{"no label", escBareLevel, nil, `"example`, plog.SeverityNumberInfo},
-		{"no label, quoted level", escGcfsd, nil, `"example`, plog.SeverityNumberUnspecified},
-		{"label false", escBareLevel, false, `"example`, plog.SeverityNumberInfo},
-		{"label text false", escBareLevel, "false", `"example`, plog.SeverityNumberInfo},
-		{"label text other", escBareLevel, "yes", `"example`, plog.SeverityNumberInfo},
-		{"plain quotes, no label", escPlain, nil, `say "hi" now`, plog.SeverityNumberInfo},
+		{"no label", escBareLevel, nil, `\"example`, plog.SeverityNumberInfo},
+		{"no label, quoted level", escGcfsd, nil, `\"example`, plog.SeverityNumberUnspecified},
+		{"label false", escBareLevel, false, `\"example`, plog.SeverityNumberInfo},
+		{"label text false", escBareLevel, "false", `\"example`, plog.SeverityNumberInfo},
+		{"label text other", escBareLevel, "yes", `\"example`, plog.SeverityNumberInfo},
+		{"plain quotes, no label", escPlain, nil, `say \"hi\" now`, plog.SeverityNumberInfo},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

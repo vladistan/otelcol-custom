@@ -14,15 +14,15 @@ readonly PROGRAM="${0##*/}"
 readonly MODULE="github.com/getsentry/sentry-go"
 
 die() {
-	echo "$PROGRAM: $*" >&2
-	exit 2
+  echo "$PROGRAM: $*" >&2
+  exit 2
 }
 
 [ $# -le 1 ] || die "usage: $PROGRAM [DIR]"
 if [ $# -eq 1 ]; then
-	dir="$1"
+  dir="$1"
 else
-	dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
+  dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || die "cannot resolve the script directory"
 fi
 [ -d "$dir" ] || die "$dir is not a directory"
 [ -f "$dir/go.mod" ] || die "$dir/go.mod does not exist"
@@ -36,13 +36,13 @@ manifests=("$dir"/builder-*.yaml)
 pin_line="^[[:space:]]*-[[:space:]]+${MODULE}[[:space:]]+=>[[:space:]]+${MODULE}[[:space:]]+${want//./\\.}[[:space:]]*$"
 failed=0
 for manifest in "${manifests[@]}"; do
-	if ! grep -Eq -- "$pin_line" "$manifest"; then
-		echo "FAIL: ${manifest##*/} does not pin $MODULE to $want"
-		failed=1
-	fi
+  if ! grep -Eq -- "$pin_line" "$manifest"; then
+    echo "FAIL: ${manifest##*/} does not pin $MODULE to $want"
+    failed=1
+  fi
 done
 
 if [ "$failed" -ne 0 ]; then
-	exit 1
+  exit 1
 fi
 echo "PASS: ${#manifests[@]} manifests pin $MODULE to $want"

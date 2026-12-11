@@ -21,40 +21,40 @@ readonly TELEMETRY_DOC
 failures=0
 
 expect_exit_code() {
-	local name="$1" want="$2" got=0
-	shift 2
-	"$@" >"$SCRATCH/out" 2>&1 || got=$?
-	if [ "$got" -eq "$want" ]; then
-		echo "PASS: $name"
-	else
-		echo "FAIL: $name (want exit code $want, got $got)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  local name="$1" want="$2" got=0
+  shift 2
+  "$@" >"$SCRATCH/out" 2>&1 || got=$?
+  if [ "$got" -eq "$want" ]; then
+    echo "PASS: $name"
+  else
+    echo "FAIL: $name (want exit code $want, got $got)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 expect_output() {
-	if grep -q -- "$2" "$SCRATCH/out"; then
-		echo "PASS: $1"
-	else
-		echo "FAIL: $1 (no match for $2)"
-		sed 's/^/    /' "$SCRATCH/out"
-		failures=$((failures + 1))
-	fi
+  if grep -q -- "$2" "$SCRATCH/out"; then
+    echo "PASS: $1"
+  else
+    echo "FAIL: $1 (no match for $2)"
+    sed 's/^/    /' "$SCRATCH/out"
+    failures=$((failures + 1))
+  fi
 }
 
 expect_grep() {
-	if grep -Eq -- "$2" "$3"; then echo "PASS: $1"; else
-		echo "FAIL: $1 (no match for $2 in ${3##*/})"
-		failures=$((failures + 1))
-	fi
+  if grep -Eq -- "$2" "$3"; then echo "PASS: $1"; else
+    echo "FAIL: $1 (no match for $2 in ${3##*/})"
+    failures=$((failures + 1))
+  fi
 }
 
 expect_no_grep() {
-	if grep -Eq -- "$2" "$3"; then
-		echo "FAIL: $1 (found $2 in ${3##*/})"
-		failures=$((failures + 1))
-	else echo "PASS: $1"; fi
+  if grep -Eq -- "$2" "$3"; then
+    echo "FAIL: $1 (found $2 in ${3##*/})"
+    failures=$((failures + 1))
+  else echo "PASS: $1"; fi
 }
 
 expect_exit_code "the committed Linux edge samples pass" 0 "$CHECK"
@@ -62,8 +62,8 @@ expect_output "success output says PASS" "^PASS"
 
 # fixture NAME EXPECTED_EXIT TEXT: a whole config in a file, checked against the expected exit code.
 fixture() {
-	printf '%s\n' "$3" >"$SCRATCH/$1.yaml"
-	expect_exit_code "$1" "$2" "$CHECK" "$SCRATCH/$1.yaml"
+  printf '%s\n' "$3" >"$SCRATCH/$1.yaml"
+  expect_exit_code "$1" "$2" "$CHECK" "$SCRATCH/$1.yaml"
 }
 
 fixture pass-block-form 0 'receivers:
@@ -217,17 +217,22 @@ expect_grep "the CHANGELOG names system.processes.count and created" 'system\.pr
 
 # All three phrases must be present; the second case proves the check still fails without them.
 changelog_phrases() {
-	grep -Eq -- '`processes` scraper' "$1" &&
-		grep -Eq -- 'reached ClickHouse from one host' "$1" &&
-		grep -Eq -- 'system\.processes\.count.*system\.processes\.created' "$1"
+  grep -Eq -- '`processes` scraper' "$1" &&
+    grep -Eq -- 'reached ClickHouse from one host' "$1" &&
+    grep -Eq -- 'system\.processes\.count.*system\.processes\.created' "$1"
 }
 grep -Ev -- '`processes` scraper|reached ClickHouse from one host|system\.processes\.count' "$CHANGELOG" >"$SCRATCH/changelog-stripped" || true
 expect_exit_code "the CHANGELOG phrases are found in the committed file" 0 changelog_phrases "$CHANGELOG"
 expect_exit_code "the CHANGELOG phrases are missing once the entry is removed" 1 changelog_phrases "$SCRATCH/changelog-stripped"
-grep 'system\.processes\.count' "$TELEMETRY_DOC" >"$SCRATCH/row" || true
-expect_grep "the telemetry doc lists system.processes.count and created in one row" 'system\.processes\.count.*system\.processes\.created' "$SCRATCH/row"
-expect_grep "the telemetry doc gives the type as sum" '\| sum \|' "$SCRATCH/row"
-expect_no_grep "the telemetry doc does not call them gauges" 'gauge' "$SCRATCH/row"
-expect_grep "the telemetry doc says count is not monotonic and created is" 'not monotonic.*monotonic' "$SCRATCH/row"
+# The doc stays out of the public tree, so these four run only where it exists.
+if [ -n "$TELEMETRY_DOC" ]; then
+  grep 'system\.processes\.count' "$TELEMETRY_DOC" >"$SCRATCH/row" || true
+  expect_grep "the telemetry doc lists system.processes.count and created in one row" 'system\.processes\.count.*system\.processes\.created' "$SCRATCH/row"
+  expect_grep "the telemetry doc gives the type as sum" '\| sum \|' "$SCRATCH/row"
+  expect_no_grep "the telemetry doc does not call them gauges" 'gauge' "$SCRATCH/row"
+  expect_grep "the telemetry doc says count is not monotonic and created is" 'not monotonic.*monotonic' "$SCRATCH/row"
+else
+  echo "SKIP: no telemetry doc in this tree"
+fi
 
 [ "$failures" -eq 0 ]

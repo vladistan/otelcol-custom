@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package hwmapprocessor
@@ -82,4 +82,18 @@ func TestHostsFileProblemsFailValidate(t *testing.T) {
 
 func TestHostsEmptyFileIsValid(t *testing.T) {
 	require.NoError(t, hostsConfig(writeHosts(t, "")).Validate())
+}
+
+func TestHostsUnknownRowKeyFailsValidateNamingTheFileRowAndKey(t *testing.T) {
+	path := writeHosts(t, "- host: a\n- host: b\n  indx_names: {\"1\": x}\n")
+
+	err := hostsConfig(path).Validate()
+
+	require.ErrorContains(t, err, path)
+	require.ErrorContains(t, err, "row 2")
+	require.ErrorContains(t, err, `"indx_names"`)
+}
+
+func TestHostsEmptyListIsValid(t *testing.T) {
+	require.NoError(t, hostsConfig(writeHosts(t, "[]\n")).Validate())
 }

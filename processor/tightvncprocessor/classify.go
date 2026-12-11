@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package tightvncprocessor
@@ -25,6 +25,8 @@ const (
 	serverStarted    = "Rfb server started at "
 	viewOnlyPrefix   = "Authenticated with view-only password = "
 	clientTag        = "Client #"
+	closedPrefix     = "Connection from "
+	closedInfix      = " has been closed for client #"
 )
 
 // hasErrorWord is the one definition of error text, shared by severity and the noise-prefix exemption.
@@ -47,7 +49,7 @@ func severityOf(msg string) (plog.SeverityNumber, string) {
 // and a failed authentication is an auth event that also reads as an error.
 func eventOf(msg string, marked bool) string {
 	switch {
-	case containsFold(msg, "disconnect"):
+	case isClosedLine(msg), containsFold(msg, "disconnect"):
 		return eventDisconnect
 	case containsFold(msg, "authenticat"):
 		return eventAuth
@@ -59,6 +61,21 @@ func eventOf(msg string, marked bool) string {
 		return eventLifecycle
 	}
 	return eventOther
+}
+
+// closedParts splits "Connection from <ip> has been closed for client #<n>" into the address and the text
+// that follows "#". It is false for any other line.
+func closedParts(msg string) (address, afterHash string, ok bool) {
+	rest, ok := strings.CutPrefix(msg, closedPrefix)
+	if !ok {
+		return "", "", false
+	}
+	return strings.Cut(rest, closedInfix)
+}
+
+func isClosedLine(msg string) bool {
+	_, _, ok := closedParts(msg)
+	return ok
 }
 
 // containsFold reports whether s holds sub, ignoring ASCII case; sub must be lower case.
@@ -87,7 +104,13 @@ func describe(attrs pcommon.Map, msg string) {
 	if rest, ok := strings.CutPrefix(msg, connectionPrefix); ok {
 		address, port, _ := strings.Cut(rest, " to port ")
 		attrs.PutStr("client.address", address)
-		putPort(attrs, port)
+		putPort(attrs, "client.port", port)
+	}
+	if address, afterHash, ok := closedParts(msg); ok {
+		attrs.PutStr("client.address", address)
+		if id, _, ok := scanInt(afterHash, 0); ok {
+			attrs.PutInt("tightvnc.client.id", id)
+		}
 	}
 	if i := strings.Index(msg, clientTag); i >= 0 {
 		if id, _, ok := scanInt(msg, i+len(clientTag)); ok {
@@ -102,13 +125,13 @@ func describe(attrs pcommon.Map, msg string) {
 	if rest, ok := strings.CutPrefix(msg, serverStarted); ok {
 		if i := strings.LastIndexByte(rest, ':'); i >= 0 {
 			attrs.PutStr("server.address", rest[:i])
-			putPort(attrs, rest[i+1:])
+			putPort(attrs, "server.port", rest[i+1:])
 		}
 	}
 }
 
-func putPort(attrs pcommon.Map, text string) {
+func putPort(attrs pcommon.Map, key, text string) {
 	if port, err := strconv.ParseInt(strings.TrimSpace(text), 10, 32); err == nil {
-		attrs.PutInt("server.port", port)
+		attrs.PutInt(key, port)
 	}
 }

@@ -11,20 +11,11 @@ This collector includes:
 ## Building
 
 Prerequisites:
-- Go 1.25+ for the edge, edge-windows, gateway and scrape builds (Go 1.23+ for the default profile)
+- Go 1.26.9 or later
 - OpenTelemetry Collector Builder (OCB)
 
-```bash
-# Install OCB for the default profile
-go install go.opentelemetry.io/collector/cmd/builder@v0.115.0
-
-# Build the collector
-builder --config builder-config.yaml
-```
-
-The edge, edge-windows, gateway and scrape profiles build with OCB v0.164.0;
-the `justfile` recipes (`just build-edge`, `just generate-edge-windows`, ...)
-pin the right version for each.
+Every profile builds with OCB v0.166.0; the `justfile` recipes
+(`just build-edge`, `just generate-edge-windows`, ...) pin that version.
 
 ## Installation
 
@@ -80,7 +71,6 @@ docker run --rm "ghcr.io/vladistan/otelcol-gateway:${version}" --version
 
 ## Deployment Profiles
 
-- **default** (`otelcol-custom`) - full component set, built via `builder-config.yaml`.
 - **edge** (`otelcol-edge`) - lean collector for VMs and bare metal, built via
   `builder-edge.yaml`. Meant to run as a host binary managed by your own
   configuration management (e.g. Ansible, systemd), **not** as a container -
@@ -430,7 +420,7 @@ With `require_attribute` set, `logrecombine` runs in a glue mode for the GCE ser
 | `max_text_size` | Bytes at which a sequence is passed on | 65536 |
 | `gap_timeout`, `max_timeout` | Pass a sequence on after no new fragment, or after this age | 10ms, 80ms |
 
-Counters: `otelcol_logrecombine_glued`, `otelcol_logrecombine_uid_not_rising`, `otelcol_logrecombine_empty_dropped`. `docs/log-shaping.md` has the rules and the reference config; `test/configs/scrape.yaml` runs it in the scrape image before `logshape`.
+Counters: `otelcol_logrecombine_glued`, `otelcol_logrecombine_uid_not_rising`, `otelcol_logrecombine_empty_dropped`, `otelcol_logrecombine_closed` (label `close_reason`). `docs/log-shaping.md` has the rules and the reference config; `test/configs/scrape.yaml` runs it in the scrape image before `logshape`.
 
 #### Traceback join
 
@@ -1186,6 +1176,8 @@ Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `smartreceiver` (own module, NVMe and SATA disk health, Linux and FreeBSD edge; SATA only on FreeBSD),
 `windiskhealthreceiver` (own module, physical disk health, Windows edge only),
 `macmempressurereceiver` (own module, memory pressure level and available memory percent, macOS edge only),
+`macbootreceiver` (own module, one boot record and the boot time gauge written once at start, macOS edge only),
+`heartbeatreceiver` (own module, one gauge per interval with the collector start time, macOS edge only),
 `macthermalreceiver` (own module, fan speeds, CPU temperature and power and thermal level, macOS edge only),
 `hwmonreceiver` (own module, temperature, fan and voltage sensors, Linux edge; FreeBSD by build tag),
 `iscsireceiver` (own module, iSCSI initiator sessions from sysfs, Linux edge only),
@@ -1203,7 +1195,6 @@ Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `auth0receiver` (own module, Auth0 events from SQS, scrape image only),
 `netflowreceiver` (own module, local copy of the contrib NetFlow, sFlow and IPFIX receiver, gateway and Linux edge),
 `awss3receiver` (own module, local copy of the contrib S3 receiver, built from this tree in the gateway),
-`awscloudwatchreceiver` (own module, local copy of the contrib CloudWatch receiver, built from this tree in the scrape image),
 `googlecloudmonitoringreceiver` (own module, local copy of the contrib Google Cloud Monitoring receiver, built from this tree in the scrape image),
 `ksmreceiver` (own module, Kernel Samepage Merging page counters from sysfs, Linux edge)
 

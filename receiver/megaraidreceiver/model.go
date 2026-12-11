@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 package megaraidreceiver
@@ -162,10 +162,10 @@ func (s *snapshot) emit(b *builder, warn func(msg string)) {
 		attrMemory, itoa(s.info.MemoryMB),
 	}}, typeController, 1)
 	if s.info.TempROC > 0 {
-		b.gauge(metricTemperature, cid, typeController, float64(s.info.TempROC), attrLocation, sensorROC)
+		b.gauge(metricTemperature, cid, noType, float64(s.info.TempROC), attrLocation, sensorROC)
 	}
 	if s.info.TempBoard > 0 {
-		b.gauge(metricTemperature, cid, typeController, float64(s.info.TempBoard), attrLocation, sensorBoard)
+		b.gauge(metricTemperature, cid, noType, float64(s.info.TempBoard), attrLocation, sensorBoard)
 	}
 
 	for _, l := range s.lds {
@@ -212,7 +212,7 @@ func (s *snapshot) emitPD(b *builder, parent string, p pdRecord, warn func(strin
 		warn(fmt.Sprintf("drive %d has the unknown firmware state %#x", p.addr.DeviceID, p.info.FWState))
 	}
 	if p.info.Temperature > 0 {
-		b.gauge(metricTemperature, id, typePhysicalDisk, float64(p.info.Temperature), attrLocation, sensorDrive)
+		b.gauge(metricTemperature, id, noType, float64(p.info.Temperature), attrLocation, sensorDrive)
 	}
 	b.count(metricErrors, id, typePhysicalDisk, uint64(p.info.MediaErrors), hwschema.AttrErrorType, hwschema.ErrorMedia)
 	b.count(metricErrors, id, typePhysicalDisk, uint64(p.info.OtherErrors), hwschema.AttrErrorType, errorOther)
@@ -235,7 +235,7 @@ func (s *snapshot) emitPD(b *builder, parent string, p pdRecord, warn func(strin
 // the uncorrected error counts of the three error pages and the accumulated start-stop cycles.
 func emitSAS(b *builder, id ident, hasTemperature bool, d *smartdecode.SCSIData) {
 	if !hasTemperature && d.HaveTemperature {
-		b.gauge(metricTemperature, id, typePhysicalDisk, float64(d.Temperature), attrLocation, sensorDrive)
+		b.gauge(metricTemperature, id, noType, float64(d.Temperature), attrLocation, sensorDrive)
 	}
 	for _, e := range []struct {
 		kind     string
@@ -288,7 +288,7 @@ func (s *snapshot) emitBBU(b *builder, parent string, bb bbuInfo) {
 		}
 	}
 	if bb.Temperature > 0 {
-		b.gauge(metricTemperature, id, typeBattery, float64(bb.Temperature), attrLocation, sensorBattery)
+		b.gauge(metricTemperature, id, noType, float64(bb.Temperature), attrLocation, sensorBattery)
 	}
 	if bb.hasNextLearn {
 		b.gauge(metricBatteryLearn, id, typeBattery, float64(int64(bb.NextLearn)+mfiEpoch))

@@ -1,4 +1,4 @@
-// Copyright 2026 V-Lad
+// Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
 // cspell:ignore macos
@@ -526,6 +526,11 @@ func TestBackfill_ASavedTimeInTheFutureIsClamped(t *testing.T) {
 	show.exit()
 	stream.write(t, line(t, testNow.Add(time.Second), "after the clamp"))
 	fx.waitRecords(t, 1)
+	require.Eventually(t, func() bool {
+		fx.receiver.position.mu.Lock()
+		defer fx.receiver.position.mu.Unlock()
+		return !fx.receiver.position.backfilling
+	}, wait, time.Millisecond, "the backfill ends before the receiver stops")
 	fx.stop(t)
 
 	assert.True(t, testNow.Add(time.Second).Equal(fx.store.saved(t)), "saved %v", fx.store.saved(t))
@@ -573,7 +578,7 @@ func TestPosition_UnusableSavedKeysAreReported(t *testing.T) {
 
 func TestPosition_TheSavedKeysAreBounded(t *testing.T) {
 	p := newPosition()
-	for i := range maxSaved + 10 {
+	for i := range defaultMaxSaved + 10 {
 		key := eventKey{byte(i), byte(i >> 8)}
 		at := testNow.Add(time.Duration(i) * time.Millisecond)
 		p.claim(1, key, at)
@@ -581,9 +586,9 @@ func TestPosition_TheSavedKeysAreBounded(t *testing.T) {
 	}
 
 	restored := newPosition()
-	require.NoError(t, restored.restore(p.resume(), p.snapshot()))
+	require.NoError(t, restored.restore(p.resume(), p.snapshot(defaultMaxSaved)))
 
-	assert.Len(t, restored.seen, maxSaved)
+	assert.Len(t, restored.seen, defaultMaxSaved)
 	assert.Equal(t, testNow.Add(9*time.Millisecond+truncationSlack), restored.edge(p.resume()), "the edge rises past the newest key left out")
 }
 
@@ -599,10 +604,10 @@ func deliverMany(p *position, n int, from time.Time) {
 func TestPosition_TheSavedFloorStaysBelowAHeldEvent(t *testing.T) {
 	p := newPosition()
 	require.True(t, p.claim(2, eventKey{9}, testNow))
-	deliverMany(p, maxSaved+100, testNow.Add(time.Millisecond))
+	deliverMany(p, defaultMaxSaved+100, testNow.Add(time.Millisecond))
 
 	restored := newPosition()
-	require.NoError(t, restored.restore(p.resume(), p.snapshot()))
+	require.NoError(t, restored.restore(p.resume(), p.snapshot(defaultMaxSaved)))
 
 	assert.True(t, restored.edge(p.resume()).Before(testNow), "edge %v skips the held event", restored.edge(p.resume()))
 }
@@ -631,7 +636,7 @@ func TestPosition_ATruncatedSaveKeepsTheKeysNextToABackfillsProgress(t *testing.
 	p := newPosition()
 	require.NoError(t, p.restore(testNow, nil))
 	p.begin(testNow)
-	n := 3 * maxSaved
+	n := 3 * defaultMaxSaved
 	for i := range n {
 		key := eventKey{byte(i), byte(i >> 8), 2}
 		at := testNow.Add(time.Duration(i+1) * time.Millisecond)
@@ -640,11 +645,11 @@ func TestPosition_ATruncatedSaveKeepsTheKeysNextToABackfillsProgress(t *testing.
 	}
 
 	restored := newPosition()
-	require.NoError(t, restored.restore(p.resume(), p.snapshot()))
+	require.NoError(t, restored.restore(p.resume(), p.snapshot(defaultMaxSaved)))
 
 	last := eventKey{byte(n - 1), byte((n - 1) >> 8), 2}
 	assert.Contains(t, restored.seen, last)
-	assert.Equal(t, testNow.Add(time.Duration(n-maxSaved)*time.Millisecond+truncationSlack), restored.edge(p.resume()))
+	assert.Equal(t, testNow.Add(time.Duration(n-defaultMaxSaved)*time.Millisecond+truncationSlack), restored.edge(p.resume()))
 }
 
 func TestCursor_KeysAreSavedWhileTheTimeIsHeld(t *testing.T) {
@@ -658,7 +663,7 @@ func TestCursor_KeysAreSavedWhileTheTimeIsHeld(t *testing.T) {
 	<-blocked.entered
 	show.write(t, line(t, testNow.Add(-40*time.Second), "first"))
 	fx.waitRecords(t, 1)
-	fx.clock.advance(saveInterval)
+	fx.clock.advance(fx.receiver.cfg.SaveInterval)
 	show.write(t, line(t, testNow.Add(-39*time.Second), "second"))
 
 	require.Eventually(t, func() bool {
@@ -976,4 +981,57 @@ func startedPair(t *testing.T, fx *fixture) (stream, show *fakeChild) {
 	require.NotNil(t, stream)
 	require.NotNil(t, show)
 	return stream, show
+}
+
+func TestPosition_ASmallerKeyLimitKeepsOnlyThatManyKeys(t *testing.T) {
+	p := newPosition()
+	for i := range 40 {
+		key := eventKey{byte(i)}
+		at := testNow.Add(time.Duration(i) * time.Millisecond)
+		p.claim(1, key, at)
+		p.done(key, at, false)
+	}
+
+	restored := newPosition()
+	require.NoError(t, restored.restore(p.resume(), p.snapshot(10)))
+
+	assert.Len(t, restored.seen, 10)
+}
+
+func TestSave_NoMoreOftenThanTheConfiguredInterval(t *testing.T) {
+	fx := newFixture(t, func(c *Config) { c.SaveInterval = 10 * time.Second })
+	fx.receiver.client = fx.store
+	first := eventKey{1}
+	fx.receiver.position.claim(1, first, testNow)
+	fx.receiver.position.done(first, testNow, false)
+	require.NoError(t, fx.receiver.save(context.Background(), false))
+	savedAt := fx.receiver.savedAt
+	second := eventKey{2}
+	fx.receiver.position.claim(1, second, testNow.Add(time.Second))
+	fx.receiver.position.done(second, testNow.Add(time.Second), false)
+
+	fx.clock.advance(9 * time.Second)
+	require.NoError(t, fx.receiver.save(context.Background(), false))
+	assert.Equal(t, savedAt, fx.receiver.savedAt, "inside the interval")
+
+	fx.clock.advance(time.Second)
+	require.NoError(t, fx.receiver.save(context.Background(), false))
+	assert.True(t, fx.receiver.savedAt.After(savedAt), "at the interval")
+}
+
+func TestSave_TheSavedKeysFollowMaxSavedKeys(t *testing.T) {
+	fx := newFixture(t, func(c *Config) { c.MaxSavedKeys = 5 })
+	fx.receiver.client = fx.store
+	for i := range 20 {
+		key := eventKey{byte(i)}
+		at := testNow.Add(time.Duration(i) * time.Millisecond)
+		fx.receiver.position.claim(1, key, at)
+		fx.receiver.position.done(key, at, false)
+	}
+
+	require.NoError(t, fx.receiver.save(context.Background(), true))
+
+	raw, err := fx.store.Get(context.Background(), recentKey)
+	require.NoError(t, err)
+	assert.Len(t, raw, 8+5*savedSize)
 }

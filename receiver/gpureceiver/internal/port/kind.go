@@ -1,3 +1,6 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package port is the domain-typed boundary to NVML. It imports no go-nvml
 // types, so it compiles with CGO_ENABLED=0.
 package port
