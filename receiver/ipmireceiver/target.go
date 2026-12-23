@@ -85,6 +85,9 @@ func (t *target) redact(s string) string {
 
 func (t *target) resource() hwschema.Resource {
 	host := t.cfg.Address
+	if t.cfg.Transport == transportOpen {
+		host = ""
+	}
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}

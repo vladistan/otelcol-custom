@@ -1,7 +1,7 @@
 // Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// Package hostaliasprocessor sets host.display_name on metrics from a table keyed on host.name.
+// Package hostaliasprocessor sets host.display_name and an optional host.class on metrics from a table keyed on host.name.
 package hostaliasprocessor
 
 import (
@@ -9,6 +9,7 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/consumer"
+	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/ptrace"
@@ -19,6 +20,23 @@ import (
 type aliasRow struct {
 	Host        string `yaml:"host"`
 	DisplayName string `yaml:"display_name"`
+	HostClass   string `yaml:"host.class"`
+}
+
+// applyRow writes the row onto the resource attributes.
+func applyRow(attrs pcommon.Map, row aliasRow) {
+	setDisplayName(attrs, row)
+	if row.HostClass != "" {
+		attrs.PutStr("host.class", row.HostClass)
+	}
+}
+
+// setDisplayName writes host.display_name only for a row that has a display_name,
+// so a row with only host.class leaves an existing value alone.
+func setDisplayName(attrs pcommon.Map, row aliasRow) {
+	if row.DisplayName != "" {
+		attrs.PutStr("host.display_name", row.DisplayName)
+	}
 }
 
 func loadTable(path string) (*lookup.Table[aliasRow], error) {
@@ -40,7 +58,7 @@ func (*metricsProcessor) Capabilities() consumer.Capabilities {
 	return consumer.Capabilities{MutatesData: true}
 }
 
-// ConsumeMetrics sets host.display_name on each resource whose host.name has a row.
+// ConsumeMetrics sets host.display_name, and host.class where the row has one, on each resource whose host.name has a row.
 func (p *metricsProcessor) ConsumeMetrics(ctx context.Context, md pmetric.Metrics) error {
 	if p.table.Len() > 0 {
 		rms := md.ResourceMetrics()
@@ -51,7 +69,7 @@ func (p *metricsProcessor) ConsumeMetrics(ctx context.Context, md pmetric.Metric
 				continue
 			}
 			if row, found := p.table.Get(host.Str()); found {
-				attrs.PutStr("host.display_name", row.DisplayName)
+				applyRow(attrs, row)
 			}
 		}
 	}

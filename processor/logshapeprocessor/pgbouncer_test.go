@@ -90,6 +90,14 @@ func TestPgBouncer_ARowThatIsNotOfTheJournalKeepsItsSeverity(t *testing.T) {
 	w4Severity(t, lr, plog.SeverityNumberInfo, "INFO")
 }
 
+func TestPgBouncer_ALevelWordWinsOverAnErrorWordInTheLine(t *testing.T) {
+	line := "2026-01-01 00:00:00.000 UTC [1] LOG C-0x7f0000000005: appdb/appuser@192.0.2.10:50003 closing because: server error (age=0s)"
+
+	lr, _ := runWithSeverity(t, pgbouncerRow(line, "stack-pgbouncer-1"), plog.SeverityNumberError, "ERROR")
+
+	w4Severity(t, lr, plog.SeverityNumberInfo, "INFO")
+}
+
 func TestPgBouncer_ALineWithNoLevelWordKeepsToday(t *testing.T) {
 	lr, _ := runWithSeverity(t, pgbouncerRow("2026-01-01 00:00:00.000 UTC [1] shutting down", "stack-pgbouncer-1"), plog.SeverityNumberError, "ERROR")
 

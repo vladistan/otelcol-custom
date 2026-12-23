@@ -39,7 +39,7 @@ func newDialer(exchange time.Duration) dialFunc {
 			return nil, err
 		}
 		connect := c.Connect
-		if cfg.IPMIVersion == "auto" {
+		if cfg.Transport != transportOpen && cfg.IPMIVersion == "auto" {
 			connect = c.ConnectAuto
 		}
 		if err := connect(ctx); err != nil {
@@ -51,8 +51,17 @@ func newDialer(exchange time.Duration) dialFunc {
 }
 
 // newClient builds the client without connecting: address, credentials,
-// interface and cipher suite, privilege level, exchange timeout and retry.
+// interface and cipher suite, privilege level, exchange timeout and retry; an open
+// entry gets the local device interface and the timeout only.
 func newClient(cfg BMCConfig, level string, exchange time.Duration) (*client.Client, error) {
+	if cfg.Transport == transportOpen {
+		// The local device has no session, address, credentials or privilege level.
+		c, err := client.NewOpenClient()
+		if err != nil {
+			return nil, fmt.Errorf("new open client: %w", err)
+		}
+		return c.WithTimeout(exchange), nil
+	}
 	host, port, err := splitAddress(cfg.Address)
 	if err != nil {
 		return nil, err

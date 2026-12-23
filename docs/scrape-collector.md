@@ -1,5 +1,7 @@
 # Scrape Collector
 
+<!-- cspell:ignore devintf ssif -->
+
 ## Key review at v0.154.0
 
 Sources read from the Go module cache at tag v0.154.0 of opentelemetry-collector-contrib.
@@ -102,6 +104,7 @@ Every receiver key in the reference config has a row. Sources are v0.154.0 files
 | `cloudwatchmetrics` | `storage` | `cloudwatchmetricsreceiver/config.go:21`, optional; names a storage extension that keeps the end of the last window, and without it the state is lost at restart |
 | `cloudwatchmetrics` | `max_catchup` | `cloudwatchmetricsreceiver/config.go:23`, default 72h (`config.go:16`), must not be negative (`config.go:54`) |
 | `cloudwatchmetrics` | `accounts[].name` | `cloudwatchmetricsreceiver/config.go:31`, required and unique (`config.go:78-84`) |
+| `cloudwatchmetrics` | `accounts[].account_id` | `cloudwatchmetricsreceiver/config.go`, optional, exactly 12 digits; becomes `cloud.account.id` and wins over the `role_arn` digits |
 | `cloudwatchmetrics` | `accounts[].role_arn` | `cloudwatchmetricsreceiver/config.go:32`, optional role to assume |
 | `cloudwatchmetrics` | `accounts[].external_id` | `cloudwatchmetricsreceiver/config.go:33`, needs `role_arn` (`config.go:98`) |
 | `cloudwatchmetrics` | `accounts[].regions` | `cloudwatchmetricsreceiver/config.go:34`, a non-empty list without empty or repeated names (`config.go:85-97`) |
@@ -119,6 +122,11 @@ Every receiver key in the reference config has a row. Sources are v0.154.0 files
 | `cloudwatchmetrics` | `tiers.daily.delay` | same rule as `tiers.operational.delay` (`cloudwatchmetricsreceiver/config.go:41`) |
 | `cloudwatchmetrics` | `tiers.daily.stats` | same rule as `tiers.operational.stats` (`cloudwatchmetricsreceiver/config.go:43`) |
 | `cloudwatchmetrics` | `tiers.daily.limit` | same rule as `tiers.operational.limit` (`cloudwatchmetricsreceiver/config.go:45`) |
+| `awsinventory` | `collection_interval` | `awsinventoryreceiver/config.go:21`, default 5m (`config.go:15`), must be at least 1m (`config.go:37`) |
+| `awsinventory` | `accounts[].name` | `awsinventoryreceiver/config.go:27`, required and unique (`config.go:53-58`) |
+| `awsinventory` | `accounts[].role_arn` | `awsinventoryreceiver/config.go:28`, optional role to assume |
+| `awsinventory` | `accounts[].external_id` | `awsinventoryreceiver/config.go:29`, needs `role_arn` (`config.go:73`) |
+| `awsinventory` | `accounts[].regions` | `awsinventoryreceiver/config.go:30`, a non-empty list without empty or repeated names (`config.go:60-72`) |
 | `googlecloudpubsub` | `project` | `googlecloudpubsubreceiver/config.go:20` |
 | `googlecloudpubsub` | `subscription` | `googlecloudpubsubreceiver/config.go:31`, must match `projects/<project>/subscriptions/<name>` (`config.go:72`) |
 | `googlecloudpubsub` | `encoding` | `googlecloudpubsubreceiver/config.go:33` |
@@ -264,7 +272,8 @@ cloudwatchmetrics:
   max_catchup: 72h              # how far back missed windows are read after a stop
   accounts:
     - name: prod                # becomes cloud.account.name on every resource
-      role_arn: arn:aws:iam::111111111111:role/metrics-reader   # optional; assumed with the pod's own credentials
+      account_id: "111122223333"                                # optional, 12 digits; becomes cloud.account.id
+      role_arn: arn:aws:iam::111122223333:role/metrics-reader   # optional; assumed with the pod's own credentials
       external_id: ${env:CW_EXTERNAL_ID}                        # optional, needs role_arn
       regions: [us-east-1, eu-west-1]
   tiers:
@@ -289,11 +298,70 @@ cloudwatchmetrics:
 - Every account, region and tier pair is polled on its own schedule. A pair whose role is refused logs one warning, is tried again at the next poll, and does not stop the others. The config takes no access keys or session token: credentials come from the pod's role, and `role_arn` with `external_id` assumes another role once per account.
 - A tier must set `collection_interval`, `period`, `stats`, `limit` and `namespaces` (at least one). `stats` is never defaulted: each statistic is one query, so a tier reads only what it lists. `period` is a whole number of seconds that CloudWatch accepts: 1, 5, 10 or 30 seconds, or a multiple of 60 seconds. `collection_interval` must be a multiple of `period`, and not below it, so windows never overlap. `delay` shifts the window back for CloudWatch's publication lag. A region listed twice for an account, a statistic listed twice in a tier, and a metric name listed twice in a namespace are rejected at startup.
 - For each listed metric name the receiver calls `ListMetrics` with that namespace and name only, and keeps each series with its own dimension set. Reading goes through `GetMetricData` in calls of at most 500 queries.
-- Each statistic of a series is one gauge point named `amazonaws.com/<Namespace>/<MetricName>` with the attributes `Namespace`, `MetricName`, `Dimensions` and `stat`. Resources carry `cloud.provider`, `cloud.region` and `cloud.account.name`.
+- Each statistic of a series is one gauge point named `amazonaws.com/<Namespace>/<MetricName>` with the attributes `Namespace`, `MetricName`, `Dimensions` and `stat`. Resources carry `cloud.provider`, `cloud.region` and `cloud.account.name`, and `cloud.account.id` when the account id is known.
+- The account id comes from the first source that has it: `account_id`; else the 12 digits of an IAM role ARN in `role_arn`; else one `sts:GetCallerIdentity` call at start on the pod's own credentials (no IAM permission is needed for it). A failed call logs one warning that names the account, leaves `cloud.account.id` off and fails no scrape. An `account_id` that differs from the `role_arn` digits wins, with one warning, and no call is made. An `account_id` that is not 12 digits, or a `role_arn` that is not `arn:aws:iam::<12 digits>:role/<name>`, fails the config load and names the account.
 - Discovery keeps paging past `limit`, so the whole total is counted, but only the first `limit` series are read. Three gauges, each with the attributes `account`, `region` and `tier`, show it: `otelcol_aws_cloudwatch_series_discovered`, `otelcol_aws_cloudwatch_series_limit` and `otelcol_aws_cloudwatch_discovery_truncated` (1 or 0). One warning is logged each time a run of truncated polls starts. The three gauges are the collector's own telemetry, not points in the `metrics/aws` pipeline: they reach a backend only when `service::telemetry::metrics` exports them.
 - Windows are aligned to the period in UTC. A daily tier (`period: 24h`) reads the previous complete UTC day. After each delivered window the receiver saves its end in the storage extension. After a stop it reads every whole missed window, oldest first, up to `max_catchup`; a restart inside a window reads nothing again. Each missed window is its own set of requests, billed as such: a 15-minute tier stopped for the full 72 hours reads 288 windows. A missing or unreadable entry counts as no state, and only the latest window is read.
 - `p50` and other percentile statistics are not available for every metric. When a metric returns data for the other statistics but none for a percentile, no point is emitted, nothing is logged as an error, and one info line per metric name is logged for the run.
 - `GetMetricData` is billed per metric requested, and a tier's request count is its series times its scrapes a day. Watch the CloudWatch usage in the bill after the first day.
+
+#### CloudWatch network metrics
+
+CloudWatch network byte and packet values are sums per period. The rate is the sum divided by the period in seconds. A Sum of 600000 bytes over a 5m (300 s) period is 2000 B/s.
+
+The EC2 network metrics (`NetworkIn`, `NetworkOut`, `NetworkPacketsIn`, `NetworkPacketsOut`) are per instance, not per network interface. Use the interface inventory receiver (next section) for the interface-to-instance mapping.
+
+One-minute EC2 data needs detailed monitoring enabled on the instance. Without it the data is 5-minute data, so a period below 5m returns gaps.
+
+This sample `tiers` fragment lists the network namespaces and metric names:
+
+```yaml
+tiers:
+  network:
+    namespaces:
+      AWS/EC2: [NetworkIn, NetworkOut, NetworkPacketsIn, NetworkPacketsOut]
+      AWS/NATGateway:
+        - BytesInFromSource
+        - BytesOutToSource
+        - BytesInFromDestination
+        - BytesOutToDestination
+        - PacketsInFromSource
+        - PacketsOutToSource
+        - PacketsInFromDestination
+        - PacketsOutToDestination
+        - PacketsDropCount
+        - ActiveConnectionCount
+        - ConnectionAttemptCount
+        - ConnectionEstablishedCount
+        - ErrorPortAllocation
+      AWS/ApplicationELB: [ProcessedBytes, ActiveConnectionCount, NewConnectionCount, RequestCount]
+      AWS/NetworkELB: [ProcessedBytes, ActiveFlowCount, NewFlowCount]
+      AWS/TransitGateway: [BytesIn, BytesOut, PacketsIn, PacketsOut, PacketDropCountBlackhole, PacketDropCountNoRoute]
+      AWS/VPN: [TunnelDataIn, TunnelDataOut, TunnelState]
+```
+
+The lists apply to every account that has the resource type. The accounts and regions come from the config.
+
+The ENA allowance counters come from the edge ethtool receiver on ENA hosts, not from CloudWatch: `network.allowance.exceeded` (values `bandwidth_in`, `bandwidth_out`, `pps`, `conntrack`, `linklocal`), `network.allowance.available`, and the optional statistics `rx_drops`, `tx_drops`, `tx_timeout` and `wd_expired`; per-queue counters stay out.
+
+### AWS interface inventory
+
+The `awsinventory` receiver lists the EC2 network interfaces of every account and region of one config block and emits one log record per interface. It is in development stability and is in the scrape image only. It calls `DescribeNetworkInterfaces` and `DescribeInstances`, both paged and both retried with a doubling wait when AWS throttles them, and no other call.
+
+```yaml
+awsinventory:
+  collection_interval: 5m       # default 5m, at least 1m
+  accounts:
+    - name: apps                # becomes cloud.account.name on every resource
+      role_arn: arn:aws:iam::acct-id:role/inventory-ro   # optional; assumed with the pod's own credentials
+      external_id: ${env:INVENTORY_EXTERNAL_ID}          # optional, needs role_arn
+      regions: [region-1, region-2]
+```
+
+- Every interface attribute is a resource attribute: `cloud.provider`, `cloud.account.name`, `cloud.region`, `cloud.availability_zone`, `host.ip` (all private addresses, primary first), `host.id` (instance id), `host.name` (the instance `Name` tag), `host.type` (instance type), `aws.network_interface.id`, `.description`, `.status`, `.private_ip` and `.secondary_ips`, `aws.subnet.id`, `aws.vpc.id` and `aws.security_group.ids`. The record has the interface id as body and `log.source` `awsinventory`.
+- An interface with no attached instance, such as a load balancer or NAT gateway interface, is emitted with its description and empty `host.id`, `host.name` and `host.type`.
+- A failed account or region is logged once, counted in `otelcol_aws_inventory_failures` (attributes `account` and `region`) and does not stop the others. The next interval tries again.
+- The names `host.ip`, `host.id` and `host.name` are the ones the host feed of the flow dictionary reads. That feed ignores rows with an empty `host.id`, so interfaces without an instance reach the dictionary only through a feed of their own that reads `aws.network_interface.*`.
 
 ### BMC sensors over IPMI
 
@@ -325,6 +393,48 @@ ipmi:
       fru_interval: 24h          # default, at least 1h; reads the BMC FRU inventory
 ```
 
+#### The host's own BMC (`transport: open`)
+
+A BMC entry takes `transport`: `lan` (IPMI over the network, as above) or `open`. An `open` entry reads the BMC of the
+machine the collector runs on through the local IPMI device, `/dev/ipmi0`, and opens no network connection. It is the
+way to read the FRU data and sensors of a server that has no reachable BMC address or no shared BMC account. The
+Linux edge builds (the GPU edge included) and the scrape build list `ipmi`; the FreeBSD, macOS, Windows and gateway
+builds do not.
+
+With no `transport`, an entry that sets an `address` is `lan`. An entry with no `address` is `open` when `/dev/ipmi0`
+exists when the config loads and `lan` otherwise, which then fails for the missing `address`. A value other than `lan`
+or `open` fails the load.
+
+```yaml
+ipmi:
+  bmcs:
+    - name: local-bmc   # becomes host.name
+      transport: open
+      vendor: dell      # dell or supermicro
+      dcmi_power: false # default; DCMI power is read on the same local device
+      fru_interval: 24h # default
+```
+
+An `open` entry takes none of `address`, `username`, `password`, `cipher_suite`, `ipmi_version` and `privilege_level`; <!-- pragma: allowlist secret -->
+setting one fails the config load. `test/configs/edge-ipmi-open.yaml` is a full sample that `otelcol-edge validate`
+accepts.
+
+What the host needs:
+
+- **Device.** `/dev/ipmi0`, made by the kernel drivers `ipmi_msghandler`, `ipmi_devintf` and one system interface
+  driver, `ipmi_si` or `ipmi_ssif`. Load them with `modprobe`, and list them in `/etc/modules-load.d/` so they load at
+  boot.
+- **Permission.** Read and write access to the device node. It is usually owned by root with mode `0600`, so the
+  collector runs as root, or a udev rule gives a group access to the node and the collector runs in that group.
+- **Container.** Pass the device in (`--device /dev/ipmi0`) and run the container with the user or group above.
+
+The reads are the commands of the `lan` entry, with no session: the sensor list, sensor readings, the FRU inventory
+and, with `dcmi_power: true`, the DCMI power. An `open` entry sends the same series as a `lan` entry, including
+`inventory.bmc.fru.info`, and its resource has no `server.address`; `hw.bmc.protocol` is `ipmi`. A device that is
+absent or refuses access fails the scrape with `hw.bmc.up` 0 and reason `refused`, logged at debug level, and the
+other pipelines of the collector keep running; the entry has no login, so it is tried again at every scrape and
+never backs off.
+
 | Metric | Unit | Source |
 |---|---|---|
 | `hw.temperature` | `Cel` | Temperature sensors |
@@ -338,7 +448,7 @@ ipmi:
 | `inventory.bmc.fru.info` | `1` | FRU board, product and chassis records, and the DIMM and processor FRU devices, once per `fru_interval`; attributes in `docs/otel-metrics.md` |
 | `inventory.collection.status` | `1` | 1 when the FRU read worked, 0 when it did not (`inventory.source` `fru`), once per `fru_interval` |
 
-Every resource has `host.name` (the BMC `name`), `hw.vendor`, `server.address` (the BMC address without the port),
+Every resource has `host.name` (the BMC `name`), `hw.vendor`, `server.address` (the BMC address without the port; none for an `open` entry),
 `hw.bmc.protocol` (`ipmi`) and `hw.firmware_version` from the device ID. The collector's own telemetry has the counter
 `otelcol_hw_bmc_auth_failures`, by `bmc`.
 
@@ -507,6 +617,7 @@ receivers:
 | `aws_s3` | `s3:GetObject` on the prefix, `s3:ListBucket`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes` |
 | `awscloudwatch` logs | `logs:DescribeLogGroups`, `logs:FilterLogEvents` |
 | `cloudwatchmetrics` | `cloudwatch:ListMetrics` and `cloudwatch:GetMetricData` in each account; `sts:AssumeRole` on each `role_arn` for the pod's role |
+| `awsinventory` | `ec2:DescribeNetworkInterfaces` and `ec2:DescribeInstances` in each account; `sts:AssumeRole` on each `role_arn` for the pod's role |
 | `googlecloudpubsub` | Pub/Sub subscriber role on each subscription |
 | `googlecloudmonitoring` | `roles/monitoring.viewer` on each polled project (`monitoring.timeSeries.list` and `monitoring.metricDescriptors.list`); role contents are from Google's IAM documentation |
 | `azure_event_hub` | Listen on the Event Hub through the connection string |

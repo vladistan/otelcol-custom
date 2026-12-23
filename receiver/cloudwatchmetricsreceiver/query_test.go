@@ -124,7 +124,7 @@ func TestBuildMetricsOneGaugePointPerStatOnTheAmazonawsName(t *testing.T) {
 	series := seriesN(1)
 	vals := []seriesValues{{byStat: map[string][]statPoint{"Average": values(testWindow.start, 1.5), "Maximum": values(testWindow.start, 9)}}}
 
-	md := buildMetrics("0.3.15", "prod", "us-east-1", series, vals, []string{"Average", "Maximum"})
+	md := buildMetrics("0.3.15", "prod", "", "us-east-1", series, vals, []string{"Average", "Maximum"})
 
 	res, metrics := gaugePoints(t, md)
 	require.Contains(t, metrics, "amazonaws.com/AWS/EC2/CPUUtilization")
@@ -143,7 +143,7 @@ func TestBuildMetricsOneGaugePointPerStatOnTheAmazonawsName(t *testing.T) {
 }
 
 func TestBuildMetricsResourceAttributes(t *testing.T) {
-	md := buildMetrics("0.3.15", "prod", "eu-west-1", seriesN(1),
+	md := buildMetrics("0.3.15", "prod", "", "eu-west-1", seriesN(1),
 		[]seriesValues{{byStat: map[string][]statPoint{"Sum": values(testWindow.start, 1)}}}, []string{"Sum"})
 
 	res, _ := gaugePoints(t, md)
@@ -158,7 +158,7 @@ func TestBuildMetricsPointCarriesNamespaceNameAndItsOwnDimensions(t *testing.T) 
 		{byStat: map[string][]statPoint{"Sum": values(testWindow.start, 2)}},
 	}
 
-	md := buildMetrics("0.3.15", "prod", "us-east-1", series, vals, []string{"Sum"})
+	md := buildMetrics("0.3.15", "prod", "", "us-east-1", series, vals, []string{"Sum"})
 
 	_, metrics := gaugePoints(t, md)
 	points := metrics["amazonaws.com/AWS/EC2/CPUUtilization"]
@@ -177,7 +177,7 @@ func TestBuildMetricsPointCarriesNamespaceNameAndItsOwnDimensions(t *testing.T) 
 }
 
 func TestBuildMetricsPointTimestampIsTheDatapointTime(t *testing.T) {
-	md := buildMetrics("0.3.15", "prod", "us-east-1", seriesN(1),
+	md := buildMetrics("0.3.15", "prod", "", "us-east-1", seriesN(1),
 		[]seriesValues{{byStat: map[string][]statPoint{"Sum": values(testWindow.start, 1)}}}, []string{"Sum"})
 
 	_, metrics := gaugePoints(t, md)
@@ -186,7 +186,7 @@ func TestBuildMetricsPointTimestampIsTheDatapointTime(t *testing.T) {
 }
 
 func TestBuildMetricsWithoutAnyValueIsEmpty(t *testing.T) {
-	md := buildMetrics("0.3.15", "prod", "us-east-1", seriesN(2), []seriesValues{{}, {}}, []string{"Sum"})
+	md := buildMetrics("0.3.15", "prod", "", "us-east-1", seriesN(2), []seriesValues{{}, {}}, []string{"Sum"})
 
 	assert.Equal(t, 0, md.ResourceMetrics().Len())
 }
@@ -202,7 +202,7 @@ func TestBuildMetricsOneMetricPerNamespaceAndName(t *testing.T) {
 		vals[i] = seriesValues{byStat: map[string][]statPoint{"Sum": values(testWindow.start, float64(i))}}
 	}
 
-	md := buildMetrics("0.3.15", "prod", "us-east-1", series, vals, []string{"Sum"})
+	md := buildMetrics("0.3.15", "prod", "", "us-east-1", series, vals, []string{"Sum"})
 
 	_, metrics := gaugePoints(t, md)
 	assert.Len(t, metrics, 3)
@@ -230,4 +230,19 @@ func TestMissingPercentilesIgnoresTiersWithoutAPercentile(t *testing.T) {
 	vals := []seriesValues{{byStat: map[string][]statPoint{"Average": values(testWindow.start, 1)}}}
 
 	assert.Empty(t, missingPercentiles(series, vals, []string{"Average", "Maximum"}))
+}
+
+func TestBuildMetricsWritesCloudAccountIDOnlyWhenKnown(t *testing.T) {
+	vals := []seriesValues{{byStat: map[string][]statPoint{"Sum": values(testWindow.start, 1)}}}
+
+	with, _ := gaugePoints(t, buildMetrics("v", "prod", "111122223333", "us-east-1", seriesN(1), vals, []string{"Sum"}))
+	without, _ := gaugePoints(t, buildMetrics("v", "prod", "", "us-east-1", seriesN(1), vals, []string{"Sum"}))
+
+	id, ok := with.Get("cloud.account.id")
+	require.True(t, ok)
+	assert.Equal(t, "111122223333", id.Str())
+	name, _ := with.Get("cloud.account.name")
+	assert.Equal(t, "prod", name.Str())
+	_, ok = without.Get("cloud.account.id")
+	assert.False(t, ok)
 }

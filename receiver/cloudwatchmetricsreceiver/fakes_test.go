@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
 type listCall struct{ namespace, name string }
@@ -127,7 +128,24 @@ type fakeClients struct {
 	fail  map[string]error // by account name
 	calls map[string]int
 	build func(account, region string) *fakeAPI
+
+	identityID    string
+	identityErr   error
+	identityCalls int
 }
+
+// GetCallerIdentity makes fakeClients its own fake STS client.
+func (f *fakeClients) GetCallerIdentity(context.Context, *sts.GetCallerIdentityInput, ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.identityCalls++
+	if f.identityErr != nil {
+		return nil, f.identityErr
+	}
+	return &sts.GetCallerIdentityOutput{Account: aws.String(f.identityID)}, nil
+}
+
+func (f *fakeClients) identity(context.Context, string) (identityAPI, error) { return f, nil }
 
 func newFakeClients(build func(account, region string) *fakeAPI) *fakeClients {
 	return &fakeClients{apis: map[string]*fakeAPI{}, fail: map[string]error{}, calls: map[string]int{}, build: build}

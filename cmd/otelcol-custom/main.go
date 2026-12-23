@@ -327,10 +327,21 @@ func sentryClientOptions(environment string) sentry.ClientOptions {
 	}
 }
 
-func main() {
-	// Set collector version for resourceversion processor
+// collectorBuildInfo stamps the row processor and returns the BuildInfo whose
+// Version is the service.version of the collector's own telemetry resource.
+func collectorBuildInfo() component.BuildInfo {
 	resourceversionprocessor.SetCollectorVersion(version)
 	resourceversionprocessor.SetCollectorCommit(commit)
+
+	return component.BuildInfo{
+		Command:     serviceName,
+		Description: serviceDescription(),
+		Version:     version,
+	}
+}
+
+func main() {
+	info := collectorBuildInfo()
 
 	// Get environment from env var, default to "production"
 	environment := os.Getenv("SENTRY_ENVIRONMENT")
@@ -361,13 +372,6 @@ func main() {
 			panic(r) // Re-panic after reporting
 		}
 	}()
-
-	// Build collector settings
-	info := component.BuildInfo{
-		Command:     serviceName,
-		Description: serviceDescription(),
-		Version:     version,
-	}
 
 	set := otelcol.CollectorSettings{
 		BuildInfo: info,

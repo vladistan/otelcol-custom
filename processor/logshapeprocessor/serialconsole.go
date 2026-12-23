@@ -249,8 +249,8 @@ var (
 	kernelInfoPrograms = map[string]bool{"retag-preloaded-images.sh": true}
 	containerd         = regexp.MustCompile(`XXX_(?:unrecognized|sizecache|NoUnkeyedLiteral)|io\.containerd|containerd\.io|module=containerd|TaskIO\{|sha256:[0-9a-f]{64}`)
 	firmware           = regexp.MustCompile(`^(?:PciBus:|InstallProtocolInterface:|BAR\[\d+\]:)`)
-	// firmwareBootTpm matches UEFI boot menu and TPM lines; each shape is anchored.
-	firmwareBootTpm = regexp.MustCompile(`^(?:Select Item: \d+ x \d+|LogFormat - \d+ x [0-9A-Fa-f]+|Tcg2Protocol = |Dxe\w*MeasureBootHandler - Success|Supported PCRs - Count|GetSupportedAndActivePcrs - Count|ReadPcr - \d+)`)
+	// firmwareBootTpm matches anchored UEFI boot menu and TPM lines.
+	firmwareBootTpm = regexp.MustCompile(`^(?:Select Item: (?:\d+|0x[0-9A-Fa-f]+)(?: x (?:\d+|0x[0-9A-Fa-f]+))?(?:[^0-9A-Za-z]|$)|LogFormat - \d+ x [0-9A-Fa-f]+|Tcg2Protocol = |Dxe\w*MeasureBootHandler - Success|Supported PCRs - Count|GetSupportedAndActivePcrs - Count|ReadPcr - (?:\d+|HashAlg = )|None of Tcg2Protocol/CcMeasurementProtocol is installed\.)`)
 )
 
 // dropEscapes removes the backslashes left before quotes. Text holding JSON keeps them.

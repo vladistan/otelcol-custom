@@ -1,0 +1,10 @@
+# Rows with and without the optional host.class key.
+- host: node-a.example.net
+  display_name: Alpha Node
+  host.class: storage
+- host: node-b.example.net
+  display_name: Bravo
+- host: node-c.example.net
+  host.class: edge
+- host: node-d.example.net
+  display_name: Delta

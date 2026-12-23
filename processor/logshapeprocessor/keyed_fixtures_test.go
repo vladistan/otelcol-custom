@@ -35,6 +35,7 @@ type keyedSample struct {
 	Attributes     map[string]any `json:"attributes"`
 	Resource       map[string]any `json:"resource"`
 	SeverityNumber int32          `json:"severity_number"`
+	SeverityText   string         `json:"severity_text,omitempty"`
 	line           string
 }
 
@@ -118,6 +119,7 @@ func keyedBatch(s keyedSample) plog.Logs {
 		panic(err)
 	}
 	lr.SetSeverityNumber(plog.SeverityNumber(s.SeverityNumber))
+	lr.SetSeverityText(s.SeverityText)
 	return ld
 }
 

@@ -10,6 +10,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.22] - 2026-12-23
+
+### Added
+
+- **`ipmi` receiver: the `open` transport for the host's own BMC.** A `bmcs[]` entry takes `transport`: `lan` (the network, as before) or `open`, which reads the BMC of the machine through the local device `/dev/ipmi0` with no network connection, no `address`, no credentials and no `server.address` resource attribute. With no `transport`, an entry with an `address` is `lan`, and an entry with none is `open` when `/dev/ipmi0` exists at config load and `lan` otherwise. An `open` entry that sets `address`, `username`, `password`, `cipher_suite`, `ipmi_version` or `privilege_level` fails the load. It sends the series of a `lan` entry, FRU included. An absent device or a refused open gives `hw.bmc.up` 0 and reason `refused`, and the collector keeps running. The `ipmi` receiver is now in the Linux edge and static Linux edge builds (the GPU edge included) as well as the scrape build, with go-ipmi pinned to v0.9.2; no FreeBSD, macOS or Windows build lists it. The `hwschema` builder leaves out `server.address` when the resource has no address. Sample config: `test/configs/edge-ipmi-open.yaml`. See `docs/scrape-collector.md`.
+
+- **`logshape`: the `qulogd` branch.** It claims the event log and conn log rows of the QNAP QuLog daemon (a record whose `service.name` is `qulogd` and whose body starts with `event log: ` or `conn log: `), builds the body and the attributes, and keeps the syslog severity. A connect or disconnect text with a quoted disk label also sets the disk and its state. A row it cannot parse stays unchanged and counts under `otelcol_logshape_parse_failed` with the format `qulogd`. See `docs/log-shaping.md`.
+
+- **`hostalias`: a row can set `host.class`.** An optional `host.class` on a table row sets the resource attribute on the matched host and replaces an existing value. A table without the key loads as before and leaves `host.class` unchanged, and a host that is not listed is unchanged. See the `hostalias` README.
+
+- **`cloudwatchmetrics`: `accounts[].account_id` and the resource attribute `cloud.account.id`.** The account id comes from `account_id`, else from the 12 digits of the `role_arn`, else from one `sts:GetCallerIdentity` call at start. A failed call logs one warning and leaves the attribute off. An `account_id` that is not 12 digits fails the config load. See `docs/scrape-collector.md`.
+
+- **The collector's own telemetry carries the build version.** The resource of the collector's self-metrics and logs has the version set at link time, so each series says which build produced it.
+
+- **`pve` receiver: cluster info, subscription due date, guests not backed up and `pve.up`.** The new series are `pve.cluster.info` (name, nodes, version and quorum, no point on a standalone node), `pve.subscription.next_due` (epoch seconds, with the `subscription` option), `pve.up` (1 for the endpoint that answered, 0 for every endpoint when the resources call fails on all) and, with `backup_info`, `pve.guest.not_backed_up` now reports the number of guests that no backup job covers, with no attributes. See `docs/otel-metrics.md`.
+
+- **`awsinventory` receiver for the scrape image.** It lists the EC2 network interfaces of every configured account and region, with the instance of each, through `DescribeNetworkInterfaces` and `DescribeInstances` only, and emits one log record per interface with host, network, subnet, VPC and security group attributes. A failed account or region is logged once and counted in `otelcol_aws_inventory_failures`. See `docs/scrape-collector.md`.
+
+### Changed
+
+- **`logshape`: `stderrhint` keeps ERROR on a body that names an error.** A container journal row whose body holds the word `error`, `fatal`, `panic`, `exception` or `traceback` (any case, whole word) keeps the severity it arrived with. Other rows are cleared as before, and a PgBouncer line still takes the level of its own word.
+
+- **`logrecombine`: a Python traceback leaves as one ERROR row.** In the buffer mode the row ends at its exception line, so the next line with no timestamp is not glued to it. Frame rows and empty ERROR rows join the head, and `max_batch_size` no longer cuts a traceback while frame lines follow.
+
+- **Windows edge: `windowseventlog` logs a repeated Error once in 5 minutes.** A channel that vanished made the receiver log `Failed to read events from subscription` every second (OTEL-COLLECTOR-37, about 80,000 Sentry events from one host). The build now lists the new module `receiver/windowseventlogcapreceiver` instead of the contrib module. It keeps the contrib type `windows_event_log` (and the alias `windowseventlog`) and the contrib config, so configs and `file_storage` bookmarks do not change. Of Error records with the same message, `error` text and `channel`, one passes in 5 minutes; the next one after that carries `suppressed`, the number dropped. See `receiver/windowseventlogcapreceiver/README.md`.
+
+- **`openvpnstatus` records have severity INFO and `service.name` `openvpn`.** The receiver sets both on each client record, and the `logshape` `openvpn` branch sets them on records from older edges that have neither, keeping a severity or service that is already set. Every snapshot still gives its records. See `docs/openvpnstatus.md`.
+
+### Fixed
+
+- **Linux binaries carry the release stamp.** The Linux edge (both builds), gateway and scrape recipes now pass `-tags release_<VERSION>`, so `scripts/check-release-stamp.sh` reads the version from all of them.
+
+- **The static build inside `build-edge-linux` follows the version override.** It started a second `just` run that read `VERSION` again, so `just version=X build-edge-linux` built the static edge with the old version. The run now gets the version of the outer one.
+
+- **`hostalias`: a row with only `host.class` no longer writes an empty `host.display_name`.** Such a row sets `host.class` and leaves `host.display_name` as it was, absent or set. A row with a `display_name` is unchanged.
+
+- Every build recipe that runs OCB now deletes the top-level `*.go` files of its build directory first, so a file left by an earlier build or manifest no longer ends up in the new build. `go.mod` and `go.sum` stay, and a missing directory is not an error. `just check-ocb-clean` fails when a recipe lacks the delete.
+
+- **`logshape`: more serial console firmware lines get `service.name` `firmware`.** `Select Item:` now takes a `0x` hex number, `ReadPcr - HashAlg = ...` and the sentence `None of Tcg2Protocol/CcMeasurementProtocol is installed.` are tagged too. Each shape stays anchored at the start of the text; severity and an existing `service.name` are handled as before.
+
+- **`logshape`: the `systemd` branch reads the identifier from a string body's attributes.** After `body_from_message` the body is a string, so the branch claimed nothing and `service.name` stayed the unit (`systemd-logind.service`). The branch now reads the identifier from the map body, else `syslog.appname`, else `SYSLOG_IDENTIFIER` of `journald.fields`, and an identifier `systemd` or `systemd-*` becomes `service.name`. A failure line is ERROR. Hosts whose records carry no identifier are unchanged.
+
+- **`logrecombine`: a rejected timer flush no longer loses its batch.** The batch is held and sent again, up to 3 times. The new counters `otelcol_logrecombine_flush_failed` and `otelcol_logrecombine_flush_dropped` count the records of failed and dropped batches.
+
+- **Windows edge: a vanished Event Log channel is opened again.** A subscription whose channel disappears is closed and opened again from its bookmark with a growing wait, instead of the input stopping. The edge Windows build carries a patched copy of `pkg/stanza` for it.
+
+- **`postgres` DEBUG match.** A dated line that held `] DEBUG` in an application tag, or the word `DEBUGGER`, was taken for a PostgreSQL line. The level now matches only as `] DEBUG` with an optional digit 1 to 5 and a colon, like the other levels.
+
 ## [0.3.21] - 2026-12-11
 
 ### Security

@@ -83,9 +83,14 @@ printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/mactherma
 expect_exit_code "the macOS-only macthermalreceiver on the Windows edge fails" 1 "$CHECK" "$SCRATCH/with-macthermal.yaml" "$STATIC"
 expect_output "macthermalreceiver is named as an unexpected addition" "unexpected addition: .*macthermalreceiver"
 
-grep -v "windowseventlogreceiver" "$WINDOWS" >"$SCRATCH/missing.yaml"
+grep -v "windowseventlogcapreceiver" "$WINDOWS" >"$SCRATCH/missing.yaml"
 expect_exit_code "a missing expected component fails" 1 "$CHECK" "$SCRATCH/missing.yaml" "$STATIC"
-expect_output "the missing component is named" "windowseventlogreceiver"
+expect_output "the missing component is named" "windowseventlogcapreceiver"
+
+cp "$WINDOWS" "$SCRATCH/with-upstream-wel.yaml"
+printf '%s\n' "  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowseventlogreceiver v0.166.0" >>"$SCRATCH/with-upstream-wel.yaml"
+expect_exit_code "the upstream windowseventlogreceiver beside the wrapper fails" 1 "$CHECK" "$SCRATCH/with-upstream-wel.yaml" "$STATIC"
+expect_output "the upstream gomod is named as an unexpected addition" "unexpected addition: .*receiver/windowseventlogreceiver"
 
 grep -v "gpureceiver" "$WINDOWS" >"$SCRATCH/no-gpu.yaml"
 expect_exit_code "a Windows manifest without gpureceiver fails" 1 "$CHECK" "$SCRATCH/no-gpu.yaml" "$STATIC"
@@ -479,6 +484,21 @@ for other in builder-edge.yaml builder-edge-static.yaml builder-edge-windows.yam
   fi
 done
 
+if grep -q "otelcol-custom/receiver/awsinventoryreceiver" "$ROOT/builder-scrape.yaml"; then
+  echo "PASS: builder-scrape.yaml lists awsinventoryreceiver"
+else
+  echo "FAIL: builder-scrape.yaml does not list awsinventoryreceiver"
+  failures=$((failures + 1))
+fi
+for other in builder-edge.yaml builder-edge-static.yaml builder-edge-windows.yaml builder-gateway.yaml; do
+  if grep -q "otelcol-custom/receiver/awsinventoryreceiver" "$ROOT/$other"; then
+    echo "FAIL: $other lists awsinventory; only the scrape manifest may"
+    failures=$((failures + 1))
+  else
+    echo "PASS: $other has no awsinventory entry"
+  fi
+done
+
 # The pod discovery components and the six application receivers are contrib modules for the Linux edge only.
 for entry in extensions:extension/observer/k8sobserver receivers:receiver/receivercreator receivers:receiver/redisreceiver \
   receivers:receiver/postgresqlreceiver receivers:receiver/mysqlreceiver receivers:receiver/mongodbreceiver \
@@ -550,22 +570,24 @@ for edge in builder-edge.yaml builder-edge-static.yaml builder-edge-windows.yaml
   fi
 done
 
-# The ipmi receiver is in the scrape manifest only, with go-ipmi pinned.
-if grep -q "otelcol-custom/receiver/ipmireceiver v0.0.0" "$ROOT/builder-scrape.yaml"; then
-  echo "PASS: builder-scrape.yaml lists ipmireceiver"
-else
-  echo "FAIL: builder-scrape.yaml does not list ipmireceiver"
-  failures=$((failures + 1))
-fi
-if grep -q "github.com/bougou/go-ipmi => github.com/bougou/go-ipmi v0.9.2" "$ROOT/builder-scrape.yaml"; then
-  echo "PASS: builder-scrape.yaml pins go-ipmi v0.9.2"
-else
-  echo "FAIL: builder-scrape.yaml does not pin go-ipmi v0.9.2"
-  failures=$((failures + 1))
-fi
-for other in builder-gateway.yaml builder-edge.yaml builder-edge-static.yaml builder-edge-windows.yaml; do
-  if grep -q "ipmireceiver" "$ROOT/$other"; then
-    echo "FAIL: $other lists ipmireceiver; only the scrape manifest may"
+# The ipmi receiver is in the scrape manifest and the two Linux edge manifests, with go-ipmi pinned, and in no other.
+for listed in builder-scrape.yaml builder-edge.yaml builder-edge-static.yaml; do
+  if grep -q "otelcol-custom/receiver/ipmireceiver v0.0.0" "$ROOT/$listed"; then
+    echo "PASS: $listed lists ipmireceiver"
+  else
+    echo "FAIL: $listed does not list ipmireceiver"
+    failures=$((failures + 1))
+  fi
+  if grep -q "github.com/bougou/go-ipmi => github.com/bougou/go-ipmi v0.9.2" "$ROOT/$listed"; then
+    echo "PASS: $listed pins go-ipmi v0.9.2"
+  else
+    echo "FAIL: $listed does not pin go-ipmi v0.9.2"
+    failures=$((failures + 1))
+  fi
+done
+for other in builder-gateway.yaml builder-edge-windows.yaml builder-edge-freebsd.yaml builder-edge-darwin.yaml; do
+  if grep -v '^[[:space:]]*#' "$ROOT/$other" | grep -q "ipmireceiver"; then
+    echo "FAIL: $other lists ipmireceiver; only the scrape and Linux edge manifests may"
     failures=$((failures + 1))
   else
     echo "PASS: $other has no ipmireceiver entry"
@@ -600,7 +622,7 @@ for listed in builder-edge.yaml builder-edge-static.yaml builder-edge-windows.ya
   fi
 done
 for other in builder-gateway.yaml builder-scrape.yaml builder-edge-freebsd.yaml; do
-  if grep -q "inventoryreceiver" "$ROOT/$other"; then
+  if grep -q "receiver/inventoryreceiver" "$ROOT/$other"; then
     echo "FAIL: $other lists inventoryreceiver; the Linux and Windows edge manifests only may"
     failures=$((failures + 1))
   else

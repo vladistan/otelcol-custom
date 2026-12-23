@@ -707,3 +707,35 @@ func TestPollSkippedAddressWarningCarriesNoAddress(t *testing.T) {
 	require.Len(t, warns, 1)
 	assert.NotContains(t, warns[0].ContextMap()["error"], "not-an-address")
 }
+
+func TestPollClientRecordsAreInfoWithTheOpenvpnService(t *testing.T) {
+	h := newHarness(t, false)
+	h.writeFixture(t, "v1-two-clients.txt")
+
+	h.poll()
+
+	require.Len(t, h.records(), 2)
+	for _, batch := range h.sink.AllLogs() {
+		for i := 0; i < batch.ResourceLogs().Len(); i++ {
+			rl := batch.ResourceLogs().At(i)
+			svc, ok := rl.Resource().Attributes().Get("service.name")
+			require.True(t, ok, "service.name missing")
+			assert.Equal(t, "openvpn", svc.Str())
+		}
+	}
+	for _, rec := range h.records() {
+		assert.Equal(t, plog.SeverityNumberInfo, rec.SeverityNumber())
+		assert.Equal(t, "INFO", rec.SeverityText())
+	}
+}
+
+func TestPollEverySnapshotKeepsItsClientRecords(t *testing.T) {
+	h := newHarness(t, false)
+	h.writeFixture(t, "v1-two-clients.txt")
+	h.poll()
+	h.writeFixture(t, "v1-two-clients-next.txt")
+
+	h.poll()
+
+	assert.Greater(t, len(h.records()), 2)
+}

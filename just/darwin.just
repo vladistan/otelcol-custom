@@ -15,6 +15,7 @@ build-edge-darwin:
     echo "Building otelcol-edge {{version}} for darwin/amd64..."
     mkdir -p {{edge_darwin_dir}}
     export CGO_ENABLED=1 GOFLAGS=-buildvcs=false
+    [ ! -d {{edge_darwin_dir}} ] || find {{edge_darwin_dir}} -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-darwin.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{edge_darwin_dir}}/
     cd {{edge_darwin_dir}}

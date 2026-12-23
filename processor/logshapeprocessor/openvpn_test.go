@@ -3,7 +3,11 @@
 
 package logshapeprocessor
 
-import "testing"
+import (
+	"testing"
+
+	"go.opentelemetry.io/collector/pdata/plog"
+)
 
 // The attributes of an openvpnstatus record, which has an empty body.
 func openvpnRecord() map[string]any {
@@ -82,5 +86,34 @@ func TestOpenVPN_RecordWithoutTheCounters_IsNotClaimed(t *testing.T) {
 
 	if lr.Body().Str() != "" || lr.Attributes().Len() != 1 {
 		t.Fatalf("record changed: %q %v", lr.Body().Str(), lr.Attributes().AsRaw())
+	}
+}
+
+func TestOpenVPN_RecordWithoutSeverityOrService_GetsInfoAndOpenvpn(t *testing.T) {
+	lr, res := runW4(t, input{attrs: openvpnRecord()})
+
+	w4Severity(t, lr, plog.SeverityNumberInfo, "INFO")
+	if v, ok := res.Attributes().Get("service.name"); !ok || v.Str() != "openvpn" {
+		t.Fatalf("service.name = %v", res.Attributes().AsRaw())
+	}
+}
+
+func TestOpenVPN_RecordWithAnEmptyService_GetsOpenvpn(t *testing.T) {
+	_, res := runW4(t, input{attrs: openvpnRecord(), resource: map[string]any{"service.name": ""}})
+
+	if v, ok := res.Attributes().Get("service.name"); !ok || v.Str() != "openvpn" {
+		t.Fatalf("service.name = %v", res.Attributes().AsRaw())
+	}
+}
+
+func TestOpenVPN_RecordWithASeverityAndAService_KeepsBoth(t *testing.T) {
+	lr, res := runW4(t, input{
+		attrs: openvpnRecord(), resource: map[string]any{"service.name": "vpn-gateway"},
+		severity: plog.SeverityNumberWarn, severityText: "WARN",
+	})
+
+	w4Severity(t, lr, plog.SeverityNumberWarn, "WARN")
+	if v, ok := res.Attributes().Get("service.name"); !ok || v.Str() != "vpn-gateway" {
+		t.Fatalf("service.name = %v", res.Attributes().AsRaw())
 	}
 }

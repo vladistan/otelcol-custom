@@ -4,3 +4,6 @@
 
 # reason: the main of every manifest; it builds only inside a generated module, so just lint-cmd lints it there
 cmd/otelcol-custom
+
+# reason: vendored upstream pkg/stanza; its tests import contrib modules that are not required here, so the module does not type-check alone; go vet covers the patched package
+third_party/stanza

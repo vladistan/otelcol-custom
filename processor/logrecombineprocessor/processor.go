@@ -50,6 +50,9 @@ type logsProcessor struct {
 	glue  *glue  // nil unless require_attribute is set
 	trace *trace // nil unless traceback_join is on
 
+	flushTel *flushTelemetry
+	held     []*heldBatch // timer flush batches the next consumer rejected, guarded by mu
+
 	mu      sync.Mutex
 	buffers map[string]*bufferedEntry // keyed by bufferKey
 	ticker  *time.Ticker
@@ -80,6 +83,9 @@ func newLogsProcessor(set processor.Settings, cfg *Config, next consumer.Logs) (
 		return nil, err
 	}
 	p.glue = g
+	if p.flushTel, err = newFlushTelemetry(set.TelemetrySettings); err != nil {
+		return nil, err
+	}
 	if cfg.TracebackJoin {
 		p.trace = newTrace()
 	}
@@ -148,6 +154,10 @@ func (p *logsProcessor) Shutdown(ctx context.Context) error {
 	defer p.mu.Unlock()
 
 	logs := plog.NewLogs()
+	for _, b := range p.held {
+		b.logs.ResourceLogs().MoveAndAppendTo(logs.ResourceLogs())
+	}
+	p.held = nil
 	for _, entry := range p.buffers {
 		p.addEntryToLogs(logs, entry)
 	}
@@ -220,11 +230,7 @@ func (p *logsProcessor) flushStale(now time.Time) {
 	// Release lock before sending downstream (avoid deadlock)
 	p.mu.Unlock()
 
-	if logs.LogRecordCount() > 0 {
-		if err := p.nextConsumer.ConsumeLogs(context.Background(), logs); err != nil {
-			p.logger.Warn("Failed to flush stale log entries", zap.Error(err))
-		}
-	}
+	p.sendStale(logs)
 }
 
 func (p *logsProcessor) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
@@ -292,6 +298,9 @@ func (p *logsProcessor) processRecord(ctx context.Context, outputLogs plog.Logs,
 	// Get combine field value (MESSAGE)
 	combineValue := p.getFieldValue(record, p.combineField)
 	if combineValue == "" {
+		if p.joinEmptyRow(record, sourceId, now) {
+			return
+		}
 		// No combine field - pass through immediately
 		p.addRecordToLogs(outputLogs, record, resource, scope)
 		return
@@ -330,8 +339,9 @@ func (p *logsProcessor) processRecord(ctx context.Context, outputLogs plog.Logs,
 		// This is a continuation line (no timestamp)
 		if hasBuffer {
 			// Check if too much time has passed since last message
-			if now.Sub(existing.lastSeen) > p.config.GapTimeout {
-				// Gap too long - flush existing and start new buffer with this entry
+			if now.Sub(existing.lastSeen) > p.config.GapTimeout || p.sizeLimitEndsBefore(existing, combineValue) {
+				// Gap too long, or a full traceback buffer and a line that is no part of it:
+				// flush existing and start new buffer with this entry
 				p.addEntryToLogs(outputLogs, existing)
 				delete(p.buffers, sourceId)
 				// Fall through to create new buffer below
@@ -340,6 +350,14 @@ func (p *logsProcessor) processRecord(ctx context.Context, outputLogs plog.Logs,
 				existing.combinedTo += p.config.CombineWith + combineValue
 				existing.lastSeen = now
 
+				if holdsTraceback(existing.combinedTo) {
+					// The exception line ends the traceback; a size limit waits for the next
+					// line that is no frame.
+					if pyFinalLine.MatchString(combineValue) {
+						p.closeTraceback(outputLogs, sourceId, existing)
+					}
+					return
+				}
 				// Check max batch size
 				lines := strings.Count(existing.combinedTo, p.config.CombineWith) + 1
 				if lines >= p.config.MaxBatchSize {

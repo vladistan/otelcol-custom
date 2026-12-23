@@ -6,7 +6,7 @@ dist:
   skip_compilation: true
 # =============================================================================
 # Windows edge: builder-edge-static.yaml minus journaldreceiver and
-# psireceiver, plus windowsperfcountersreceiver, windowseventlogreceiver,
+# psireceiver, plus windowsperfcountersreceiver, windowseventlogcapreceiver,
 # gpureceiver, fswatchreceiver, windiskhealthreceiver, sqlserverreceiver, winlogprocessor and
 # tightvncprocessor.
 # inventoryreceiver is in the static edge as well, so it is no difference.
@@ -23,6 +23,9 @@ replaces:
   # Contrib file_storage with a local patch: a buffer file is checked in a child process, and a corrupt one is
   # renamed to <name>.corrupt-<date> and recreated
   - github.com/open-telemetry/opentelemetry-collector-contrib/extension/storage/filestorage => ../../extension/storage/filestorage
+  # Contrib pkg/stanza v0.166.0 with a local patch: a local Windows Event Log subscription that fails to read
+  # on a missing channel or an invalid handle is reopened from the bookmark with backoff
+  - github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza => ../../third_party/stanza
   # Custom components from this repository (paths relative to build/edge-windows/ directory)
   - github.com/vladistan/otelcol-custom/processor/normalizedloadprocessor => ../../processor/normalizedloadprocessor
   - github.com/vladistan/otelcol-custom/processor/resourceversionprocessor => ../../processor/resourceversionprocessor
@@ -45,6 +48,7 @@ replaces:
   - github.com/vladistan/otelcol-custom/processor/tightvncprocessor => ../../processor/tightvncprocessor
   - github.com/vladistan/otelcol-custom/receiver/gpureceiver => ../../receiver/gpureceiver
   - github.com/vladistan/otelcol-custom/receiver/fswatchreceiver => ../../receiver/fswatchreceiver
+  - github.com/vladistan/otelcol-custom/receiver/windowseventlogcapreceiver => ../../receiver/windowseventlogcapreceiver
   - github.com/vladistan/otelcol-custom/receiver/windiskhealthreceiver => ../../receiver/windiskhealthreceiver
   - github.com/vladistan/otelcol-custom/receiver/smartdecode => ../../receiver/smartdecode
   - github.com/vladistan/otelcol-custom/receiver/hwschema => ../../receiver/hwschema
@@ -66,8 +70,8 @@ receivers:
   # --- Logs ---
   # File-based logs (application logs)
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/filelogreceiver v0.166.0
-  # Windows Event Log channels
-  - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/windowseventlogreceiver v0.166.0
+  # Windows Event Log channels: contrib receiver with its repeated Error logs limited (type stays windows_event_log)
+  - gomod: github.com/vladistan/otelcol-custom/receiver/windowseventlogcapreceiver v0.0.0
   # One log record per new file under watched directories
   - gomod: github.com/vladistan/otelcol-custom/receiver/fswatchreceiver v0.0.0
   # --- Metrics ---

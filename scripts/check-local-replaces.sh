@@ -38,6 +38,7 @@ readonly REQUIRED_IN_GATEWAY=(
 # Receivers the scrape image must list: the Proxmox VE and SNMP pollers run in the scrape pod.
 readonly REQUIRED_RECEIVERS_IN_SCRAPE=(
   "github.com/vladistan/otelcol-custom/receiver/pvereceiver"
+  "github.com/vladistan/otelcol-custom/receiver/awsinventoryreceiver"
   "$CONTRIB/snmpreceiver"
 )
 

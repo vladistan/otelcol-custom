@@ -261,6 +261,8 @@ Attributes on every `resources` point: `pve.resource.type` (`node`, `qemu`, `lxc
 | `pve.node.info` | gauge, always 1 | `1` | `name`, `nodeid`, `level` |
 | `pve.version.info` | gauge, always 1 | `1` | `version`, `release`, `repoid` |
 | `pve.resource.ha.state` | gauge, always 1 | `1` | `state`; only for guests the HA manager owns |
+| `pve.cluster.info` | gauge, always 1 | `1` | `name`, `nodes`, `version`, `quorate`; from the `cluster` row of `/cluster/status`, no point on a standalone node (replaces `pve_cluster_info`) |
+| `pve.up` | gauge | `1` | `pve.endpoint` (the base URL); 1 for the endpoint that answered, 0 for every endpoint when the resources call fails on all (replaces `up{job="pve_exporter"}`) |
 
 The sums start at the guest start (now minus the uptime) when the answer has an uptime. A node that is
 down makes PVE report its guests with the status `unknown`: they give `pve.resource.up` of 0 with
@@ -270,9 +272,9 @@ Four calls are off by default and made only when their key under `resources` is 
 
 | Key | Call | Metric | Attributes |
 |---|---|---|---|
-| `subscription` | `/nodes/{node}/subscription`, online nodes | `pve.subscription.status` (gauge 1) | `pve.node`, `status`, `level` |
+| `subscription` | `/nodes/{node}/subscription`, online nodes | `pve.subscription.status` (gauge 1) and `pve.subscription.next_due` (gauge, `s`: epoch seconds of `nextduedate`, no point when it is empty) | `pve.node`, `status`, `level` for the status; `pve.node` for the due date |
 | `replication` | `/cluster/replication` | `pve.replication.job` (gauge 1) | `id`, `guest`, `source`, `target` |
-| `backup_info` | `/cluster/backup-info/not-backed-up` | `pve.guest.not_backed_up` (gauge 1) | `pve.vmid`, `name`, `type` |
+| `backup_info` | `/cluster/backup-info/not-backed-up` | `pve.guest.not_backed_up` (gauge, `{guest}`: the length of the list) | none |
 | `guest_config` | `/nodes/{node}/{type}/{id}/config`, one call per guest | `pve.guest.onboot` (gauge) | `pve.vmid`, `pve.node`, `type` |
 
 The `guests` scraper makes no agent call for guests that are not running. After a failed agent call it leaves that guest
@@ -626,13 +628,13 @@ GROUP BY HostName, vendor, board, serial;
 Check which facts are missing with `inventory.collection.status`: a host whose status is `0` for a source
 could not read it.
 
-**BMC FRU series** come from the `ipmi` receiver of the scrape image, not from this receiver. Once per `fru_interval`
+**BMC FRU series** come from the `ipmi` receiver of the scrape image and the Linux edge images (an `open` entry reads the host's own BMC), not from this receiver. Once per `fru_interval`
 (default `24h`, at least `1h`) for each BMC, on the same user session as the sensors, it reads the FRU inventory with the
 two read-only IPMI storage commands Get FRU Inventory Area Info and Read FRU Data, and the SDR records that list the
 DIMM and processor FRU devices. It sends `inventory.bmc.fru.info` (info gauge, `1`) with `fru.type` (`board`,
 `product`, `chassis`, `dimm`, `cpu`), `hw.id` (`fru/<device>`), `hw.name` (the SDR name of a DIMM or processor) and the fields of
 the record that exist: `hw.vendor` (manufacturer), `hw.model` (product name), `hw.part_number`, `hw.version`,
-`hw.serial_number`, `hw.asset_tag`, `chassis.type`. The resource carries the BMC (`host.name`, `server.address`, `hw.vendor`).
+`hw.serial_number`, `hw.asset_tag`, `chassis.type`. The resource carries the BMC (`host.name`, `server.address` for a BMC on the network, `hw.vendor`).
 A DIMM or processor series uses the product area, or the board area when there is none. A record the BMC does not
 have gives no series. A failed read gives `inventory.collection.status` `0` with `inventory.source` `fru`, one
 warning for each run of failures and a retry in an hour; it never changes `hw.bmc.up`. A device that is not read is no

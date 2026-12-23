@@ -14,7 +14,7 @@ import (
 type Resource struct {
 	HostName      string // the target name
 	Vendor        string // dell or supermicro
-	ServerAddress string // the BMC address
+	ServerAddress string // the BMC address; empty for a BMC read through the local device, which sets no attribute
 	Protocol      string // ProtocolRedfish or ProtocolIPMI
 	Model         string // empty when the BMC does not report it
 	Serial        string
@@ -39,7 +39,9 @@ func NewBuilder(scope string, res Resource, now time.Time) *Builder {
 	attrs := rm.Resource().Attributes()
 	attrs.PutStr(ResHostName, ValidUTF8(res.HostName))
 	attrs.PutStr(AttrVendor, ValidUTF8(res.Vendor))
-	attrs.PutStr(ResAddress, ValidUTF8(res.ServerAddress))
+	if res.ServerAddress != "" {
+		attrs.PutStr(ResAddress, ValidUTF8(res.ServerAddress))
+	}
 	attrs.PutStr(ResProtocol, ValidUTF8(res.Protocol))
 	for key, v := range map[string]string{AttrModel: res.Model, AttrSerialNumber: res.Serial, AttrFirmwareVersion: res.Firmware} {
 		if v != "" {

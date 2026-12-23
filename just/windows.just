@@ -18,6 +18,7 @@ build-edge-windows: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
+    [ ! -d {{edge_windows_dir}} ] || find {{edge_windows_dir}} -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-windows.yaml
     for f in cmd/otelcol-custom/*.go; do
         case "$f" in
@@ -114,6 +115,7 @@ validate-edge-windows-config config:
     set -euo pipefail
     [ -f "{{config}}" ] || { echo "Missing config: {{config}}" >&2; exit 1; }
     mkdir -p {{edge_windows_dir}}
+    [ ! -d {{edge_windows_dir}} ] || find {{edge_windows_dir}} -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-windows.yaml
     for f in cmd/otelcol-custom/*.go; do
         case "$f" in

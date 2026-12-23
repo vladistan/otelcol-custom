@@ -93,7 +93,7 @@ func TestWithTheAPIDownTheCollectorStartsAndEachScrapeLogsOneError(t *testing.T)
 	r.scrapeResourcesOnce(context.Background())
 
 	assert.Len(t, logs.FilterLevelExact(zapcore.ErrorLevel).All(), 2, "one error per interval")
-	assert.Zero(t, sink.DataPointCount(), "no data")
+	assert.Equal(t, 2, sink.DataPointCount(), "only pve.up 0, once per interval")
 	require.NoError(t, r.Shutdown(context.Background()))
 }
 

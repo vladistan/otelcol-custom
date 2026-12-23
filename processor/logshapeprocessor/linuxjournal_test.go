@@ -268,3 +268,134 @@ func TestSystemd_IdentifierThatOnlyLooksLikeTheSystemdPrefix_IsNotClaimed(t *tes
 		})
 	}
 }
+
+// A string body is what the journald processor leaves after body_from_message: the text, with the
+// identifier in syslog.appname or in the map attribute journald.fields. Every value is invented.
+func journalString(line, unit string, attrs map[string]any) input {
+	return input{body: line, attrs: attrs, resource: map[string]any{"service.name": unit}}
+}
+
+func appnameAttr(ident string) map[string]any { return map[string]any{"syslog.appname": ident} }
+
+func fieldsAttr(ident string) map[string]any {
+	return map[string]any{"journald.fields": map[string]any{journalIdentifier: ident}}
+}
+
+func TestSystemd_StringBodyWithTheIdentifierInAnAttribute_GetsTheIdentifierAsService(t *testing.T) {
+	const line = "Started Daily apt download activities."
+	cases := map[string]struct {
+		attrs        map[string]any
+		unit, wanted string
+	}{
+		"syslog.appname":            {appnameAttr("systemd-logind"), "systemd-logind.service", "systemd-logind"},
+		"journald.fields":           {fieldsAttr("systemd-networkd"), "systemd-networkd.service", "systemd-networkd"},
+		"journald.fields systemd":   {fieldsAttr("systemd"), "session-3.scope", "systemd"},
+		"syslog.appname systemd":    {appnameAttr("systemd"), "session-3.scope", "systemd"},
+		"appname before the fields": {map[string]any{"syslog.appname": "systemd-udevd", "journald.fields": map[string]any{journalIdentifier: "systemd-logind"}}, "x.service", "systemd-udevd"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			lr, res := runW4(t, journalString(line, c.unit, c.attrs))
+
+			if got := attrStr(t, res.Attributes(), "service.name"); got != c.wanted {
+				t.Fatalf("service.name = %q, want %q", got, c.wanted)
+			}
+			w4Body(t, lr, line)
+			w4Severity(t, lr, plog.SeverityNumberUnspecified, "")
+		})
+	}
+}
+
+func TestSystemd_MapBodyIdentifier_ReplacesTheUnitAsService(t *testing.T) {
+	in := input{bodyMap: linuxJournal("systemd-logind", "Started thing."), resource: map[string]any{"service.name": "systemd-logind.service"}}
+
+	_, res := runW4(t, in)
+
+	if got := attrStr(t, res.Attributes(), "service.name"); got != "systemd-logind" {
+		t.Fatalf("service.name = %q", got)
+	}
+}
+
+func TestSystemd_MapBodyIdentifierWinsOverADifferentSyslogAppname(t *testing.T) {
+	in := input{bodyMap: linuxJournal("systemd-logind", "Started thing."), attrs: appnameAttr("systemd-udevd"), resource: map[string]any{"service.name": "x.service"}}
+
+	_, res := runW4(t, in)
+
+	if got := attrStr(t, res.Attributes(), "service.name"); got != "systemd-logind" {
+		t.Fatalf("service.name = %q, want the map body value", got)
+	}
+}
+
+func TestSystemd_StringBodyFailureLine_IsErrorWithTheOriginalKept(t *testing.T) {
+	for _, line := range []string{
+		"Failed to start Daily apt upgrade and clean activities.",
+		"apt-daily.service: Failed with result 'exit-code'.",
+		"apt-daily.service entered failed state.",
+	} {
+		lr, _ := runW4(t, journalString(line, "x.service", appnameAttr("systemd")))
+
+		w4Severity(t, lr, plog.SeverityNumberError, "ERROR")
+		w4Body(t, lr, line)
+		if got := attrStr(t, lr.Attributes(), originalKey); got != line {
+			t.Fatalf("%s = %q, want %q", originalKey, got, line)
+		}
+	}
+}
+
+func TestSystemd_StringBodyStartedLine_KeepsItsSeverity(t *testing.T) {
+	in := journalString("Started Daily apt download activities.", "x.service", appnameAttr("systemd"))
+	in.severity, in.severityText = plog.SeverityNumberWarn, "WARN"
+
+	lr, _ := runW4(t, in)
+
+	w4Severity(t, lr, plog.SeverityNumberWarn, "WARN")
+}
+
+func TestSystemd_StringBodyThatTheIdentifierDoesNotClaim_KeepsItsServiceAndBody(t *testing.T) {
+	const line = "Started thing."
+	cases := map[string]struct {
+		attrs map[string]any
+		unit  string
+	}{
+		"no identifier":           {nil, "systemd-logind.service"},
+		"identifier sshd":         {appnameAttr("sshd"), "ssh.service"},
+		"identifier systemd-":     {appnameAttr("systemd-"), "systemd-logind.service"},
+		"identifier systemd- key": {fieldsAttr("systemd-"), "systemd-logind.service"},
+		"identifier not a string": {map[string]any{"syslog.appname": int64(7)}, "systemd-logind.service"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			lr, res := runW4(t, journalString(line, c.unit, c.attrs))
+
+			if got := attrStr(t, res.Attributes(), "service.name"); got != c.unit {
+				t.Fatalf("service.name = %q, want %q", got, c.unit)
+			}
+			w4Body(t, lr, line)
+		})
+	}
+}
+
+func TestGate_SystemdIdentifierInAnAttribute_AdmitsAStringBodyOnlyForSystemd(t *testing.T) {
+	cfg := defaultConfig()
+	stringRec := func(attrs map[string]any) *rec {
+		r := newRec(plog.NewLogRecord(), pcommon.NewResource(), "text")
+		r.lr.Body().SetStr("text")
+		if err := r.lr.Attributes().FromRaw(attrs); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	systemdGate := gateFor("systemd", cfg)
+	if !systemdGate.admits(stringRec(appnameAttr("systemd-logind")), &seen{}) || !systemdGate.admits(stringRec(fieldsAttr("systemd")), &seen{}) {
+		t.Error("systemd gate refused a string body that carries a systemd identifier")
+	}
+	if systemdGate.admits(stringRec(appnameAttr("sshd")), &seen{}) || systemdGate.admits(stringRec(nil), &seen{}) {
+		t.Error("systemd gate admitted a string body with no systemd identifier")
+	}
+	for _, name := range []string{"sshd", "cron", "pbs"} {
+		g := gateFor(name, cfg)
+		if g.admits(stringRec(appnameAttr(map[string]string{"sshd": "sshd", "cron": "CRON", "pbs": pbsDaemons[0]}[name])), &seen{}) {
+			t.Errorf("%s gate admitted a string body by syslog.appname; it reads the map body only", name)
+		}
+	}
+}

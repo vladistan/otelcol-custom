@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"time"
 
@@ -26,9 +27,16 @@ type Config struct {
 	Tiers map[string]TierConfig `mapstructure:"tiers"`
 }
 
+var (
+	accountIDPattern = regexp.MustCompile(`^[0-9]{12}$`)
+	roleARNPattern   = regexp.MustCompile(`^arn:aws:iam::([0-9]{12}):role/.+$`)
+)
+
 // AccountConfig is one AWS account: the role to assume, if any, and the regions to read.
 type AccountConfig struct {
-	Name       string   `mapstructure:"name"`
+	Name string `mapstructure:"name"`
+	// AccountID, 12 digits, becomes cloud.account.id and wins over the role_arn digits.
+	AccountID  string   `mapstructure:"account_id"`
 	RoleARN    string   `mapstructure:"role_arn"`
 	ExternalID string   `mapstructure:"external_id"`
 	Regions    []string `mapstructure:"regions"`
@@ -94,6 +102,12 @@ func (a AccountConfig) validate(index int, seen map[string]bool) error {
 			return fmt.Errorf("account %q: duplicate region %q", a.Name, r)
 		}
 		regions[r] = true
+	}
+	if a.AccountID != "" && !accountIDPattern.MatchString(a.AccountID) {
+		return fmt.Errorf("account %q: account_id must be 12 digits", a.Name)
+	}
+	if a.RoleARN != "" && !roleARNPattern.MatchString(a.RoleARN) {
+		return fmt.Errorf("account %q: role_arn must be an IAM role ARN with a 12 digit account id", a.Name)
 	}
 	if a.ExternalID != "" && a.RoleARN == "" {
 		return fmt.Errorf("account %q: external_id needs role_arn", a.Name)

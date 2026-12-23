@@ -6,6 +6,7 @@ package pvereceiver
 import (
 	"context"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -329,7 +330,10 @@ func TestResourcesFailureReturnsNoMetrics(t *testing.T) {
 	md, err := s.scrape(context.Background(), time.Unix(2000, 0))
 
 	require.Error(t, err)
-	assert.Zero(t, md.MetricCount())
+	pts := flatten(md)
+	assert.Equal(t, []string{"pve.up"}, names(pts), "a failed scrape reports only pve.up")
+	require.Len(t, pts, 1)
+	assert.InDelta(t, 0, pts[0].value, 1e-9)
 }
 
 func TestDefaultConfigMakesNoCallToTheOptionalPaths(t *testing.T) {
@@ -462,4 +466,115 @@ func TestStartStateOfAGoneResourceIsDropped(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, s.starts)
+}
+
+func TestClusterInfoComesFromTheClusterRow(t *testing.T) {
+	f := resourcesFake(t)
+	f.ok("/api2/json/cluster/status", `{"data":[{"type":"cluster","name":"lab","nodes":2,"version":5,"quorate":1},{"type":"node","name":"node1","nodeid":1,"level":""}]}`)
+
+	pts := scrapeResources(t, newResources(t, f, nil))
+
+	info := find(pts, "pve.cluster.info")
+	require.Len(t, info, 1)
+	assert.InDelta(t, 1, info[0].value, 1e-9)
+	assert.Equal(t, map[string]string{"name": "lab", "nodes": "2", "version": "5", "quorate": "1"}, info[0].attrs)
+}
+
+func TestNoClusterRowGivesNoClusterInfo(t *testing.T) {
+	f := resourcesFake(t)
+	f.ok("/api2/json/cluster/status", `{"data":[{"type":"node","name":"node1","nodeid":1,"level":""}]}`)
+
+	pts := scrapeResources(t, newResources(t, f, nil))
+
+	assert.Empty(t, find(pts, "pve.cluster.info"))
+}
+
+func TestSubscriptionNextDueIsEpochSecondsAndEmptyGivesNoPoint(t *testing.T) {
+	f := resourcesFake(t)
+	f.ok("/api2/json/nodes/node1/subscription", `{"data":{"status":"Active","level":"c","nextduedate":"2027-03-01"}}`)
+	s := newResources(t, f, func(c *Config) { c.Resources.Subscription = true })
+
+	due := find(scrapeResources(t, s), "pve.subscription.next_due")
+
+	require.Len(t, due, 1)
+	assert.InDelta(t, float64(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC).Unix()), due[0].value, 1e-9)
+	assert.Equal(t, "s", due[0].unit)
+	assert.Equal(t, "node1", due[0].attrs["pve.node"])
+
+	f.ok("/api2/json/nodes/node1/subscription", `{"data":{"status":"NotFound","level":"","nextduedate":""}}`)
+	pts := scrapeResources(t, s)
+	assert.Empty(t, find(pts, "pve.subscription.next_due"))
+	assert.NotEmpty(t, find(pts, "pve.subscription.status"))
+}
+
+func TestNoSubscriptionKeyMakesNoSubscriptionCall(t *testing.T) {
+	f := resourcesFake(t)
+	pts := scrapeResources(t, newResources(t, f, nil))
+
+	assert.Empty(t, find(pts, "pve.subscription.next_due"))
+	for _, h := range f.hitList() {
+		assert.NotContains(t, h, "subscription")
+	}
+}
+
+func TestNotBackedUpIsOneTotal(t *testing.T) {
+	f := resourcesFake(t)
+	f.ok("/api2/json/cluster/backup-info/not-backed-up", `{"data":[{"vmid":101,"name":"a","type":"qemu"},{"vmid":102,"name":"b","type":"qemu"},{"vmid":200,"name":"c","type":"lxc"}]}`)
+	s := newResources(t, f, func(c *Config) { c.Resources.BackupInfo = true })
+
+	got := find(scrapeResources(t, s), "pve.guest.not_backed_up")
+	require.Len(t, got, 1)
+	assert.InDelta(t, 3, got[0].value, 1e-9)
+	assert.Empty(t, got[0].attrs)
+
+	f.ok("/api2/json/cluster/backup-info/not-backed-up", `{"data":[]}`)
+	got = find(scrapeResources(t, s), "pve.guest.not_backed_up")
+	require.Len(t, got, 1)
+	assert.InDelta(t, 0, got[0].value, 1e-9)
+}
+
+func TestNoBackupInfoKeyMakesNoBackupCall(t *testing.T) {
+	f := resourcesFake(t)
+	pts := scrapeResources(t, newResources(t, f, nil))
+
+	assert.Empty(t, find(pts, "pve.guest.not_backed_up"))
+	for _, h := range f.hitList() {
+		assert.NotContains(t, h, "backup-info")
+	}
+}
+
+func TestUpIsOneWithTheAnsweringEndpoint(t *testing.T) {
+	f := resourcesFake(t)
+
+	up := find(scrapeResources(t, newResources(t, f, nil)), "pve.up")
+
+	require.Len(t, up, 1)
+	assert.InDelta(t, 1, up[0].value, 1e-9)
+	assert.Equal(t, f.url(), up[0].attrs["pve.endpoint"])
+}
+
+func TestUpIsZeroForEveryEndpointWhenAllFail(t *testing.T) {
+	a, b := newFakePVE(t, false), newFakePVE(t, false)
+	for _, f := range []*fakePVE{a, b} {
+		f.set("/api2/json/cluster/resources", http.StatusServiceUnavailable, "down")
+	}
+	s := newResources(t, a, func(c *Config) { c.BaseURLs = []string{a.url(), b.url()} })
+
+	md, err := s.scrape(context.Background(), time.Unix(2000, 0))
+
+	require.Error(t, err)
+	up := find(flatten(md), "pve.up")
+	require.Len(t, up, 2)
+	got := map[string]float64{}
+	for _, p := range up {
+		got[p.attrs["pve.endpoint"]] = p.value
+	}
+	assert.Equal(t, map[string]float64{a.url(): 0, b.url(): 0}, got)
+}
+
+// cspell:ignore qdevice
+func TestNoQdeviceMetric(t *testing.T) {
+	src, err := os.ReadFile("resources.go")
+	require.NoError(t, err)
+	assert.NotContains(t, string(src), "qdevice")
 }

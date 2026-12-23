@@ -95,6 +95,13 @@ func (c *apiClient) redact(text string) string {
 	return strings.ReplaceAll(text, c.secret, redacted)
 }
 
+// endpoint is the base URL that answered last.
+func (c *apiClient) endpoint() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.urls[c.preferred]
+}
+
 // close drops the idle connections of the client.
 func (c *apiClient) close() { c.http.CloseIdleConnections() }
 

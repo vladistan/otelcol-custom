@@ -26,12 +26,14 @@ const (
 )
 
 // go-ipmi calls the adapter may make; any other call on a go-ipmi value is refused, whatever its name.
+// NewOpenClient only builds the client of the local device: it sends no command, and every command the
+// open client sends is one of the reads below. Never add a write or control command to this list.
 var allowedIPMICalls = map[string]bool{
 	"Connect": true, "ConnectAuto": true, "Close": true,
 	"GetDeviceID": true, "GetSDRsMap": true, "GetSensorReading": true, "GetDCMIPowerReading": true, "GetSDRRepoInfo": true,
 	"GetFRUInventoryAreaInfo": true, "ReadFRUData": true, "GetSDRsRaw": true,
 	"WithTimeout": true, "WithRetry": true, "WithInterface": true, "WithCipherSuiteID": true, "WithMaxPrivilegeLevel": true,
-	"WithCommandContext": true, "WithResponderAddr": true, "WithResponderLUN": true, "NewClient": true,
+	"WithCommandContext": true, "WithResponderAddr": true, "WithResponderLUN": true, "NewClient": true, "NewOpenClient": true,
 	"ConvertReading": true, "TrueEvents": true, "IsResponseError": true, "CipherSuiteID": true,
 }
 

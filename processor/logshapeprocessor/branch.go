@@ -10,7 +10,7 @@ import (
 
 // branchNames lists every branch in detector order: the first branch that claims a record wins.
 var branchNames = []string{
-	"flow", "klog", "uvicorn", "pylogger", "collector", "mongod", "gcpjson", "tracing", "pino", "springboot", "logrus", "postgres", "redis", "nginx", "sentry", "cisco", "vpnscript", "serialconsole", "syslog",
+	"flow", "klog", "uvicorn", "pylogger", "collector", "mongod", "gcpjson", "tracing", "pino", "springboot", "logrus", "postgres", "redis", "nginx", "sentry", "cisco", "vpnscript", "serialconsole", "qulogd", "syslog",
 	"influx", "oauth2proxy", "coredns", "gcplb", "awselb", "s3access", "gcpiap", "gcpaudit", "eksaudit", "cloudtrail",
 	"rabbitmq", "mosquitto", "stallcheck", "kaudit", "smartd", "gocd", "cron", "sshd", "systemd", "openvpn", "pbs", "pve",
 	"logfmt", "clickhouse", "calico", "ssmagent", "litellm", "stderrhint",
@@ -161,6 +161,8 @@ func newBranches(cfg *Config) ([]branch, error) {
 			out = append(out, newMacOSUnifiedBranch(cfg.MacOSUnified))
 		case "springboot":
 			out = append(out, newSpringBootBranch())
+		case "qulogd":
+			out = append(out, newQulogdBranch())
 		}
 	}
 	for i, b := range out {

@@ -1,5 +1,5 @@
 # Narrowed otelcol-scrape manifest for cloud source scraping. The local
-# modules are auth0receiver, cloudwatchmetricsreceiver, sourcetagprocessor, identityfillprocessor and
+# modules are auth0receiver, awsinventoryreceiver, cloudwatchmetricsreceiver, sourcetagprocessor, identityfillprocessor and
 # hwmapprocessor. CloudWatch metrics come
 # from cloudwatchmetricsreceiver; awscloudwatchreceiver reads CloudWatch logs; Cloud Monitoring metrics come from
 # googlecloudmonitoringreceiver, a vendored copy with an aggregation block.
@@ -19,6 +19,7 @@ replaces:
   - github.com/vladistan/otelcol-custom/stanza/operator/transformer/ansistrip => ../../stanza/operator/transformer/ansistrip
   - github.com/vladistan/otelcol-custom/receiver/auth0receiver => ../../receiver/auth0receiver
   - github.com/vladistan/otelcol-custom/receiver/cloudwatchmetricsreceiver => ../../receiver/cloudwatchmetricsreceiver
+  - github.com/vladistan/otelcol-custom/receiver/awsinventoryreceiver => ../../receiver/awsinventoryreceiver
   - github.com/vladistan/otelcol-custom/receiver/ipmireceiver => ../../receiver/ipmireceiver
   - github.com/vladistan/otelcol-custom/receiver/hwschema => ../../receiver/hwschema
   - github.com/vladistan/otelcol-custom/receiver/ippreceiver => ../../receiver/ippreceiver
@@ -61,6 +62,8 @@ receivers:
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/receiver/awscloudwatchreceiver v0.166.0
   # CloudWatch metrics: accounts, regions and tiers in one instance
   - gomod: github.com/vladistan/otelcol-custom/receiver/cloudwatchmetricsreceiver v0.0.0
+  # EC2 network interfaces with their instances, one log record per interface; scrape image only
+  - gomod: github.com/vladistan/otelcol-custom/receiver/awsinventoryreceiver v0.0.0
   # Lab BMC sensors over IPMI; runs in a Deployment of its own (docs/scrape-collector.md)
   - gomod: github.com/vladistan/otelcol-custom/receiver/ipmireceiver v0.0.0
   # Printer state, supplies and queue over IPP, one entry per printer; scrape image only

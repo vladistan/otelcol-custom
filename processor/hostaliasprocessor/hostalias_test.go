@@ -256,3 +256,109 @@ func TestValidate_EmptyList_IsAnEmptyTable(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func classOf(md pmetric.Metrics, i int) (string, bool) {
+	v, ok := md.ResourceMetrics().At(i).Resource().Attributes().Get("host.class")
+	if !ok {
+		return "", false
+	}
+	return v.Str(), true
+}
+
+func withClass(md pmetric.Metrics, i int, class string) {
+	md.ResourceMetrics().At(i).Resource().Attributes().PutStr("host.class", class)
+}
+
+func TestMetrics_RowWithHostClass_GetsBothAttributes(t *testing.T) {
+	out := runMetrics(t, cfgFor("classes.yaml"), metricsFor("node-a.example.net"))
+
+	if got, ok := displayOf(out, 0); !ok || got != "Alpha Node" {
+		t.Errorf("display = %q, %v", got, ok)
+	}
+	if got, ok := classOf(out, 0); !ok || got != "storage" {
+		t.Errorf("class = %q, %v", got, ok)
+	}
+}
+
+func TestMetrics_RowWithoutHostClass_LeavesExistingClass(t *testing.T) {
+	in := metricsFor("node-b.example.net")
+	withClass(in, 0, "edge")
+	out := runMetrics(t, cfgFor("classes.yaml"), in)
+
+	if got, _ := displayOf(out, 0); got != "Bravo" {
+		t.Errorf("display = %q", got)
+	}
+	if got, ok := classOf(out, 0); !ok || got != "edge" {
+		t.Errorf("class = %q, %v", got, ok)
+	}
+}
+
+func TestMetrics_TableWithoutHostClassKey_LoadsAndLeavesClass(t *testing.T) {
+	cfg := cfgFor("hosts.yaml")
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	in := metricsFor("node-a.example.net")
+	withClass(in, 0, "edge")
+	out := runMetrics(t, cfg, in)
+
+	if got, ok := classOf(out, 0); !ok || got != "edge" {
+		t.Errorf("class = %q, %v", got, ok)
+	}
+}
+
+func TestMetrics_MatchedRow_ReplacesExistingHostClass(t *testing.T) {
+	in := metricsFor("node-a.example.net")
+	withClass(in, 0, "edge")
+	out := runMetrics(t, cfgFor("classes.yaml"), in)
+
+	if got, _ := classOf(out, 0); got != "storage" {
+		t.Errorf("class = %q, want storage", got)
+	}
+}
+
+func TestMetrics_UnlistedHost_ResourceUnchanged(t *testing.T) {
+	in := metricsFor("node-z.example.net")
+	withClass(in, 0, "edge")
+	want := in.ResourceMetrics().At(0).Resource().Attributes().AsRaw()
+	out := runMetrics(t, cfgFor("classes.yaml"), in)
+
+	if got := out.ResourceMetrics().At(0).Resource().Attributes().AsRaw(); !reflect.DeepEqual(got, want) {
+		t.Errorf("attributes = %v, want %v", got, want)
+	}
+}
+
+func TestMetrics_ClassOnlyRow_LeavesDisplayNameUnset(t *testing.T) {
+	out := runMetrics(t, cfgFor("classes.yaml"), metricsFor("node-c.example.net"))
+
+	if got, ok := displayOf(out, 0); ok {
+		t.Errorf("display = %q, want unset", got)
+	}
+	if got, ok := classOf(out, 0); !ok || got != "edge" {
+		t.Errorf("class = %q, %v", got, ok)
+	}
+}
+
+func TestMetrics_ClassOnlyRow_KeepsExistingDisplayName(t *testing.T) {
+	in := metricsFor("node-c.example.net")
+	in.ResourceMetrics().At(0).Resource().Attributes().PutStr("host.display_name", "Preset")
+	out := runMetrics(t, cfgFor("classes.yaml"), in)
+
+	if got, ok := displayOf(out, 0); !ok || got != "Preset" {
+		t.Errorf("display = %q, %v", got, ok)
+	}
+	if got, ok := classOf(out, 0); !ok || got != "edge" {
+		t.Errorf("class = %q, %v", got, ok)
+	}
+}
+
+func TestMetrics_DisplayNameOnlyRow_SetsNameAndNoClass(t *testing.T) {
+	out := runMetrics(t, cfgFor("classes.yaml"), metricsFor("node-d.example.net"))
+
+	if got, ok := displayOf(out, 0); !ok || got != "Delta" {
+		t.Errorf("display = %q, %v", got, ok)
+	}
+	if got, ok := classOf(out, 0); ok {
+		t.Errorf("class = %q, want unset", got)
+	}
+}

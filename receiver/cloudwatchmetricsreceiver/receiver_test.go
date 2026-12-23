@@ -77,6 +77,7 @@ func newEnv(t *testing.T, cfg *Config) *env {
 	e := &env{t: t, cfg: cfg, sink: new(consumertest.MetricsSink), logs: logs, reader: reader,
 		clients: newFakeClients(oneInstance), store: newMemoryState(), clock: utc(15, 2, 0)}
 	e.r = newReceiver(settings, cfg, e.sink)
+	e.clients.identityID = "123456789012"
 	e.r.clients = e.clients
 	e.r.store = e.store
 	e.r.now = func() time.Time { return e.clock }
@@ -87,6 +88,7 @@ func newEnv(t *testing.T, cfg *Config) *env {
 func (e *env) pollAll() {
 	e.t.Helper()
 	if e.pairs == nil {
+		e.r.resolveAccountIDs(context.Background())
 		e.pairs = e.r.newPairs()
 	}
 	for _, p := range e.pairs {
@@ -524,3 +526,100 @@ func TestShutdownBeforeStartIsSafe(t *testing.T) {
 }
 
 var _ consumer.Metrics = (*consumertest.MetricsSink)(nil)
+
+func (e *env) accountIDs() []string {
+	var out []string
+	for _, md := range e.sink.AllMetrics() {
+		for i := 0; i < md.ResourceMetrics().Len(); i++ {
+			id, ok := md.ResourceMetrics().At(i).Resource().Attributes().Get("cloud.account.id")
+			if ok {
+				out = append(out, id.Str())
+			} else {
+				out = append(out, "")
+			}
+		}
+	}
+	return out
+}
+
+func TestAccountIDKeyBecomesCloudAccountID(t *testing.T) {
+	cfg := opConfig()
+	cfg.Accounts[0].AccountID = "111122223333"
+	e := newEnv(t, cfg)
+
+	e.pollAll()
+
+	assert.Equal(t, []string{"111122223333"}, e.accountIDs())
+	assert.Zero(t, e.clients.identityCalls)
+}
+
+func TestAccountIDFromTheRoleARN(t *testing.T) {
+	cfg := opConfig()
+	cfg.Accounts[0].RoleARN = "arn:aws:iam::444455556666:role/path/ro"
+	e := newEnv(t, cfg)
+
+	e.pollAll()
+
+	assert.Equal(t, []string{"444455556666"}, e.accountIDs())
+	assert.Zero(t, e.clients.identityCalls)
+}
+
+func TestAccountIDFromOneSTSCallAtStart(t *testing.T) {
+	cfg := opConfig()
+	cfg.Tiers["second"] = cfg.Tiers["operational"]
+	e := newEnv(t, cfg)
+	e.clients.identityID = "777788889999"
+
+	e.pollAll()
+	e.clock = e.clock.Add(time.Hour)
+	e.pollAll()
+
+	assert.Equal(t, 1, e.clients.identityCalls)
+	require.NotEmpty(t, e.accountIDs())
+	for _, id := range e.accountIDs() {
+		assert.Equal(t, "777788889999", id)
+	}
+}
+
+func TestAccountIDWarnsOnceWhenSTSFailsAndScrapesSucceed(t *testing.T) {
+	e := newEnv(t, opConfig())
+	e.clients.identityErr = errors.New("sts down")
+
+	e.pollAll()
+
+	assert.Equal(t, []string{""}, e.accountIDs())
+	assert.Equal(t, map[string]bool{"prod/us-east-1": true}, e.resources())
+	warns := e.logs.FilterLevelExact(zapcore.WarnLevel).FilterField(zap.String("account", "prod")).All()
+	require.Len(t, warns, 1)
+	assert.Contains(t, warns[0].Message, "account id")
+}
+
+func TestAccountIDKeyWinsOverTheRoleARNWithOneWarning(t *testing.T) {
+	cfg := opConfig()
+	cfg.Accounts[0].AccountID = "111122223333"
+	cfg.Accounts[0].RoleARN = "arn:aws:iam::444455556666:role/ro"
+	e := newEnv(t, cfg)
+
+	e.pollAll()
+	e.clock = e.clock.Add(time.Hour)
+	e.pollAll()
+
+	require.NotEmpty(t, e.accountIDs())
+	for _, id := range e.accountIDs() {
+		assert.Equal(t, "111122223333", id)
+	}
+	warns := e.logs.FilterLevelExact(zapcore.WarnLevel).FilterField(zap.String("account", "prod")).All()
+	require.Len(t, warns, 1)
+	assert.Contains(t, warns[0].Message, "differs")
+}
+
+func TestAccountIDKeyEqualToTheRoleARNDigitsDoesNotWarn(t *testing.T) {
+	cfg := opConfig()
+	cfg.Accounts[0].AccountID = "444455556666"
+	cfg.Accounts[0].RoleARN = "arn:aws:iam::444455556666:role/ro"
+	e := newEnv(t, cfg)
+
+	e.pollAll()
+
+	assert.Empty(t, e.messages(zapcore.WarnLevel))
+}

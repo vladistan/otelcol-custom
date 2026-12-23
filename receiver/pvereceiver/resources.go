@@ -5,6 +5,7 @@ package pvereceiver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -48,6 +49,10 @@ type clusterStatusEntry struct {
 	Name   string `json:"name"`
 	NodeID int    `json:"nodeid"`
 	Level  string `json:"level"`
+
+	Nodes   json.Number `json:"nodes"`
+	Version json.Number `json:"version"`
+	Quorate json.Number `json:"quorate"`
 }
 
 type versionData struct {
@@ -106,9 +111,14 @@ func (s *resourcesScraper) scrape(ctx context.Context, now time.Time) (pmetric.M
 		Data []resource `json:"data"`
 	}
 	if err := s.client.get(ctx, "/cluster/resources", timeout, true, &resources); err != nil {
+		b := newMetricBuilder(md, pcommon.NewTimestampFromTime(now))
+		for _, u := range s.cfg.BaseURLs {
+			b.gauge("pve.up", "1", 0, "pve.endpoint", u)
+		}
 		return md, fmt.Errorf("cluster resources: %w", err)
 	}
 	b := newMetricBuilder(md, pcommon.NewTimestampFromTime(now))
+	b.gauge("pve.up", "1", 1, "pve.endpoint", s.client.endpoint())
 	seen := map[string]bool{}
 	for _, r := range resources.Data {
 		if !reported(r) {
@@ -131,6 +141,9 @@ func (s *resourcesScraper) scrape(ctx context.Context, now time.Time) (pmetric.M
 		errs = append(errs, fmt.Errorf("cluster status: %w", err))
 	}
 	for _, e := range status.Data {
+		if e.Type == "cluster" {
+			b.gauge("pve.cluster.info", "1", 1, "name", e.Name, "nodes", e.Nodes.String(), "version", e.Version.String(), "quorate", e.Quorate.String())
+		}
 		if e.Type == "node" {
 			b.gauge("pve.node.info", "1", 1, "name", e.Name, "nodeid", strconv.Itoa(e.NodeID), "level", e.Level)
 		}
@@ -222,6 +235,7 @@ func (s *resourcesScraper) optional(ctx context.Context, b *metricBuilder, resou
 				Data struct {
 					Status string `json:"status"`
 					Level  string `json:"level"`
+					Due    string `json:"nextduedate"`
 				} `json:"data"`
 			}
 			if err := s.client.get(ctx, "/nodes/"+r.Node+"/subscription", timeout, true, &out); err != nil {
@@ -229,6 +243,9 @@ func (s *resourcesScraper) optional(ctx context.Context, b *metricBuilder, resou
 				continue
 			}
 			b.gauge("pve.subscription.status", "1", 1, "pve.node", r.Node, "status", out.Data.Status, "level", out.Data.Level)
+			if due, err := time.Parse("2006-01-02", out.Data.Due); err == nil {
+				b.gauge("pve.subscription.next_due", "s", float64(due.Unix()), "pve.node", r.Node)
+			}
 		}
 	}
 	if s.cfg.Resources.Replication {
@@ -249,17 +266,12 @@ func (s *resourcesScraper) optional(ctx context.Context, b *metricBuilder, resou
 	}
 	if s.cfg.Resources.BackupInfo {
 		var out struct {
-			Data []struct {
-				VMID int    `json:"vmid"`
-				Name string `json:"name"`
-				Type string `json:"type"`
-			} `json:"data"`
+			Data []json.RawMessage `json:"data"`
 		}
 		if err := s.client.get(ctx, "/cluster/backup-info/not-backed-up", timeout, true, &out); err != nil {
 			errs = append(errs, fmt.Errorf("backup info: %w", err))
-		}
-		for _, g := range out.Data {
-			b.gauge("pve.guest.not_backed_up", "1", 1, "pve.vmid", strconv.Itoa(g.VMID), "name", g.Name, "type", g.Type)
+		} else {
+			b.gauge("pve.guest.not_backed_up", "{guest}", float64(len(out.Data)))
 		}
 	}
 	if s.cfg.Resources.GuestConfig {

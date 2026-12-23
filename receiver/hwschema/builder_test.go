@@ -54,6 +54,17 @@ func TestResourceCarriesTheSevenAttributes(t *testing.T) {
 	}, got)
 }
 
+func TestResourceOmitsTheServerAddressOfALocalBMC(t *testing.T) {
+	res := testResource()
+	res.ServerAddress = ""
+	b := NewBuilder("scope", res, time.Unix(100, 0))
+
+	got := attrMap(b.Metrics().ResourceMetrics().At(0).Resource().Attributes())
+
+	assert.NotContains(t, got, "server.address")
+	assert.Equal(t, "node12", got["host.name"])
+}
+
 func TestResourceOmitsWhatTheBMCDoesNotReport(t *testing.T) {
 	res := testResource()
 	res.Model, res.Serial, res.Firmware = "", "", ""

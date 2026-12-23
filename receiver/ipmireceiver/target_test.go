@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"testing"
 	"time"
 
@@ -629,4 +630,58 @@ func TestPasswordIsRedactedOnAGoodScrapeToo(t *testing.T) {
 	for _, e := range r.logs.All() {
 		assert.NotContains(t, e.Message, "secret")
 	}
+}
+
+func openRigConfig(c *BMCConfig) {
+	*c = BMCConfig{Name: c.Name, Transport: "open", Vendor: c.Vendor}
+}
+
+func TestOpenEntryEmitsTheSeriesOfALanEntryWithNoServerAddress(t *testing.T) {
+	clock := newClock()
+	lan := newRig(t, labBoard(clock, 2, 1, 1), clock, nil).scrape(t)
+	open := newRig(t, labBoard(clock, 2, 1, 1), clock, openRigConfig).scrape(t)
+
+	assert.Equal(t, metricNames(lan), metricNames(open))
+	attrs := open.ResourceMetrics().At(0).Resource().Attributes()
+	_, hasAddress := attrs.Get("server.address")
+	assert.False(t, hasAddress)
+	protocol, _ := attrs.Get("hw.bmc.protocol")
+	assert.Equal(t, "ipmi", protocol.Str())
+	host, _ := attrs.Get("host.name")
+	assert.Equal(t, "node12", host.Str())
+}
+
+func TestOpenEntryWithAnAbsentOrRefusingDeviceIsDownAndTriedAgain(t *testing.T) {
+	for name, cause := range map[string]string{
+		"absent":  "open /dev/ipmi0: no such file or directory",
+		"refused": "open /dev/ipmi0: permission denied",
+	} {
+		t.Run(name, func(t *testing.T) {
+			clock := newClock()
+			board := labBoard(clock, 1, 0, 0)
+			board.dialErr = errors.New(cause)
+			r := newRig(t, board, clock, openRigConfig)
+
+			first := r.scrape(t)
+			clock.Advance(time.Minute)
+			r.scrape(t)
+
+			up, reason := upValue(t, first)
+			assert.Equal(t, int64(0), up)
+			assert.Equal(t, "refused", reason)
+			assert.Empty(t, r.authFails)
+			assert.Len(t, board.dials, 2)
+			assert.False(t, r.target.isHalted)
+		})
+	}
+}
+
+func metricNames(md pmetric.Metrics) []string {
+	var names []string
+	ms := md.ResourceMetrics().At(0).ScopeMetrics().At(0).Metrics()
+	for i := 0; i < ms.Len(); i++ {
+		names = append(names, ms.At(i).Name())
+	}
+	sort.Strings(names)
+	return names
 }

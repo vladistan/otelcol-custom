@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
 
 	"github.com/vladistan/otelcol-custom/shape/body"
 )
@@ -74,6 +75,14 @@ func (*openvpnBranch) parse(r *rec) error {
 		}
 	}
 	r.lr.Body().SetStr(strings.TrimSpace(text))
+	// An older edge sends neither a severity nor a service; one that is already set stays.
+	if r.lr.SeverityNumber() == plog.SeverityNumberUnspecified && r.lr.SeverityText() == "" {
+		r.lr.SetSeverityNumber(plog.SeverityNumberInfo)
+		r.lr.SetSeverityText("INFO")
+	}
+	if v, ok := r.res.Attributes().Get("service.name"); !ok || v.Str() == "" {
+		r.res.Attributes().PutStr("service.name", "openvpn")
+	}
 	return nil
 }
 

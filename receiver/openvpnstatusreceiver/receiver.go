@@ -23,6 +23,9 @@ import (
 const (
 	scopeName = "github.com/vladistan/otelcol-custom/receiver/openvpnstatusreceiver"
 
+	// serviceName is the service.name resource attribute of every log record.
+	serviceName = "openvpn"
+
 	// maxFileSize is 1 MiB; a status file is a few KiB per hundred clients.
 	maxFileSize = 1 << 20
 )
@@ -208,7 +211,9 @@ func (r *statusReceiver) noteProblem(kind string, err error) {
 
 func (r *statusReceiver) buildLogs(snap snapshot) plog.Logs {
 	logs := plog.NewLogs()
-	scope := logs.ResourceLogs().AppendEmpty().ScopeLogs().AppendEmpty()
+	rl := logs.ResourceLogs().AppendEmpty()
+	rl.Resource().Attributes().PutStr("service.name", serviceName)
+	scope := rl.ScopeLogs().AppendEmpty()
 	scope.Scope().SetName(scopeName)
 
 	var routes map[string][]route
@@ -220,6 +225,8 @@ func (r *statusReceiver) buildLogs(snap snapshot) plog.Logs {
 		rec := scope.LogRecords().AppendEmpty()
 		rec.SetTimestamp(pcommon.NewTimestampFromTime(snap.at))
 		rec.SetObservedTimestamp(observed)
+		rec.SetSeverityNumber(plog.SeverityNumberInfo)
+		rec.SetSeverityText("INFO")
 		attrs := rec.Attributes()
 		attrs.PutStr("user.name", c.commonName)
 		attrs.PutStr("client.address", c.ip)

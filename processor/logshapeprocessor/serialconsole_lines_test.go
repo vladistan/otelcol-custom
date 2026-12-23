@@ -27,6 +27,9 @@ func TestSerialConsole_UntaggedLines_GetServiceAndSeverity(t *testing.T) {
 		"containerd dump":        {`IO:&TaskIO{Stdin:,XXX_sizecache:0}\r\n`, "containerd", "INFO"},
 		"containerd level":       {`XXX_sizecache:0} level=error\r\n`, "containerd", "ERROR"},
 		"firmware":               {`PciBus: Discovered PCI @ [00|01|00]\r\n`, "firmware", ""},
+		"firmware hex select":    {`Select Item: 0x26\r\n`, "firmware", "INFO"},
+		"firmware hash alg":      {`ReadPcr - HashAlg = 0x0004, Pcr[08], digest = 54 49 BD D4 ...\r\n`, "firmware", "INFO"},
+		"firmware no protocol":   {`None of Tcg2Protocol/CcMeasurementProtocol is installed.\r\n`, "firmware", "INFO"},
 		"unknown":                {`Demo.Value: 1\r\n`, "", ""},
 	}
 	for name, c := range cases {

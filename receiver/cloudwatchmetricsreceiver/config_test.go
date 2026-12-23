@@ -45,6 +45,11 @@ func TestConfigValidateRejects(t *testing.T) {
 		{"no regions", func(c *Config) { c.Accounts[0].Regions = nil }, "regions must not be empty"},
 		{"empty region", func(c *Config) { c.Accounts[0].Regions = []string{""} }, "region 0 is empty"},
 		{"external id without role", func(c *Config) { c.Accounts[0].RoleARN = "" }, "external_id needs role_arn"},
+		{"account id 11 digits", func(c *Config) { c.Accounts[0].AccountID = "11112222333" }, `account "prod": account_id`},
+		{"account id 13 digits", func(c *Config) { c.Accounts[0].AccountID = "1111222233334" }, `account "prod": account_id`},
+		{"account id letter", func(c *Config) { c.Accounts[0].AccountID = "11112222333a" }, `account "prod": account_id`},
+		{"role arn of a user", func(c *Config) { c.Accounts[0].RoleARN = "arn:aws:iam::111122223333:user/bob" }, `account "prod": role_arn`},
+		{"role arn without digits", func(c *Config) { c.Accounts[0].RoleARN = "arn:aws:iam::1111:role/ro" }, `account "prod": role_arn`},
 		{"no tiers", func(c *Config) { c.Tiers = nil }, "tiers must not be empty"},
 		{"negative catch-up", func(c *Config) { c.MaxCatchup = -time.Hour }, "max_catchup must not be negative"},
 		{"empty stats", func(c *Config) { c.mutateTier("operational", func(t *TierConfig) { t.Stats = nil }) }, "stats must not be empty"},
@@ -163,4 +168,23 @@ func TestConfigRejectsStoredCredentialKeys(t *testing.T) {
 func TestDefaultConfigStructureAndCatchup(t *testing.T) {
 	require.NoError(t, componenttest.CheckConfigStruct(createDefaultConfig()))
 	assert.Equal(t, 72*time.Hour, createDefaultConfig().(*Config).MaxCatchup)
+}
+
+func TestConfigAcceptsAnAccountIDAndAnIDFreeAccount(t *testing.T) {
+	cfg := validConfig()
+	cfg.Accounts[0].AccountID = "111122223333"
+	cfg.Accounts = append(cfg.Accounts, AccountConfig{Name: "bare", Regions: []string{"us-east-1"}})
+
+	assert.NoError(t, cfg.Validate())
+}
+
+func TestConfigReadsAccountIDKey(t *testing.T) {
+	conf := confmap.NewFromStringMap(map[string]any{
+		"accounts": []any{map[string]any{"name": "prod", "account_id": "111122223333", "regions": []any{"us-east-1"}}},
+	})
+	cfg := createDefaultConfig().(*Config)
+
+	require.NoError(t, conf.Unmarshal(cfg))
+
+	assert.Equal(t, "111122223333", cfg.Accounts[0].AccountID)
 }

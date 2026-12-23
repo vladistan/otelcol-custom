@@ -84,7 +84,7 @@ A stale file gives `up` 0, and `clients` and `status_age` still describe its con
 
 ## Logs
 
-With `output: logs` or `both`, each client row becomes one log record with an empty body. The record timestamp is the snapshot time.
+With `output: logs` or `both`, each client row becomes one log record with an empty body. The record timestamp is the snapshot time. Each record has severity INFO, and its resource has `service.name` `openvpn`. Every snapshot gives its records, also when the clients did not change.
 
 | Attribute | Type | Value |
 |---|---|---|

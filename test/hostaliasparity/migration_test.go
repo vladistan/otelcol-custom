@@ -54,11 +54,14 @@ func TestMigrationSnippet_ReadmeBlockMatchesTheReadmeTable(t *testing.T) {
 	}
 	newP := ottlparity.ComponentMetrics(f, cfg)
 
+	var all []ottlparity.Difference
 	for _, host := range []string{"node-a.example.net", "node-c", "unlisted-host.invalid"} {
 		diffs, err := ottlparity.CompareMetrics(context.Background(), oldP, newP, resourceWith("host.name", host))
 		if err != nil {
 			t.Fatal(err)
 		}
-		ottlparity.Check(t, diffs, nil)
+		all = append(all, diffs...)
 	}
+	// A listed host with a host.class row gets that attribute from the table, which the old OTTL host table never set.
+	ottlparity.Check(t, all, []string{"resource[0].attr.host.class"})
 }

@@ -1,0 +1,42 @@
+# cspell:ignore devintf ssif
+# Linux edge reading the sensors and FRU data of its own BMC through the local IPMI device.
+#
+# The host needs the kernel drivers ipmi_msghandler, ipmi_devintf and a system interface driver (ipmi_si or ipmi_ssif),
+# which together create /dev/ipmi0. The collector user needs read and write access to that device; a container needs
+# the device passed in. See docs/scrape-collector.md.
+#   otelcol-edge --config test/configs/edge-ipmi-open.yaml
+# Validate: otelcol-edge validate --config test/configs/edge-ipmi-open.yaml
+#
+# An open entry takes no address, username, password, cipher_suite, ipmi_version or privilege_level, and opens no
+# network connection. Its resource has no server.address.
+
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+receivers:
+  ipmi:
+    collection_interval: 60s
+    bmcs:
+      - name: local-bmc # becomes host.name; the host name of the machine is the usual choice
+        transport: open # the default when no address is set and /dev/ipmi0 exists
+        vendor: dell # dell or supermicro
+        dcmi_power: false
+        fru_interval: 24h
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  batch:
+    timeout: 10s
+exporters:
+  # Replace with otlp_grpc towards the gateway.
+  debug:
+    verbosity: basic
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics:
+      receivers: [ipmi]
+      processors: [memory_limiter, batch]
+      exporters: [debug]

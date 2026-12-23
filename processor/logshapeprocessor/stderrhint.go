@@ -16,8 +16,8 @@ import (
 // stderrHintBranch is the last branch of the table. The journald receiver maps a severity from a
 // priority it does not keep, and the docker stream of stderr arrives as ERROR. A journal record of a
 // container with that severity, that no earlier branch found a level in, has no level of its own: a
-// stderr hint alone never means an error, so the severity is cleared. A line of PgBouncer, which
-// writes its own level word, takes that level instead.
+// stderr hint alone never means an error, so the severity is cleared. A body that names an error keeps
+// its severity. A line of PgBouncer, which writes its own level word, takes that level instead.
 type stderrHintBranch struct{}
 
 func newStderrHintBranch() *stderrHintBranch { return &stderrHintBranch{} }
@@ -34,9 +34,16 @@ func (*stderrHintBranch) parse(r *rec) error {
 		applyLevel(r.lr, wordLevel(word))
 		return nil
 	}
+	if errorWord.MatchString(r.body) {
+		return nil
+	}
 	applyLevel(r.lr, severity.Level{})
 	return nil
 }
+
+// errorWord matches a body that names an error: one of five words, in any case, with no letter, digit
+// or underscore next to it.
+var errorWord = regexp.MustCompile(`(?i)\b(?:error|fatal|panic|exception|traceback)\b`)
 
 // pgBouncerLine is the start of a PgBouncer line: the time, the zone, the process id and the level word.
 var pgBouncerLine = regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)? \S+ \[\d+\] (LOG|DEBUG|WARNING|ERROR|FATAL)\b`)

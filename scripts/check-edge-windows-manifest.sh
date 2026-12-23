@@ -2,7 +2,7 @@
 # Guards builder-edge-windows.yaml: its components may differ from
 # builder-edge-static.yaml only by the REMOVED and ADDED lists below. Extend
 # ADDED when a component is added to the Windows edge (winlogprocessor,
-# windowhistprocessor, gpureceiver, fswatchreceiver, windiskhealthreceiver, sqlserverreceiver, tightvncprocessor). Extend REMOVED when a Linux-only
+# windowhistprocessor, gpureceiver, fswatchreceiver, windowseventlogcapreceiver, windiskhealthreceiver, sqlserverreceiver, tightvncprocessor). Extend REMOVED when a Linux-only
 # component joins the static edge (journald, journald processor, psi, containername, kthread, processlifetime, openvpnstatus,
 # docker_stats, k8sattributes, ethtool, pve, zfskstat, k8s_observer, receiver_creator, the six
 # application receivers, hwmon, iscsi, smart). The decoder and schema modules smartdecode and hwschema are shared with
@@ -69,6 +69,9 @@ readonly REMOVED=(
   "replace:$LOCAL/receiver/idracreceiver"
   "$LOCAL/receiver/megaraidreceiver"
   "replace:$LOCAL/receiver/megaraidreceiver"
+  "$LOCAL/receiver/ipmireceiver"
+  "replace:$LOCAL/receiver/ipmireceiver"
+  "replace:github.com/bougou/go-ipmi"
   "$LOCAL/receiver/ksmreceiver"
   "replace:$LOCAL/receiver/ksmreceiver"
   "$LOCAL/receiver/ipsecreceiver"
@@ -77,7 +80,6 @@ readonly REMOVED=(
   "replace:$LOCAL/receiver/tcpstatereceiver"
 )
 readonly ADDED=(
-  "$CONTRIB/receiver/windowseventlogreceiver"
   "$CONTRIB/receiver/windowsperfcountersreceiver"
   "$CONTRIB/receiver/sqlserverreceiver"
   "go.opentelemetry.io/collector/confmap/provider/envprovider"
@@ -93,8 +95,11 @@ readonly ADDED=(
   "replace:$LOCAL/processor/tightvncprocessor"
   "$LOCAL/receiver/fswatchreceiver"
   "replace:$LOCAL/receiver/fswatchreceiver"
+  "$LOCAL/receiver/windowseventlogcapreceiver"
+  "replace:$LOCAL/receiver/windowseventlogcapreceiver"
   "$LOCAL/receiver/windiskhealthreceiver"
   "replace:$LOCAL/receiver/windiskhealthreceiver"
+  "replace:$CONTRIB/pkg/stanza"
 )
 
 die() {

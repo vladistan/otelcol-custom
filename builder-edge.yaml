@@ -54,6 +54,9 @@ replaces:
   - github.com/vladistan/otelcol-custom/receiver/idracreceiver => ../../receiver/idracreceiver
   - github.com/vladistan/otelcol-custom/receiver/hwschema => ../../receiver/hwschema
   - github.com/vladistan/otelcol-custom/receiver/megaraidreceiver => ../../receiver/megaraidreceiver
+  - github.com/vladistan/otelcol-custom/receiver/ipmireceiver => ../../receiver/ipmireceiver
+  # go-ipmi is pre-1.0: the version is pinned here, and a bump is a deliberate change.
+  - github.com/bougou/go-ipmi => github.com/bougou/go-ipmi v0.9.2
   - github.com/vladistan/otelcol-custom/receiver/ksmreceiver => ../../receiver/ksmreceiver
   - github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver => ../../receiver/tcpstatereceiver
 # =============================================================================
@@ -119,6 +122,8 @@ receivers:
   - gomod: github.com/vladistan/otelcol-custom/receiver/idracreceiver v0.0.0
   # MegaRAID controller status and events through the megaraid_sas ioctl node (Linux only)
   - gomod: github.com/vladistan/otelcol-custom/receiver/megaraidreceiver v0.0.0
+  # The host's own BMC sensors and FRU data through the local IPMI device (Linux only; docs/scrape-collector.md)
+  - gomod: github.com/vladistan/otelcol-custom/receiver/ipmireceiver v0.0.0
   # Kernel Samepage Merging counters from sysfs (Linux only)
   - gomod: github.com/vladistan/otelcol-custom/receiver/ksmreceiver v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/receiver/gpureceiver v0.0.0

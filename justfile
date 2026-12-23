@@ -108,6 +108,7 @@ install-ocb:
 # Generate edge collector code using OCB (pinned OCB version)
 generate-edge:
     mkdir -p build
+    [ ! -d build/edge ] || find build/edge -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge.yaml
 
 # Build the edge collector
@@ -140,22 +141,23 @@ build-edge-linux: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=1
+    [ ! -d build/edge ] || find build/edge -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge.yaml
     (cd receiver/gpureceiver && go vet ./... && go test ./...)
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/edge/
     cd build/edge
     go get github.com/getsentry/sentry-go@v0.29.1
     go mod tidy
-    go build -trimpath -buildvcs=false -tags netgo,osusergo \
+    go build -trimpath -buildvcs=false -tags "netgo,osusergo,release_{{version}}" \
         -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
         -o otelcol-edge .
     EOF
     echo "Binary size:"
     ls -lh build/edge/otelcol-edge
-    just build-edge-static-linux
+    just version={{version}} build-edge-static-linux
 
 # Build the static edge (no gpu receiver) for hosts below glibc 2.35. Same
-# container and mount as build-edge-linux; CGO_ENABLED=0, no build tags, as 0.1.64.
+# container and mount as build-edge-linux; CGO_ENABLED=0, only the release stamp tag.
 build-edge-static-linux: build-edge-image
     #!/usr/bin/env bash
     set -euo pipefail
@@ -166,17 +168,23 @@ build-edge-static-linux: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
+    [ ! -d build/edge-static ] || find build/edge-static -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-static.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/edge-static/
     cd build/edge-static
     go get github.com/getsentry/sentry-go@v0.29.1
     go mod tidy
-    go build -trimpath -buildvcs=false \
+    go build -trimpath -buildvcs=false -tags "release_{{version}}" \
         -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-edge" \
         -o otelcol-edge .
     EOF
     echo "Binary size:"
     ls -lh build/edge-static/otelcol-edge
+
+# The Linux recipes stamp the release and the nested static build keeps the
+# version of the outer run; reads `just --dry-run` output, builds nothing.
+test-linux-release-stamp:
+    scripts/test-linux-release-stamp.sh
 
 # Fail unless the binary is static and lists no gpu receiver. ldd runs in the
 # ubuntu 22.04 verify image.
@@ -198,6 +206,7 @@ check-edge-static binary="build/edge-static/otelcol-edge":
 # build recipes arrive with the build-edge-windows work).
 generate-edge-windows:
     mkdir -p build
+    [ ! -d build/edge-windows ] || find build/edge-windows -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-windows.yaml --skip-compilation
 
 # Fail unless builder-edge-windows.yaml differs from builder-edge-static.yaml
@@ -317,6 +326,14 @@ check-no-old-builder:
 test-check-no-old-builder:
     scripts/test-check-no-old-builder.sh
 
+# Fail unless every OCB run in the build recipes is preceded by a delete of the stale *.go files in its build directory.
+check-ocb-clean:
+    scripts/check-ocb-clean.sh
+
+# Tests for the stale *.go delete and check-ocb-clean; no network.
+test-check-ocb-clean:
+    scripts/test-check-ocb-clean.sh
+
 # Fail when a config under test/configs or deploy uses a key that collector v0.166.0 removed.
 check-removed-config-keys:
     scripts/check-removed-config-keys.sh
@@ -401,6 +418,7 @@ all-edge: test-custom build-edge verify-edge
 
 # Generate scrape collector code using OCB (pinned OCB version)
 generate-scrape:
+    [ ! -d build/scrape ] || find build/scrape -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-scrape.yaml
 
 # Build the scrape collector
@@ -419,7 +437,7 @@ build-scrape-linux: generate-scrape
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/scrape/
     cd build/scrape && go get github.com/getsentry/sentry-go@v0.29.1
     cd build/scrape && go mod tidy
-    cd build/scrape && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-scrape" -o otelcol-scrape .
+    cd build/scrape && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -tags "release_{{version}}" -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-scrape" -o otelcol-scrape .
     @echo "Binary size:"
     ls -lh build/scrape/otelcol-scrape
 
@@ -446,6 +464,7 @@ docker-build-scrape:
 
 # Generate gateway collector code using OCB (pinned OCB version)
 generate-gateway:
+    [ ! -d build/gateway ] || find build/gateway -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-gateway.yaml
 
 # Build the gateway collector
@@ -464,7 +483,7 @@ build-gateway-linux: generate-gateway
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go build/gateway/
     cd build/gateway && go get github.com/getsentry/sentry-go@v0.29.1
     cd build/gateway && go mod tidy
-    cd build/gateway && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-gateway" -o otelcol-gateway .
+    cd build/gateway && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -tags "release_{{version}}" -ldflags "{{base_ldflags}} -X main.serviceName=otelcol-gateway" -o otelcol-gateway .
     @echo "Binary size:"
     ls -lh build/gateway/otelcol-gateway
 
@@ -627,6 +646,8 @@ test-custom:
     just check-removed-config-keys
     just test-check-no-old-builder
     just check-no-old-builder
+    just test-check-ocb-clean
+    just check-ocb-clean
     just test-lint-modules
     just check-lint-coverage
     just test-check-go-tidy
@@ -649,6 +670,7 @@ test-custom:
     just check-edge-freebsd-manifest
     just test-check-gomod-graph
     just test-freebsd-edge
+    just test-linux-release-stamp
     @echo "Checking the macOS edge manifest and deliverables..."
     just test-check-edge-darwin-manifest
     just check-edge-darwin-manifest
@@ -858,6 +880,9 @@ stage-public-artifacts: build-edge-linux build-edge-windows build-edge-freebsd b
     just check-edge-glibc build/edge/otelcol-edge
     just check-edge-static build/edge-static/otelcol-edge
     just check-edge-freebsd build/edge-freebsd/otelcol-edge || { echo "FreeBSD edge: the check failed, no asset is staged" >&2; exit 1; }
+    scripts/check-release-stamp.sh build/edge-static/otelcol-edge "{{version}}" || { echo "Linux static edge: the release stamp check failed, no asset is staged" >&2; exit 1; }
+    scripts/check-release-stamp.sh build/edge/otelcol-edge "{{version}}" || { echo "Linux gpu edge: the release stamp check failed, no asset is staged" >&2; exit 1; }
+    scripts/check-release-stamp.sh build/gateway/otelcol-gateway "{{version}}" || { echo "Linux gateway: the release stamp check failed, no asset is staged" >&2; exit 1; }
     mkdir -p "{{dist_public_dir}}"
     cp build/edge-static/otelcol-edge "{{dist_public_dir}}/otelcol-edge-{{version}}-linux-amd64"
     cp build/edge/otelcol-edge "{{dist_public_dir}}/otelcol-edge-{{version}}-linux-amd64-gpu"

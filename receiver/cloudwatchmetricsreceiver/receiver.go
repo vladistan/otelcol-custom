@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/consumer"
 	"go.opentelemetry.io/collector/extension/xextension/storage"
@@ -20,10 +22,11 @@ import (
 
 // pairState is one account, region and tier, polled by its own goroutine.
 type pairState struct {
-	account  AccountConfig
-	region   string
-	tierName string
-	tier     TierConfig
+	account   AccountConfig
+	accountID string
+	region    string
+	tierName  string
+	tier      TierConfig
 
 	api          metricsAPI
 	clientWarned bool
@@ -45,6 +48,7 @@ type cwReceiver struct {
 
 	mu             sync.Mutex
 	percentileSeen map[string]struct{}
+	accountIDs     map[string]string // by account name; absent when unknown
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -61,6 +65,7 @@ func newReceiver(settings receiver.Settings, cfg *Config, next consumer.Metrics)
 		now:            time.Now,
 		telemetry:      newSelfMetrics(settings.MeterProvider, settings.Logger),
 		percentileSeen: map[string]struct{}{},
+		accountIDs:     map[string]string{},
 	}
 }
 
@@ -70,7 +75,7 @@ func (r *cwReceiver) newPairs() []*pairState {
 	for _, acct := range r.cfg.Accounts {
 		for _, region := range acct.Regions {
 			for _, name := range slices.Sorted(maps.Keys(r.cfg.Tiers)) {
-				out = append(out, &pairState{account: acct, region: region, tierName: name, tier: r.cfg.Tiers[name]})
+				out = append(out, &pairState{account: acct, accountID: r.accountIDs[acct.Name], region: region, tierName: name, tier: r.cfg.Tiers[name]})
 			}
 		}
 	}
@@ -81,6 +86,7 @@ func (r *cwReceiver) Start(ctx context.Context, host component.Host) error {
 	if err := r.openStore(ctx, host); err != nil {
 		return err
 	}
+	r.resolveAccountIDs(ctx)
 	ctx, r.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	for _, p := range r.newPairs() {
 		r.wg.Add(1)
@@ -88,6 +94,52 @@ func (r *cwReceiver) Start(ctx context.Context, host component.Host) error {
 	}
 	r.logger.Info("CloudWatch metrics receiver started", zap.Int("accounts", len(r.cfg.Accounts)), zap.Int("tiers", len(r.cfg.Tiers)))
 	return nil
+}
+
+// resolveAccountIDs fixes each account's id once: the key, else the role_arn
+// digits, else one GetCallerIdentity. A failed lookup leaves the id unset.
+func (r *cwReceiver) resolveAccountIDs(ctx context.Context) {
+	for _, acct := range r.cfg.Accounts {
+		fromARN := ""
+		if m := roleARNPattern.FindStringSubmatch(acct.RoleARN); m != nil {
+			fromARN = m[1]
+		}
+		switch {
+		case acct.AccountID != "":
+			r.accountIDs[acct.Name] = acct.AccountID
+			if fromARN != "" && fromARN != acct.AccountID {
+				r.logger.Warn("account_id differs from the role_arn account id; account_id is used",
+					zap.String("account", acct.Name))
+			}
+		case fromARN != "":
+			r.accountIDs[acct.Name] = fromARN
+		default:
+			if id, err := r.lookupAccountID(ctx, acct); err != nil {
+				r.logger.Warn("Cannot read the account id with sts:GetCallerIdentity; cloud.account.id is left off",
+					zap.String("account", acct.Name), zap.Error(err))
+			} else {
+				r.accountIDs[acct.Name] = id
+			}
+		}
+	}
+}
+
+func (r *cwReceiver) lookupAccountID(ctx context.Context, acct AccountConfig) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	client, err := r.clients.identity(ctx, acct.Regions[0])
+	if err != nil {
+		return "", err
+	}
+	out, err := client.GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
+	if err != nil {
+		return "", err
+	}
+	id := aws.ToString(out.Account)
+	if !accountIDPattern.MatchString(id) {
+		return "", fmt.Errorf("unexpected account id %q", id)
+	}
+	return id, nil
 }
 
 func (r *cwReceiver) openStore(ctx context.Context, host component.Host) error {
@@ -210,7 +262,7 @@ func (r *cwReceiver) readAndSend(ctx context.Context, p *pairState, series []ser
 	for _, name := range missingPercentiles(series, vals, p.tier.Stats) {
 		r.notePercentileGap(name)
 	}
-	md := buildMetrics(r.version, p.account.Name, p.region, series, vals, p.tier.Stats)
+	md := buildMetrics(r.version, p.account.Name, p.accountID, p.region, series, vals, p.tier.Stats)
 	if md.ResourceMetrics().Len() == 0 {
 		return true
 	}

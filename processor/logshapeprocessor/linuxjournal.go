@@ -27,6 +27,31 @@ func journalIdent(lr plog.LogRecord) string {
 	return v.Str()
 }
 
+// syslogAppname is the log attribute the journald processor writes the identifier to under map_extended;
+// journaldFields is the map attribute that holds it under keep_fields.
+const (
+	syslogAppname  = "syslog.appname"
+	journaldFields = "journald.fields"
+)
+
+// systemdIdent is the identifier of a record the systemd branch may take: the map body, else the attribute
+// syslog.appname, else the key SYSLOG_IDENTIFIER of the attribute journald.fields. The first string wins.
+func systemdIdent(lr plog.LogRecord) string {
+	if ident := journalIdent(lr); ident != "" {
+		return ident
+	}
+	attrs := lr.Attributes()
+	if v, ok := attrs.Get(syslogAppname); ok && v.Type() == pcommon.ValueTypeStr {
+		return v.Str()
+	}
+	if v, ok := attrs.Get(journaldFields); ok && v.Type() == pcommon.ValueTypeMap {
+		if f, ok := v.Map().Get(journalIdentifier); ok && f.Type() == pcommon.ValueTypeStr {
+			return f.Str()
+		}
+	}
+	return ""
+}
+
 // journalPID is the _PID field of a journald map body as an integer: the receiver writes it as text.
 func journalPID(lr plog.LogRecord) (int64, bool) {
 	if lr.Body().Type() != pcommon.ValueTypeMap {
@@ -106,15 +131,15 @@ func isSystemdIdent(ident string) bool {
 	return ident == "systemd" || (strings.HasPrefix(ident, systemdPrefix) && len(ident) > len(systemdPrefix))
 }
 
-// systemdBranch shapes systemd records of a journald map body: the text stays, the service is the
-// identifier (systemd, systemd-networkd, ...) and a unit failure is an error.
+// systemdBranch shapes systemd records of a journald map body or a string body: the text stays, the
+// service is the identifier (systemd, systemd-networkd, ...) and a unit failure is an error.
 type systemdBranch struct{}
 
 func newSystemdBranch() *systemdBranch { return &systemdBranch{} }
 
 func (*systemdBranch) name() string { return "systemd" }
 
-func (*systemdBranch) claims(r *rec) bool { return isSystemdIdent(journalIdent(r.lr)) }
+func (*systemdBranch) claims(r *rec) bool { return isSystemdIdent(systemdIdent(r.lr)) }
 
 func (*systemdBranch) parse(r *rec) error {
 	if r.body == "" {
@@ -124,7 +149,7 @@ func (*systemdBranch) parse(r *rec) error {
 	if containsAny(r.body, systemdFailure) {
 		applyLevel(r.lr, wordLevel("error"))
 	}
-	r.res.Attributes().PutStr("service.name", journalIdent(r.lr))
+	r.res.Attributes().PutStr("service.name", systemdIdent(r.lr))
 	r.lr.Body().SetStr(r.body)
 	return nil
 }

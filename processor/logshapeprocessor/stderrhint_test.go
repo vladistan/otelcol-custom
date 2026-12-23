@@ -65,6 +65,52 @@ func TestStderrHint_ContainerRecordWithAnotherSeverity_KeepsIt(t *testing.T) {
 	w4Severity(t, lr, plog.SeverityNumberWarn, "WARN")
 }
 
+func containerRow(body string) input {
+	in := eximRecord()
+	in.body = body
+	in.attrs = map[string]any{"log.source": "journal"}
+	return in
+}
+
+func TestStderrHint_BodyThatNamesAnErrorWord_KeepsErrorNumberAndText(t *testing.T) {
+	for _, body := range []string{
+		"logger=context msg=\"Request error\" error=\"context canceled\"",
+		"Traceback (most recent call last):",
+		"2026/01/01 00:00:00 [error] 29#29: *1 connect() failed",
+		"1 Jan 00:00:00 - error: flow is not deployed",
+		"FATAL: the worker stopped",
+		"panic: runtime error: index out of range",
+		"java.lang.RuntimeException: Exception in thread main",
+		"no error",
+		"error=nil",
+		"0 error",
+		"request error",
+		"Request Error",
+		"REQUEST ERROR",
+	} {
+		lr, _ := runWithSeverity(t, containerRow(body), plog.SeverityNumberError, "ERROR")
+
+		w4Severity(t, lr, plog.SeverityNumberError, "ERROR")
+	}
+}
+
+func TestStderrHint_BodyWithNoErrorWord_IsCleared(t *testing.T) {
+	for _, body := range []string{"errors=0", "terror", "error_count=3", "panicked", "fatalities", "NullPointerException", ""} {
+		lr, _ := runWithSeverity(t, containerRow(body), plog.SeverityNumberError, "ERROR")
+
+		w4Severity(t, lr, plog.SeverityNumberUnspecified, "")
+	}
+}
+
+func TestStderrHint_ErrorWordInFullMessageOnly_IsCleared(t *testing.T) {
+	in := containerRow(eximBanner)
+	in.attrs["full_message"] = eximBanner + "\nan error followed"
+
+	lr, _ := runWithSeverity(t, in, plog.SeverityNumberError, "ERROR")
+
+	w4Severity(t, lr, plog.SeverityNumberUnspecified, "")
+}
+
 func TestStderrHint_ContainerRecordThatIsNotFromTheJournal_KeepsItsSeverity(t *testing.T) {
 	in := eximRecord()
 	in.attrs = map[string]any{"log.source": "docker"}

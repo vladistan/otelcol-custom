@@ -20,6 +20,7 @@ build-edge-freebsd: build-edge-image
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
+    [ ! -d {{edge_freebsd_dir}} ] || find {{edge_freebsd_dir}} -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config builder-edge-freebsd.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{edge_freebsd_dir}}/
     cd {{edge_freebsd_dir}}
@@ -88,6 +89,7 @@ validate-edge-freebsd-config config="test/configs/truenas-core-edge.yaml": build
         -v "$PWD:$PWD" -w "$PWD" -v {{edge_gomod_volume}}:/go/pkg/mod \
         {{edge_build_image}} bash -euo pipefail -s <<'EOF'
     export CGO_ENABLED=0
+    [ ! -d {{validate_freebsd_dir}} ] || find {{validate_freebsd_dir}} -maxdepth 1 -name '*.go' -delete
     go run go.opentelemetry.io/collector/cmd/builder@v{{ocb_version}} --config {{validate_freebsd_dir}}.yaml
     cp cmd/otelcol-custom/main.go cmd/otelcol-custom/svcwrapper.go cmd/otelcol-custom/optional.go {{validate_freebsd_dir}}/
     cd {{validate_freebsd_dir}}

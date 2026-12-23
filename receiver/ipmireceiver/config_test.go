@@ -78,7 +78,7 @@ func TestConfigValidate(t *testing.T) {
 		"scrape under exchange":       {func(c *Config) { c.ScrapeTimeout = time.Second }, "scrape_timeout must not be below exchange_timeout"},
 		"no name":                     {func(c *Config) { c.BMCs[0].Name = "" }, "name must be set"},
 		"duplicate name":              {func(c *Config) { c.BMCs = append(c.BMCs, c.BMCs[0]) }, "duplicate bmc name"},
-		"no address":                  {func(c *Config) { c.BMCs[0].Address = "" }, "address must be set"},
+		"no address":                  {func(c *Config) { c.BMCs[0].Address = ""; c.BMCs[0].Transport = "lan" }, "address must be set"},
 		"port is not a number":        {func(c *Config) { c.BMCs[0].Address = "192.0.2.12:x" }, "address"},
 		"port out of range":           {func(c *Config) { c.BMCs[0].Address = "192.0.2.12:65536" }, "address"},
 		"empty host":                  {func(c *Config) { c.BMCs[0].Address = ":623" }, "address"},
@@ -155,4 +155,98 @@ func TestFRUIntervalDefaultsTo24HoursAndIsValidated(t *testing.T) {
 	assert.ErrorContains(t, cfg.Validate(), "fru_interval must be at least 1h0m0s")
 	cfg.BMCs[0].FRUInterval = 12 * time.Hour
 	assert.NoError(t, cfg.Validate())
+}
+
+// withDevice makes the receiver see the local IPMI device as present or absent.
+func withDevice(t *testing.T, present bool) {
+	t.Helper()
+	old := localDevicePresent
+	localDevicePresent = func() bool { return present }
+	t.Cleanup(func() { localDevicePresent = old })
+}
+
+func openBMC() BMCConfig {
+	return BMCConfig{Name: "local", Transport: "open", Vendor: "dell"}
+}
+
+func TestTransportDefaultFollowsTheDeviceAndTheAddress(t *testing.T) {
+	tests := map[string]struct {
+		device  bool
+		bmc     BMCConfig
+		want    string
+		wantErr string
+	}{
+		"no transport, device present":             {true, BMCConfig{Name: "n", Vendor: "dell"}, "open", ""},
+		"no transport, device absent":              {false, BMCConfig{Name: "n", Vendor: "dell"}, "lan", "address must be set"},
+		"address and no transport, device present": {true, validBMC(), "lan", ""},
+		"address and no transport, device absent":  {false, validBMC(), "lan", ""},
+		"explicit open, device absent":             {false, openBMC(), "open", ""},
+		"explicit lan, device present":             {true, validBMC(), "lan", ""},
+		"unknown value":                            {true, BMCConfig{Name: "n", Vendor: "dell", Transport: "serial"}, "serial", "transport must be lan or open"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			withDevice(t, tt.device)
+			cfg := validConfig()
+			cfg.BMCs = []BMCConfig{tt.bmc}
+
+			assert.Equal(t, tt.want, tt.bmc.resolved().Transport)
+			err := cfg.Validate()
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, tt.wantErr)
+		})
+	}
+}
+
+func TestOpenEntryLoadsWithNoAddressUserOrPassword(t *testing.T) {
+	withDevice(t, false)
+	cfg := createDefaultConfig().(*Config)
+	cm := confmap.NewFromStringMap(map[string]any{"bmcs": []any{map[string]any{"name": "local", "transport": "open", "vendor": "dell"}}})
+
+	require.NoError(t, cm.Unmarshal(cfg))
+	require.NoError(t, cfg.Validate())
+
+	got := cfg.BMCs[0].resolved()
+	assert.Equal(t, "open", got.Transport)
+	assert.Empty(t, got.IPMIVersion)
+	assert.Empty(t, got.PrivilegeLevel)
+	assert.Equal(t, defaultFRUInterval, got.FRUInterval)
+}
+
+func TestOpenEntryFailsTheLoadForEachLanKey(t *testing.T) {
+	suite := 3
+	tests := map[string]func(*BMCConfig){
+		"address":         func(b *BMCConfig) { b.Address = "192.0.2.12" },
+		"username":        func(b *BMCConfig) { b.Username = "ro" },
+		"password":        func(b *BMCConfig) { b.Password = "secret" },
+		"cipher_suite":    func(b *BMCConfig) { b.CipherSuite = &suite },
+		"ipmi_version":    func(b *BMCConfig) { b.IPMIVersion = "2.0" },
+		"privilege_level": func(b *BMCConfig) { b.PrivilegeLevel = "user" },
+	}
+	for key, set := range tests {
+		t.Run(key, func(t *testing.T) {
+			withDevice(t, true)
+			cfg := validConfig()
+			cfg.BMCs = []BMCConfig{openBMC()}
+			set(&cfg.BMCs[0])
+
+			err := cfg.Validate()
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), key)
+			assert.Contains(t, err.Error(), "open transport")
+		})
+	}
+}
+
+func TestOpenEntryStillNeedsAVendorAndAUniqueName(t *testing.T) {
+	cfg := validConfig()
+	cfg.BMCs = []BMCConfig{openBMC(), openBMC()}
+	assert.ErrorContains(t, cfg.Validate(), "duplicate bmc name")
+
+	cfg.BMCs = []BMCConfig{{Name: "local", Transport: "open"}}
+	assert.ErrorContains(t, cfg.Validate(), "vendor must be dell or supermicro")
 }

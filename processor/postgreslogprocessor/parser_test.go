@@ -44,6 +44,56 @@ func TestIsPostgresLog(t *testing.T) {
 			expected: true,
 		},
 		{
+			name:     "debug without a digit",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG:  debug message",
+			expected: true,
+		},
+		{
+			name:     "debug2 level",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG2:  debug message",
+			expected: true,
+		},
+		{
+			name:     "debug3 level",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG3:  debug message",
+			expected: true,
+		},
+		{
+			name:     "debug4 level",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG4:  debug message",
+			expected: true,
+		},
+		{
+			name:     "debug5 level",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG5:  debug message",
+			expected: true,
+		},
+		{
+			name:     "application tag with a DEBUG word is not a postgres line",
+			input:    "2025-12-31 00:01:39.618 UTC [worker] DEBUG cache warm",
+			expected: false,
+		},
+		{
+			name:     "DEBUGGER is not a postgres line",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUGGER attached to the process",
+			expected: false,
+		},
+		{
+			name:     "DEBUG9 is not a postgres level",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG9:  debug message",
+			expected: false,
+		},
+		{
+			name:     "DEBUG0 is not a postgres level",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG0:  debug message",
+			expected: false,
+		},
+		{
+			name:     "DEBUG with no colon is not a postgres line",
+			input:    "2025-12-31 00:01:39.618 UTC [1975] DEBUG1  debug message",
+			expected: false,
+		},
+		{
 			name:     "fatal level",
 			input:    "2025-12-31 00:01:39.618 UTC [1975] FATAL:  fatal error",
 			expected: true,

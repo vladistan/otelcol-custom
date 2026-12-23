@@ -6,6 +6,7 @@ package ipmireceiver
 import (
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"go.opentelemetry.io/collector/component"
@@ -28,11 +29,14 @@ type Config struct {
 }
 
 type BMCConfig struct {
-	Name     string              `mapstructure:"name"`
-	Address  string              `mapstructure:"address"` // host or host:port, port 623 by default
-	Username string              `mapstructure:"username"`
-	Password configopaque.String `mapstructure:"password"`
-	Vendor   string              `mapstructure:"vendor"` // dell or supermicro
+	Name string `mapstructure:"name"`
+	// Transport is lan (IPMI over the network) or open (the host's own BMC through the local IPMI
+	// device). It defaults to open when an entry sets no address and the device exists, else lan.
+	Transport string              `mapstructure:"transport"`
+	Address   string              `mapstructure:"address"` // host or host:port, port 623 by default
+	Username  string              `mapstructure:"username"`
+	Password  configopaque.String `mapstructure:"password"`
+	Vendor    string              `mapstructure:"vendor"` // dell or supermicro
 	// CipherSuite is required for IPMI 2.0; the receiver never probes suites, because
 	// every probe is one more failed login on a shared account.
 	CipherSuite *int `mapstructure:"cipher_suite"`
@@ -57,15 +61,35 @@ const (
 	defaultFRUInterval   = 24 * time.Hour
 	minFRUInterval       = time.Hour
 	maxCipherSuite       = 19 // the highest suite id of the IPMI 2.0 table
+
+	transportLAN  = "lan"
+	transportOpen = "open"
+	// localDevicePath is the OpenIPMI device that the open transport reads through.
+	localDevicePath = "/dev/ipmi0"
 )
+
+// localDevicePresent reports whether the local IPMI device exists; tests replace it.
+var localDevicePresent = func() bool {
+	_, err := os.Stat(localDevicePath)
+	return err == nil
+}
 
 // resolved returns a copy of the BMC with the defaults filled in.
 func (b BMCConfig) resolved() BMCConfig {
-	if b.IPMIVersion == "" {
-		b.IPMIVersion = defaultIPMIVersion
+	if b.Transport == "" {
+		b.Transport = transportLAN
+		if b.Address == "" && localDevicePresent() {
+			b.Transport = transportOpen
+		}
 	}
-	if b.PrivilegeLevel == "" {
-		b.PrivilegeLevel = defaultPrivilege
+	// An open entry has no session to set up: the LAN keys stay empty, so validation can see an entry that sets one.
+	if b.Transport != transportOpen {
+		if b.IPMIVersion == "" {
+			b.IPMIVersion = defaultIPMIVersion
+		}
+		if b.PrivilegeLevel == "" {
+			b.PrivilegeLevel = defaultPrivilege
+		}
 	}
 	if b.PowerInterval == 0 {
 		b.PowerInterval = defaultPowerInterval
@@ -108,6 +132,13 @@ func (b BMCConfig) validate(index int, seen map[string]bool) error {
 		return fmt.Errorf("duplicate bmc name %q", b.Name)
 	}
 	seen[b.Name] = true
+	switch b.Transport {
+	case transportOpen:
+		return b.validateOpen()
+	case transportLAN:
+	default:
+		return fmt.Errorf("bmc %q: transport must be lan or open", b.Name)
+	}
 	if b.Address == "" {
 		return fmt.Errorf("bmc %q: address must be set", b.Name)
 	}
@@ -125,6 +156,38 @@ func (b BMCConfig) validate(index int, seen map[string]bool) error {
 		return fmt.Errorf("bmc %q: ipmi_version must be 2.0, 1.5 or auto", b.Name)
 	case b.PrivilegeLevel != "user" && b.PrivilegeLevel != "operator" && b.PrivilegeLevel != "administrator":
 		return fmt.Errorf("bmc %q: privilege_level must be user, operator or administrator", b.Name)
+	}
+	if err := b.validateIntervals(); err != nil {
+		return err
+	}
+	if b.CipherSuite != nil && (*b.CipherSuite < 0 || *b.CipherSuite > maxCipherSuite) {
+		return fmt.Errorf("bmc %q: cipher_suite must be between 0 and %d", b.Name, maxCipherSuite)
+	}
+	if b.IPMIVersion != "1.5" && b.CipherSuite == nil {
+		return fmt.Errorf("bmc %q: cipher_suite is required for IPMI 2.0", b.Name)
+	}
+	return nil
+}
+
+// validateOpen checks an entry that reads the local device: it takes no key of a LAN session.
+func (b BMCConfig) validateOpen() error {
+	set := map[string]bool{
+		"address": b.Address != "", "username": b.Username != "", "password": b.Password != "",
+		"cipher_suite": b.CipherSuite != nil, "ipmi_version": b.IPMIVersion != "", "privilege_level": b.PrivilegeLevel != "",
+	}
+	for _, key := range []string{"address", "username", "password", "cipher_suite", "ipmi_version", "privilege_level"} {
+		if set[key] {
+			return fmt.Errorf("bmc %q: %s must not be set for the open transport, which reads the local device", b.Name, key)
+		}
+	}
+	if b.Vendor != "dell" && b.Vendor != "supermicro" {
+		return fmt.Errorf("bmc %q: vendor must be dell or supermicro", b.Name)
+	}
+	return b.validateIntervals()
+}
+
+func (b BMCConfig) validateIntervals() error {
+	switch {
 	case b.PowerInterval < 0:
 		return fmt.Errorf("bmc %q: power_interval must not be negative", b.Name)
 	case b.PowerInterval < minPowerInterval:
@@ -133,12 +196,6 @@ func (b BMCConfig) validate(index int, seen map[string]bool) error {
 		return fmt.Errorf("bmc %q: fru_interval must not be negative", b.Name)
 	case b.FRUInterval < minFRUInterval:
 		return fmt.Errorf("bmc %q: fru_interval must be at least %s: a FRU read is many requests", b.Name, minFRUInterval)
-	}
-	if b.CipherSuite != nil && (*b.CipherSuite < 0 || *b.CipherSuite > maxCipherSuite) {
-		return fmt.Errorf("bmc %q: cipher_suite must be between 0 and %d", b.Name, maxCipherSuite)
-	}
-	if b.IPMIVersion != "1.5" && b.CipherSuite == nil {
-		return fmt.Errorf("bmc %q: cipher_suite is required for IPMI 2.0", b.Name)
 	}
 	return nil
 }

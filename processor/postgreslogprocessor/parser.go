@@ -35,6 +35,10 @@ var statementPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{
 var hintPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+\w+\s+\[\d+\]\s+HINT:\s+(.*)$`)
 var contextPattern = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+\w+\s+\[\d+\]\s+CONTEXT:\s+(.*)$`)
 
+// debugLevelPattern matches the DEBUG level in the shape the other levels use:
+// "] DEBUG:" or "] DEBUG1:" to "] DEBUG5:".
+var debugLevelPattern = regexp.MustCompile(`\] DEBUG[1-5]?:`)
+
 // IsPostgresLog checks if a log line looks like a PostgreSQL log entry.
 func IsPostgresLog(body string) bool {
 	if len(body) < 30 {
@@ -49,7 +53,7 @@ func IsPostgresLog(body string) bool {
 			strings.Contains(body, "] WARNING:") ||
 			strings.Contains(body, "] NOTICE:") ||
 			strings.Contains(body, "] INFO:") ||
-			strings.Contains(body, "] DEBUG") ||
+			debugLevelPattern.MatchString(body) ||
 			strings.Contains(body, "] FATAL:") ||
 			strings.Contains(body, "] PANIC:") ||
 			strings.Contains(body, "] DETAIL:") ||

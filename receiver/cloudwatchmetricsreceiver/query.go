@@ -108,13 +108,16 @@ func runBatch(ctx context.Context, api metricsAPI, batch []types.MetricDataQuery
 // buildMetrics turns the points of one window into gauges, one metric per
 // namespace and name and one point per series, statistic and time. It returns an
 // empty Metrics when no series has a point.
-func buildMetrics(version, account, region string, series []seriesRef, vals []seriesValues, stats []string) pmetric.Metrics {
+func buildMetrics(version, account, accountID, region string, series []seriesRef, vals []seriesValues, stats []string) pmetric.Metrics {
 	md := pmetric.NewMetrics()
 	rm := md.ResourceMetrics().AppendEmpty()
 	attrs := rm.Resource().Attributes()
 	attrs.PutStr("cloud.provider", "aws")
 	attrs.PutStr("cloud.region", region)
 	attrs.PutStr("cloud.account.name", account)
+	if accountID != "" {
+		attrs.PutStr("cloud.account.id", accountID)
+	}
 	sm := rm.ScopeMetrics().AppendEmpty()
 	sm.Scope().SetName(scopeName)
 	sm.Scope().SetVersion(version)

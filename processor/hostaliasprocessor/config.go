@@ -11,7 +11,7 @@ import (
 
 // Config names the table file.
 type Config struct {
-	// Table is the path of a YAML list of rows with host and display_name.
+	// Table is the path of a YAML list of rows with host, display_name and an optional host.class.
 	Table string `mapstructure:"table"`
 }
 

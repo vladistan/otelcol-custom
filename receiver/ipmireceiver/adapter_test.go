@@ -8,12 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/bougou/go-ipmi/pkg/bmc"
+	"github.com/bougou/go-ipmi/pkg/client"
 	"github.com/bougou/go-ipmi/pkg/hal/mock"
 	"github.com/bougou/go-ipmi/pkg/handlers"
 	"github.com/bougou/go-ipmi/pkg/server"
@@ -618,4 +620,22 @@ func TestTheDCMIReadClassifiesAShortReplyAsMalformed(t *testing.T) {
 	assert.ErrorIs(t, classifyDCMI(context.DeadlineExceeded), errTimeout, "the other classes still apply")
 	assert.ErrorIs(t, classifyDCMI(types.NewRmcpStatusError(types.RmcpStatusCodeUnauthorizedName)), errAuth)
 	assert.NoError(t, classifyDCMI(nil))
+}
+
+func TestNewClientForAnOpenEntryUsesTheLocalInterfaceAndNoAddress(t *testing.T) {
+	c, err := newClient(BMCConfig{Name: "local", Transport: "open", Vendor: "dell"}, "user", 3*time.Second)
+
+	require.NoError(t, err)
+	assert.Equal(t, client.InterfaceOpen, c.Interface)
+}
+
+func TestDialOfAnOpenEntryWithNoUsableDeviceFailsWithoutAnAuthClass(t *testing.T) {
+	if _, err := os.Stat(localDevicePath); err == nil {
+		t.Skip("this host has a local IPMI device")
+	}
+
+	_, err := newDialer(time.Second)(t.Context(), BMCConfig{Name: "local", Transport: "open", Vendor: "dell"}, "user")
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, errAuth)
 }

@@ -53,10 +53,13 @@ replaces:
   - github.com/vladistan/otelcol-custom/processor/journaldprocessor => ../../processor/journaldprocessor
   - github.com/vladistan/otelcol-custom/receiver/ipsecreceiver => ../../receiver/ipsecreceiver
   - github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver => ../../receiver/tcpstatereceiver
+  - github.com/vladistan/otelcol-custom/receiver/ipmireceiver => ../../receiver/ipmireceiver
+  - github.com/bougou/go-ipmi => github.com/bougou/go-ipmi v0.9.2
 receivers:
   - gomod: example.com/receiver v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/receiver/ipsecreceiver v0.0.0
   - gomod: github.com/vladistan/otelcol-custom/receiver/tcpstatereceiver v0.0.0
+  - gomod: github.com/vladistan/otelcol-custom/receiver/ipmireceiver v0.0.0
 processors:
   # Journald
   - gomod: github.com/vladistan/otelcol-custom/processor/journaldprocessor v0.0.0
@@ -124,6 +127,26 @@ EOF
   expect_exit_code "$name without the tcpstate receiver replace fails" 1 "$CHECK" "$SCRATCH/no-tcpstate-replace-$name"
   expect_output "the failure names $name and the tcpstate replace" "FAIL: $name lacks the replace of .*tcpstatereceiver"
 
+  fixture_tree "$SCRATCH/no-ipmi-entry-$name"
+  grep -v "gomod: .*ipmireceiver v0" "$SCRATCH/ok/$name" >"$SCRATCH/no-ipmi-entry-$name/$name"
+  expect_exit_code "$name without the ipmi receiver entry fails" 1 "$CHECK" "$SCRATCH/no-ipmi-entry-$name"
+  expect_output "the failure names $name and the ipmi entry" "FAIL: $name lacks the receivers entry for .*ipmireceiver"
+
+  fixture_tree "$SCRATCH/no-ipmi-replace-$name"
+  grep -v "receiver/ipmireceiver =>" "$SCRATCH/ok/$name" >"$SCRATCH/no-ipmi-replace-$name/$name"
+  expect_exit_code "$name without the ipmi receiver replace fails" 1 "$CHECK" "$SCRATCH/no-ipmi-replace-$name"
+  expect_output "the failure names $name and the ipmi replace" "FAIL: $name lacks the replace of .*ipmireceiver"
+
+  fixture_tree "$SCRATCH/no-ipmi-pin-$name"
+  grep -v "bougou/go-ipmi =>" "$SCRATCH/ok/$name" >"$SCRATCH/no-ipmi-pin-$name/$name"
+  expect_exit_code "$name without the go-ipmi pin fails" 1 "$CHECK" "$SCRATCH/no-ipmi-pin-$name"
+  expect_output "the failure names $name and the go-ipmi pin" "FAIL: $name lacks the go-ipmi v0.9.2 pin"
+
+  fixture_tree "$SCRATCH/old-ipmi-pin-$name"
+  sed 's/go-ipmi v0.9.2/go-ipmi v0.9.1/' "$SCRATCH/ok/$name" >"$SCRATCH/old-ipmi-pin-$name/$name"
+  expect_exit_code "$name with another go-ipmi version fails" 1 "$CHECK" "$SCRATCH/old-ipmi-pin-$name"
+  expect_output "the failure names $name for the wrong version" "FAIL: $name lacks the go-ipmi v0.9.2 pin"
+
   fixture_tree "$SCRATCH/with-macmem-$name"
   printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/macmempressurereceiver v0.0.0" >>"$SCRATCH/with-macmem-$name/$name"
   expect_exit_code "$name with the macOS-only macmempressure receiver fails" 1 "$CHECK" "$SCRATCH/with-macmem-$name"
@@ -163,7 +186,9 @@ fi
 for name in builder-gateway.yaml builder-scrape.yaml; do
   expect_exit_code "the committed tree passes before the $name cases" 0 "$CHECK"
   expect_output "the committed $name has its own line" "PASS: $name lists none of"
-  for module in ipsecreceiver tcpstatereceiver macmempressurereceiver macbootreceiver heartbeatreceiver macthermalreceiver macoslogstreamreceiver; do
+  modules=(ipsecreceiver tcpstatereceiver macmempressurereceiver macbootreceiver heartbeatreceiver macthermalreceiver macoslogstreamreceiver)
+  [ "$name" != builder-gateway.yaml ] || modules+=(ipmireceiver)
+  for module in "${modules[@]}"; do
     fixture_tree "$SCRATCH/$name-with-$module"
     printf '%s\n' "  - gomod: github.com/vladistan/otelcol-custom/receiver/$module v0.0.0" >>"$SCRATCH/$name-with-$module/$name"
     expect_exit_code "$name with $module fails" 1 "$CHECK" "$SCRATCH/$name-with-$module"

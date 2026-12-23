@@ -901,7 +901,7 @@ firmware placeholders such as `To be filled by O.E.M.` count as absent. The SMBI
 need root on Linux; without them those facts are left out and `inventory.collection.status` shows `0`. Serial numbers
 are sent as read and are sensitive. Queries on these series need a window of at least 25 h, because the series
 arrive once a day. There is no uptime series. The first version does not cover network cards, power supplies or
-firmware versions. The `ipmi` receiver of the scrape image adds `inventory.bmc.fru.info` from the BMC FRU, once
+firmware versions. The `ipmi` receiver of the scrape image and the Linux edge images adds `inventory.bmc.fru.info` from the BMC FRU, once
 per `fru_interval` (default `24h`); FRU devices on other controllers, read by words, or holding JEDEC SPD are not
 read and do not make the status `0`. `test/configs/edge-inventory.yaml` is a sample.
 
@@ -1172,6 +1172,7 @@ logs), `psireceiver` (own module, Pressure Stall Information metrics from
 Linux edge only), `pvereceiver` (own module, Proxmox VE cluster resources and guest agent facts,
 Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `fswatchreceiver` (own module, one log record per new file, Windows edge only),
+`windowseventlogcapreceiver` (own module, contrib `windowseventlog` with its repeated Error logs limited, Windows edge only),
 `zfskstatreceiver` (own module, ZFS pool I/O, pool state, ARC and dataset metrics, Linux and FreeBSD edge),
 `smartreceiver` (own module, NVMe and SATA disk health, Linux and FreeBSD edge; SATA only on FreeBSD),
 `windiskhealthreceiver` (own module, physical disk health, Windows edge only),
@@ -1183,7 +1184,7 @@ Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `iscsireceiver` (own module, iSCSI initiator sessions from sysfs, Linux edge only),
 `idracreceiver` (own module, Dell iDRAC health and sensors through Redfish, Linux edge only),
 `inventoryreceiver` (own module, daily hardware facts as info gauges, Linux and Windows edge),
-`ipmireceiver` (own module, BMC sensors and FRU inventory over IPMI, scrape image only),
+`ipmireceiver` (own module, BMC sensors and FRU inventory over IPMI or the local device; scrape image and Linux edge images),
 `ippreceiver` (own module, printer state, supply levels and job queue over IPP, scrape image only),
 `hwschema` (own module, the `hw.*` vocabulary and metric builder of the two BMC receivers),
 `megaraidreceiver` (own module, MegaRAID status and events through the megaraid_sas ioctl node, Linux edge only),
@@ -1193,6 +1194,7 @@ Linux edge only), `gpureceiver` (own module, NVIDIA GPU metrics through NVML),
 `macoslogstreamreceiver` (own module, the macOS unified log from one `log stream`, macOS edge only),
 `cloudwatchmetricsreceiver` (own module, CloudWatch metrics for many accounts, regions and tiers, scrape image only),
 `auth0receiver` (own module, Auth0 events from SQS, scrape image only),
+`awsinventoryreceiver` (own module, EC2 network interfaces and their instances as log records, scrape image only),
 `netflowreceiver` (own module, local copy of the contrib NetFlow, sFlow and IPFIX receiver, gateway and Linux edge),
 `awss3receiver` (own module, local copy of the contrib S3 receiver, built from this tree in the gateway),
 `googlecloudmonitoringreceiver` (own module, local copy of the contrib Google Cloud Monitoring receiver, built from this tree in the scrape image),

@@ -6,6 +6,8 @@ package logshapeprocessor
 import (
 	"slices"
 	"strings"
+
+	"go.opentelemetry.io/collector/pdata/plog"
 )
 
 // A gate lists what a branch needs before its claims can be true. A record that fails the gate is not
@@ -28,12 +30,21 @@ type bytePos struct {
 // gate is the union of the ways a branch claims: a body shape, a log.source value, or an attribute key
 // on the record or the resource. A branch without a gate is always offered the record.
 type gate struct {
-	open        bool
-	bodies      []bodyGate
-	srcs        []string
-	keys        []string
-	identifiers []string // syslog identifiers of a journald map body
-	identPrefix []string // prefixes of those identifiers
+	open         bool
+	bodies       []bodyGate
+	srcs         []string
+	keys         []string
+	identifiers  []string // syslog identifiers of a journald map body
+	identPrefix  []string // prefixes of those identifiers
+	identAnyBody bool     // read the identifier with systemdIdent
+}
+
+// identOf is the identifier the gate compares: the map body one, or any place systemdIdent reads.
+func (g *gate) identOf(lr plog.LogRecord) string {
+	if g.identAnyBody {
+		return systemdIdent(lr)
+	}
+	return journalIdent(lr)
 }
 
 func (g bodyGate) admits(body string) bool {
@@ -91,11 +102,11 @@ func (g *gate) admits(r *rec, s *seen) bool {
 			return true
 		}
 	}
-	if len(g.identifiers) > 0 && slices.Contains(g.identifiers, journalIdent(r.lr)) {
-		return true
-	}
-	if len(g.identPrefix) > 0 {
-		ident := journalIdent(r.lr)
+	if len(g.identifiers) > 0 || len(g.identPrefix) > 0 {
+		ident := g.identOf(r.lr)
+		if slices.Contains(g.identifiers, ident) {
+			return true
+		}
 		for _, p := range g.identPrefix {
 			if strings.HasPrefix(ident, p) {
 				return true
@@ -265,7 +276,7 @@ func gateFor(name string, cfg *Config) gate {
 	case "sshd":
 		return gate{identifiers: []string{"sshd"}}
 	case "systemd":
-		return gate{identifiers: []string{"systemd"}, identPrefix: []string{systemdPrefix}}
+		return gate{identifiers: []string{"systemd"}, identPrefix: []string{systemdPrefix}, identAnyBody: true}
 	case "openvpn":
 		return gate{keys: []string{"common_name", "user.name"}}
 	case "pbs":
@@ -305,6 +316,8 @@ func gateFor(name string, cfg *Config) gate {
 		return gate{srcs: []string{macosDiagSource}}
 	case "macosunified":
 		return gate{srcs: []string{macosUnifiedSource}}
+	case "qulogd":
+		return body(bodyGate{first: "ec", minLen: 12, needs: []string{" log: "}})
 	case "springboot":
 		return body(bodyGate{first: digits, minLen: 30, at: []bytePos{{4, '-'}, {7, '-'}}, needs: []string{springbootMarker}})
 	}
